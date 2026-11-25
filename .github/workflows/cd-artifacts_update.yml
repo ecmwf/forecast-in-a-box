@@ -64,7 +64,7 @@ jobs:
 
           VERSION="${BASE_TAG#c}"
           # catalog must parse, every checkpoint url must resolve and its disk_size_bytes must match the actual download
-          uv run --no-project --with "fiab-core==${VERSION}" python backend/packages/fiab-core/scripts/parse_test_artifacts_catalog.py install/artifacts.json
+          uv run --no-project --with "fiab-core==${VERSION}" python python/fiab-core/scripts/parse_test_artifacts_catalog.py install/artifacts.json
 
           IFS='.' read -r MAJOR MINOR PATCH BUILD <<< "${HIGHEST_TAG#c}"
           NEW_TAG="c${MAJOR}.${MINOR}.${PATCH}.$((BUILD + 1))"

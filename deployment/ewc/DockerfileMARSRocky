@@ -29,9 +29,9 @@ RUN --mount=type=cache,mode=0755,target=/root/.cache/uv \
     uv pip install --link-mode=copy matplotlib && uv run python -c 'import matplotlib.font_manager'
 
 # Copy backend source
-COPY backend/src/forecastbox /app/backend/forecastbox/forecastbox
-COPY backend/install.sh /app/backend/install.sh
-COPY backend/pyproject.toml /app/backend/forecastbox/pyproject.toml
+COPY python/backend/src/forecastbox /app/backend/forecastbox/forecastbox
+COPY python/backend/install.sh /app/backend/install.sh
+COPY python/backend/pyproject.toml /app/backend/forecastbox/pyproject.toml
 
 # Copy install artifacts (pylock.toml, config.toml)
 COPY install/ /app/install/

@@ -10,12 +10,12 @@ test:
     FIAB_IGNORE_CONFIG_SOURCES=1 uv run pytest tests/integration
 
 dev:
-    just -f ../justfile dev
+    just -f ../../justfile dev
 
-perfScripts := "packages/fiab-core/scripts"
-perfArtifacts := "../install/artifacts.json"
+perfScripts := "../fiab-core/scripts"
+perfArtifacts := "../../install/artifacts.json"
 
-# Runs the plugin performance suite over every packages/*/tests/perf, printing a tsv to stdout.
+# Runs the plugin performance suite over every ../fiab-*/tests/perf, printing a tsv to stdout.
 # If baseline is given, eg `just pluginPerf 5.0.0`, additionally runs against the released plugin wheels of that version.
 pluginPerf baseline="":
     #!/usr/bin/env bash
@@ -30,13 +30,13 @@ pluginPerf baseline="":
     else
         printf 'key\twarmup_ms\tmean_ms\tvar_ms2\tbase_warmup_ms\tbase_mean_ms\tbase_var_ms2\n'
     fi
-    for perf_dir in packages/*/tests/perf; do
+    for perf_dir in ../fiab-*/tests/perf; do
         [ -d "$perf_dir" ] || continue
         plugin_dir=${perf_dir%/tests/perf}
         dist=$(basename "$plugin_dir")
         module=${dist//-/_}
         echo "running perf suite for $dist" >&2
-        uv run --isolated --no-project --with-editable packages/fiab-core --with-editable "$plugin_dir" --with 'pymetkit>=1.21.0.28' \
+        uv run --isolated --no-project --with-editable ../fiab-core --with-editable "$plugin_dir" --with 'pymetkit>=1.21.0.28' \
             python -m performanceSuite.pluginPerf "$perf_dir" --module "$module" --artifacts "$artifacts" --label "$dist" > "$tmp/current.tsv"
         if [ -z "{{baseline}}" ]; then
             cat "$tmp/current.tsv"
@@ -52,4 +52,4 @@ pluginPerf baseline="":
 # Runs in the regular venv. Extra args are passed on, eg `--profiler cprofile` (gives call counts), `--warmup`, `--out-dir`.
 # Results are written to profiles/ and their paths printed.
 pluginProf target *args:
-    PYTHONPATH={{perfScripts}} uv run python -m performanceSuite.pluginProf {{target}} --packages-dir packages --artifacts {{perfArtifacts}} {{args}}
+    PYTHONPATH={{perfScripts}} uv run python -m performanceSuite.pluginProf {{target}} --packages-dir .. --artifacts {{perfArtifacts}} {{args}}

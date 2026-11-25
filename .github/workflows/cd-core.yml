@@ -50,7 +50,8 @@ jobs:
 
           preparePythonWheelVersion $TAG
 
-          cd backend/packages
+          PY_ROOT="python"
+          cd "${PY_ROOT}"
           mkdir packagesDist
 
           pushd fiab-core

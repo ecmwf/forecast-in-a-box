@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: extractions/setup-just@v3
-      - working-directory: backend/tests/largeE2E
+      - working-directory: python/backend/tests/largeE2E
         name: Run the bigtest
         env:
           # see case_checkpointMatrix.py for the checkpoints and input sources of the demo preset

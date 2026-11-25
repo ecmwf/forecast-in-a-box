@@ -15,7 +15,7 @@ val:
     # NOTE pluginProf declares a superset of the requirements of the other modules of the suite
     check scripts/performanceSuite/pluginProf.py scripts/performanceSuite/
     uv run pytest tests/unit
-    uv run --script scripts/parse_test_artifacts_catalog.py ../../../install/artifacts.json
+    uv run --script scripts/parse_test_artifacts_catalog.py ../../install/artifacts.json
     uv run --script scripts/run_types_conformance.py tests/conformance
 
 build:

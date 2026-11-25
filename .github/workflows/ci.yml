@@ -6,7 +6,7 @@ on:
     branches:
       - 'main'
     paths:
-      - 'backend/**'
+      - 'python/**'
       - 'frontend/**'
       - 'cli/**'
       - '.github/**'
@@ -18,7 +18,7 @@ on:
   # Trigger the workflow on pull request
   pull_request:
     paths:
-      - 'backend/**'
+      - 'python/**'
       - 'frontend/**'
       - 'cli/**'
       - '.github/**'
@@ -54,7 +54,7 @@ jobs:
           filters: |
             backend:
               - 'install/**'
-              - 'backend/**'
+              - 'python/**'
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
@@ -96,9 +96,10 @@ jobs:
       - uses: actions/setup-node@v6 # NOTE does not actually work on macos !!!
       - run: |
           set -euo pipefail
-          pushd backend
+          PY_ROOT="python"
+          pushd "${PY_ROOT}/workspace"
           export UV_FROZEN=1
-          uv sync --extra runtime --python "${{ matrix.python_version }}" --all-packages
+          uv sync --extra runtime --python "${{ matrix.python_version }}"
           uv run prek --all-files
           mkdir /tmp/tmpFiabHome
           # TODO utilize a proper static file build, instead of relying on integration tests index.html
@@ -128,12 +129,13 @@ jobs:
       - uses: actions/setup-node@v6 # TODO do we need the node when we dont build fe?
       - run: |
           set -euo pipefail
-          pushd backend
+          PY_ROOT="python"
+          pushd "${PY_ROOT}/workspace"
           export UV_FROZEN=1
-          uv sync --extra runtime --python "${{ matrix.python_version }}" --all-packages
+          uv sync --extra runtime --python "${{ matrix.python_version }}"
           uv run prek --all-files
           mkdir /tmp/tmpFiabHome
-          mkdir src/forecastbox/static && touch src/forecastbox/static/index.html # TODO replace with proper static file build
+          mkdir "../backend/src/forecastbox/static" && touch "../backend/src/forecastbox/static/index.html" # TODO replace with proper static file build
           if [[ "${{ matrix.python_version }}" != "3.13" ]] ; then
             # see tests of the admin/release endpoint for explanation
             export CI_GITHUB_RATELIMIT=yes

@@ -30,31 +30,32 @@ USER fiab
 # (editable, from disk, no network involved), which is fast. This avoids
 # the previous behaviour where any source change invalidated the docker
 # cache for the (slow, network-heavy) dependency install as well.
-COPY --chown=fiab:fiab backend/pyproject.toml backend/pyproject.toml
-COPY --chown=fiab:fiab backend/uv.lock backend/uv.lock
-COPY --chown=fiab:fiab backend/packages/fiab-core/pyproject.toml backend/packages/fiab-core/pyproject.toml
-COPY --chown=fiab:fiab backend/packages/fiab-mcp-server/pyproject.toml backend/packages/fiab-mcp-server/pyproject.toml
-COPY --chown=fiab:fiab backend/packages/fiab-plugin-demo/pyproject.toml backend/packages/fiab-plugin-demo/pyproject.toml
-COPY --chown=fiab:fiab backend/packages/fiab-plugin-ecmwf/pyproject.toml backend/packages/fiab-plugin-ecmwf/pyproject.toml
-COPY --chown=fiab:fiab backend/packages/fiab-plugin-test/pyproject.toml backend/packages/fiab-plugin-test/pyproject.toml
+COPY --chown=fiab:fiab python/workspace/pyproject.toml python/workspace/pyproject.toml
+COPY --chown=fiab:fiab python/workspace/uv.lock python/workspace/uv.lock
+COPY --chown=fiab:fiab python/backend/pyproject.toml python/backend/pyproject.toml
+COPY --chown=fiab:fiab python/fiab-core/pyproject.toml python/fiab-core/pyproject.toml
+COPY --chown=fiab:fiab python/fiab-mcp-server/pyproject.toml python/fiab-mcp-server/pyproject.toml
+COPY --chown=fiab:fiab python/fiab-plugin-demo/pyproject.toml python/fiab-plugin-demo/pyproject.toml
+COPY --chown=fiab:fiab python/fiab-plugin-ecmwf/pyproject.toml python/fiab-plugin-ecmwf/pyproject.toml
+COPY --chown=fiab:fiab python/fiab-plugin-test/pyproject.toml python/fiab-plugin-test/pyproject.toml
 
 ARG PYTHON_VERSION="3.13"
 ENV UV_PYTHON=$PYTHON_VERSION
-RUN cd backend && uv sync --extra runtime --all-packages --no-install-workspace --frozen && cd -
+RUN cd python/workspace && uv sync --extra runtime --no-install-workspace --frozen && cd -
 
-COPY --chown=fiab:fiab backend backend
-RUN rm -rf backend/.fiab backend/src/forecastbox/static && mkdir backend/.fiab
-COPY --chown=fiab:fiab frontend/dist backend/src/forecastbox/static
+COPY --chown=fiab:fiab python python
+RUN rm -rf python/backend/.fiab python/backend/src/forecastbox/static && mkdir python/backend/.fiab
+COPY --chown=fiab:fiab frontend/dist python/backend/src/forecastbox/static
 COPY --chown=fiab:fiab install/artifacts.json install/artifacts.json
 # NOTE maybe allow for buildarg override?
-COPY --chown=fiab:fiab deployment/v2/config.toml-dev backend/.fiab/config.toml
+COPY --chown=fiab:fiab deployment/v2/config.toml-dev python/backend/.fiab/config.toml
 
 USER fiab
 # NOTE add `--offline` to the sync, but that misbehaved on setuptools-scm which were for some reason not synced correctly above
 RUN : \
-     && cd backend && uv sync --extra runtime --all-packages && cd - \
-     && cd backend && mkdir .fiab/data_dir && echo "1761908420:d0.0.1" > .fiab/pylock.toml.timestamp && cd - \
-     && cd backend && FIAB_ROOT=.fiab uv run python -m forecastbox.entrypoint.warmup -p "localPluginTest:single,localPluginECMWF:single" && cd - \
+     && cd python/workspace && uv sync --extra runtime && cd - \
+     && cd python/backend && mkdir .fiab/data_dir && echo "1761908420:d0.0.1" > .fiab/pylock.toml.timestamp && cd - \
+     && cd python/backend && UV_PROJECT=/home/fiab/python/workspace FIAB_ROOT=.fiab uv run python -m forecastbox.entrypoint.warmup -p "localPluginTest:single,localPluginECMWF:single" && cd - \
      && : ;
 
 

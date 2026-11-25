@@ -49,8 +49,9 @@ Separate the six Python packages into standalone, workspace-unaware sibling dire
 
 ```text
 python/
-  pyproject.toml          # workspace metapackage only (not published)
-  uv.lock                 # workspace lock for dev + CI unit tests
+  workspace/              # workspace metapackage only (not published; sibling so uv doesn't climb into it from packages)
+    pyproject.toml        # package = false, editable [tool.uv.sources] pointing at ../<pkg>
+    uv.lock               # workspace lock for dev + CI unit tests
   backend/                # standalone forecast-in-a-box package (no [tool.uv.workspace])
     pyproject.toml
     justfile
@@ -77,13 +78,14 @@ scripts/                  # unchanged at repo root
    - Remove `[tool.uv.workspace]` and `[tool.uv.sources]` (so `python/backend` is completely unaware of the workspace and can be built/tested in isolation without `UV_NO_PROJECT=1`).
    - Update `[tool.setuptools_scm]` `root = "../.."` (two levels up to git root).
 3. In every sibling `python/fiab-*/pyproject.toml`:
-   - Update `[tool.setuptools_scm]` `root = "../.."` (currently `root = ".."` in `backend/packages/fiab-*/pyproject.toml`).
+   - Keep `[tool.setuptools_scm]` `root = ".."` (pointing to `python/`, not git root, so sibling packages keep using `fallback_version` in dev and `SETUPTOOLS_SCM_PRETEND_VERSION` in CD instead of picking up backend `v*` tags).
    - Verify no sibling `pyproject.toml` references `workspace = true` or relative paths into `backend/`.
-4. Create `python/pyproject.toml` as a non-published workspace metapackage:
-   - Declares `[tool.uv.workspace] members = ["backend", "fiab-core", "fiab-mcp-server", "fiab-plugin-demo", "fiab-plugin-ecmwf", "fiab-plugin-test"]`.
-   - Declares `[tool.uv.sources]` with `{ workspace = true }` for all internal packages.
+4. Create `python/workspace/pyproject.toml` as a sibling non-published metapackage (`package = false`):
+   - Placed in a sibling `python/workspace/` directory rather than `python/pyproject.toml` so `uv` commands run inside any `python/<pkg>/` never walk upwards into the workspace.
+   - Declares all 6 packages in `dependencies`, `optional-dependencies.runtime = ["fiab-plugin-ecmwf[runtime]"]`, and `[tool.uv.sources]` with `{ path = "../<pkg>", editable = true }`.
    - Carries shared `[tool.uv]` `environments` / `required-environments` and `[dependency-groups] dev` (including `prek`, `ruff`, `ty`, `pytest`).
-   - Run `uv lock` inside `python/` to generate `python/uv.lock` (removing the old `backend/uv.lock`).
+   - Seed `python/workspace/uv.lock` from the previous `backend/uv.lock` before running `uv lock` inside `python/workspace/` so existing third-party pins are preserved.
+   - Root `justfile` exports `UV_PROJECT="$(pwd)/{{py_root}}/workspace"` for `just val` and `just dev`.
 
 #### 1.2 Parameterize `PY_ROOT` and fix all relative path references
 

@@ -1,6 +1,7 @@
 import importlib.metadata
 import json
 import pathlib
+import urllib.parse
 
 from cascade.low.func import Either
 from earthkit.workflows.fluent import Action, NodeMetadataContext, create_task_instance, from_source
@@ -179,34 +180,38 @@ def expander(output: BlockInstanceOutput) -> list[BlockExpansion]:
     return []
 
 
+def _local_dist_spec(dist_name: str) -> str | None:
+    try:
+        direct_url = importlib.metadata.distribution(dist_name).read_text("direct_url.json")
+        if not direct_url:
+            return None
+        dist = json.loads(direct_url)
+        url: str = dist.get("url", "")
+        if not url.startswith("file:"):
+            return None
+        path = urllib.parse.unquote(urllib.parse.urlparse(url).path)
+        is_editable = bool(dist.get("dir_info", {}).get("editable", False))
+        return f"-e {path}" if is_editable else path
+    except Exception:
+        return None
+
+
 def _environment_spec() -> list[str]:
     """The worker environment specification for this plugin.
 
-    When the plugin is installed from its local source tree (an editable install, or an
-    unversioned dev checkout), workers must be given that very source tree -- otherwise
-    in-tree runtime changes would silently not be exercised, as the released wheel of the
-    very same version would get installed instead. Only a regular install falls back to
-    the pinned release.
+    When installed from a local source tree (editable or direct path), workers receive that
+    local path (plus `fiab-core`'s local path if it is also locally installed). Otherwise
+    falls back to the pinned release.
     """
     self_version = importlib.metadata.version("fiab-plugin-test")
-    regular = [f"fiab-plugin-test=={self_version}"]
-    local_root = pathlib.Path(__file__).parent.parent.parent
-    try:
-        direct_url = importlib.metadata.distribution("fiab-plugin-test").read_text("direct_url.json")
-        if not direct_url:
-            return regular
-        dist = json.loads(direct_url)
-        is_editable = dist["dir_info"]["editable"]
-        # NOTE git installs etc probably behave oddly here but they make no sense here anyway
-        is_local = dist["url"].startswith("file:")
-        if not is_local:
-            return regular
-        elif is_editable:
-            return [f"-e {local_root}"]
-        else:
-            return [f"{local_root}"]
-    except Exception:
-        return regular
+    self_spec = _local_dist_spec("fiab-plugin-test")
+    if self_spec is None:
+        return [f"fiab-plugin-test=={self_version}"]
+    specs = [self_spec]
+    core_spec = _local_dist_spec("fiab-core")
+    if core_spec is not None:
+        specs.append(core_spec)
+    return specs
 
 
 def _sink_image_task(data: Action, idx: int) -> Action:

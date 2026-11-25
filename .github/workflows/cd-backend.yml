@@ -60,18 +60,19 @@ jobs:
           TAG_MAJ=$(majorFromVersion "$TAG")
 
           # build
+          PY_ROOT="python"
           source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
-          pushd backend && patchFiabCoreDep "$TAG_FIABCORE_MAJ" && patchFallbackVersion "$TAG_MAJ" && git add pyproject.toml && popd
+          pushd "${PY_ROOT}/backend" && patchFiabCoreDep "$TAG_FIABCORE_MAJ" && patchFallbackVersion "$TAG_MAJ" && git add pyproject.toml && popd
           just fiabwheel
-          pushd backend
-          uv export -o pylock.toml --no-emit-workspace --all-extras --no-dev > /dev/null
-          mv pylock.toml ../install/pylock.toml
+          pushd "${PY_ROOT}/backend"
+          uv export -o pylock.toml --no-emit-project --no-emit-package fiab-core --all-extras --no-dev > /dev/null
+          mv pylock.toml ../../install/pylock.toml
           source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
           popd
 
           # test
-          pushd backend
-          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh -r ../install/pylock.toml
+          pushd "${PY_ROOT}/backend"
+          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh -r ../../install/pylock.toml
           # NOTE cannot be merged with above, pylock must be alone
           uv pip install "fiab-core==${TAG_FIABCORE}" "fiab-plugin-test==${TAG_FIABCORE}" ./dist/*whl
           just test
@@ -79,7 +80,7 @@ jobs:
           popd
 
           # upload
-          uploadPypi "${{ inputs.testpypi }}" 'backend/dist/*'
+          uploadPypi "${{ inputs.testpypi }}" "${PY_ROOT}/backend/dist/*"
 
           # commit & tag
           git add install/pylock.toml

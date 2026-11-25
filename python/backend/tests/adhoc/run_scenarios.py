@@ -72,7 +72,7 @@ from forecastbox.utility.packages import freeze_environment, run_pip_check
 
 HERE = Path(__file__).resolve().parent
 PACKAGES_DIR = HERE / "packages"
-FIAB_CORE_DIR = HERE.parents[1] / "packages" / "fiab-core"
+FIAB_CORE_DIR = HERE.parents[2] / "fiab-core"
 BACKEND_SRC = HERE.parents[1] / "src"
 
 SOURCES = {

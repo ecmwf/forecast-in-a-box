@@ -195,7 +195,7 @@ def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, 
         config.db.sqlite_jobdb_path = f"{td.name}/job.db"
         config.backend.data_path = f"file://{td_data.name}"
         config.backend.allow_scheduler = True
-        plugin_test_loc = pathlib.Path(__file__).parent.parent.parent / "packages" / "fiab-plugin-test"
+        plugin_test_loc = pathlib.Path(__file__).resolve().parents[3] / "fiab-plugin-test"
         config.external.artifact_stores = {
             ArtifactStoreId(fake_artifact_store_id): ArtifactStoreConfig(
                 url=f"http://localhost:{fake_artifact_registry_port}/artifacts.json",
