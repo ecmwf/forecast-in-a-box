@@ -149,6 +149,9 @@ other Python process of the same user and interpreter version: a backend or test
 on one host would kill each other's backends, which looks like random failures or hangs. This behaviour is
 reasonable for the end-user launcher. It is wrong inside a test harness.
 
+Status: mitigated. `previous_cleanup()` now also requires the other process to have the same `FIAB_ROOT`
+(processes with unreadable environment are left alone), so unrelated worktrees and runs are no longer killed.
+
 **F5. Coverage cannot be read off the suite (Medium-High, reasoning).**
 
 * There is no mapping from tests to the routes or capabilities they exercise. Test names are often misleading
@@ -285,7 +288,7 @@ can be judged against doing the minimum.
 
 Total is about 55-60s, compared with about 100s today. If the gateway shutdown with a running job is made faster
 (a product-side improvement, already a TODO in `stop_gateway`), the total drops to about 45s. These are estimates;
-see Conclusion. Startup tuning (3.6) and adaptive polling (B7) take off a few more seconds.
+see Conclusion. Startup tuning (3.6) takes off a few more seconds.
 
 ### Axis B -- backend lifecycle hardening (needed for any A)
 
@@ -300,9 +303,6 @@ see Conclusion. Startup tuning (3.6) and adaptive polling (B7) take off a few mo
   pipe from the supervisor and exits on EOF. This could be a small opt-in, test-only watchdog thread enabled by an
   environment variable. A leftover-cleanup step at the start of the suite, which kills only processes whose
   `FIAB_ROOT` points into the suite's temporary area, catches the rest.
-* **B3. No `previous_cleanup()` in tests.** Add a config flag, or let the supervisor bypass `launch_all` and start
-  `launch_backend` directly. Separately, consider narrowing `previous_cleanup` in the product itself, for example
-  to processes with the same `FIAB_ROOT`. That is a decision for the product, but F4 affects developers anyway.
 * **B4. Logs go to files, not stdout.** Write the backend log and the fake registry log into the suite's
   artifact directory. On failure, print a tail and the lines of the failing scenario (see B6). CI uploads the
   directory as an artifact. stdout then only carries runner output, which also removes the stdout-pipe hang
@@ -318,8 +318,6 @@ see Conclusion. Startup tuning (3.6) and adaptive polling (B7) take off a few mo
 * **B6. Request attribution.** Every client in a `ScenarioContext` sends an `X-Fiab-Scenario: <name>/<step>`
   header. A small test-only middleware puts it into the log record, or, without backend changes, the uvicorn access
   log line can be correlated by client port. This makes per-scenario log extraction possible under concurrency.
-* **B7. Deadline-based waits with adaptive polling.** `wait_until(fn, deadline_s, poll=0.1 rising to 1.0)` replaces
-  `attempts x sleep`.
 * **B8. Test configuration.**
   * `max_concurrent_jobs` equal to the number of workers
   * `config.backend.launch_browser=False`
@@ -502,7 +500,6 @@ against released wheels, or to merge them with `largeE2E`.
 The 7.5s setup covers backend boot, waiting for plugin store initialization, an API-driven `uv pip install -e` of
 an already-installed test plugin, and a second wait. Possible reductions:
 
-* poll `/status` at 0.1-0.2s instead of 1s
 * configure the test plugin as pre-installed, so the backend only loads it. The install path can then be covered
   by one scenario instead of paying for it at every start, which also removes the venv race in F9.
 * start the fake registry in a thread of the runner instead of in a process
@@ -523,7 +520,6 @@ mostly ergonomics, and it is somewhat weaker at lifecycle ownership and deadline
 
 These address the stability complaints directly and are small:
 
-* B3: no `previous_cleanup` in tests, and evaluate narrowing it in the product
 * B1 and B2: process-group teardown and a lifeline
 * B4: backend logs to file instead of stdout
 * hard timeouts: remove `timeout=None`, add a suite deadline

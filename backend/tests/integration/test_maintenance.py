@@ -38,7 +38,7 @@ def test_trigger_cleanup(backend_client_admin: httpx.Client) -> None:
             return status
         return None
 
-    status = retry_until(lambda: None, _done, attempts=40, sleep=0.25, error_msg="cleanup did not complete")
+    status = retry_until(lambda: None, _done, deadline_s=10, error_msg="cleanup did not complete")
     assert status is not None
     assert status["last_result"]["total_rows"] >= 0
 

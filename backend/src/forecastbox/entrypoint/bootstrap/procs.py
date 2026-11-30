@@ -4,12 +4,15 @@
 """
 
 import logging
+import os
 from dataclasses import dataclass
 from multiprocessing import connection
 from multiprocessing.process import BaseProcess
+from pathlib import Path
 
 import psutil
 
+import forecastbox.utility.config as fiab_config
 from forecastbox.utility.concurrency.shutdown import shutdown_correctly
 
 logger = logging.getLogger(__name__)
@@ -28,8 +31,13 @@ class ChildProcessGroup:
             shutdown_correctly(p)
 
 
+def _normalize_root(path: Path) -> Path:
+    return Path(os.path.realpath(path.expanduser()))
+
+
 def previous_cleanup() -> None:
-    """Attempts killing all cascade/fiab procesess. To be executed prior to starting,
+    """Attempts killing all cascade/fiab procesess sharing both the executable and the FIAB_ROOT
+    of this process. Processes whose environment cannot be read are left alone. To be executed prior to starting,
     to deal with leftovers from previous possibly unclean exit. *Not* to be executed
     when we are in service mode, ie, the system automatically started fiab process
     and we are just launching frontend.
@@ -42,11 +50,16 @@ def previous_cleanup() -> None:
     # but this method must not be called before any other children are actually created
     self = psutil.Process()
     executable = self.exe()
+    root = _normalize_root(fiab_config.fiab_home)
+
+    def same_root(p: psutil.Process) -> bool:
+        env_root = p.environ().get("FIAB_ROOT")
+        return _normalize_root(Path(env_root) if env_root else Path.home() / ".fiab") == root
 
     def filtering(p: psutil.Process) -> bool:
         try:
-            return p.exe() == executable and p.pid != self.pid and p.ppid() != self.pid
-        except (psutil.AccessDenied, psutil.ZombieProcess):
+            return p.exe() == executable and p.pid != self.pid and p.ppid() != self.pid and same_root(p)
+        except (psutil.AccessDenied, psutil.ZombieProcess, psutil.NoSuchProcess):
             return False
 
     processes = [p for p in psutil.process_iter(["pid", "exe", "ppid"]) if filtering(p)]

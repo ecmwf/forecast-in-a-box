@@ -42,7 +42,7 @@ def _config(values: dict[str, str]) -> dict[ConfigurationOptionId, str]:
 # *** helpers **
 
 
-def ensure_completed_v2(backend_client: httpx.Client, job_id: str, sleep: float = 0.5, attempts: int = 20) -> None:
+def ensure_completed_v2(backend_client: httpx.Client, job_id: str, deadline_s: float = 10) -> None:
     def do_action() -> Any:
         response = backend_client.get("/run/get", params={"run_id": job_id}, timeout=10)
         assert response.is_success, response.text
@@ -54,7 +54,7 @@ def ensure_completed_v2(backend_client: httpx.Client, job_id: str, sleep: float 
         assert data["status"] in {"submitted", "preparing", "running", "completed"}, data["status"]
         return True if data["status"] == "completed" else None
 
-    retry_until(do_action, verify_ok, attempts=attempts, sleep=sleep, error_msg=f"Failed to finish job {job_id}")
+    retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Failed to finish job {job_id}")
 
 
 def _save_blueprint(client: httpx.Client) -> tuple[BlueprintId, int]:
@@ -438,8 +438,8 @@ def test_schedule_v2_execute(tmpdir: Any, backend_client_user: httpx.Client) -> 
     assert create_resp.is_success, create_resp.text
     experiment_id = ExperimentDefinitionId(create_resp.json()["experiment_id"])
 
-    run_id = ensure_schedule_run_v2(backend_client_user, experiment_id, sleep=1, attempts=30)
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    run_id = ensure_schedule_run_v2(backend_client_user, experiment_id, deadline_s=30)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
 
     assert pathlib.Path(output_path).read_text() == "85"  # 42 + 1 + 42
 
@@ -474,7 +474,7 @@ def _await_scheduler_up(client: httpx.Client) -> dict[str, Any]:
             return thread
         return None
 
-    return retry_until(do_action, verify, attempts=40, sleep=0.5, error_msg="scheduler did not come up")
+    return retry_until(do_action, verify, deadline_s=20, error_msg="scheduler did not come up")
 
 
 def test_scheduler_status_up(backend_client_admin: httpx.Client) -> None:

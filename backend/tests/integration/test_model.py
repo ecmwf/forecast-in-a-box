@@ -67,7 +67,7 @@ def test_download_model(backend_client_admin: httpx.Client, backend_client: http
             }
             return True if expected_checkpoints.issubset(available) else None
 
-        retry_until(do_action, verify_ok, attempts=128, sleep=0.2, error_msg="Failed to download all artifacts")
+        retry_until(do_action, verify_ok, deadline_s=25.6, error_msg="Failed to download all artifacts")
 
         # Collect the artifactDownloadFinished notifications for the 4 checkpoints we just downloaded.
         # Unrelated artifactDownloadFinished notifications (eg from another test's artifacts, running
