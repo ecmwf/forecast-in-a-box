@@ -11,7 +11,9 @@ Checks are standalone python scripts, not pytest tests. They do not start the ba
 relevant module of the installed `forecastbox` package and call it with the default configuration.
 
 Run with `just test`. Requires the `forecastbox` package installed in the active environment and network access.
-It is run by `just val` in `backend/` and before release by the `cd-backend.yml` workflow.
+It is *NOT* run by `just val` in `backend/`, as some of these external services may be rate limited
+or have response times unsuited to a matrix-based CI suite or agent eagerly awaiting test results.
+It is only run before release, by the `cd-backend.yml` workflow.
 
 ## Contents
 
