@@ -179,8 +179,7 @@ def get_experiment_definition(
             .order_by(ExperimentDefinition.version.desc())
             .limit(1)
         )
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_experiment_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_experiment_record)
 
 
 def list_experiment_definitions(

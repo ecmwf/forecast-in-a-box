@@ -12,32 +12,6 @@ Each section below is meant to be a self-contained task. Sections are roughly or
 
 ---
 
-## 5. ORM objects materialized outside the session
-
-**Guideline**: "no ORM object may cross the `db.py` module boundary ... materialize everything the caller needs before
-the session closes."
-
-**Breach**:
-* `utility/db.py::querySingle` returns the raw ORM instance after its session has closed and after the lock has been
-  released; callers convert it afterwards. Affected: `domain/run/db.py::get_run`, `get_run_unchecked`;
-  `domain/blueprint/db.py::get_blueprint`; `domain/experiment/db.py::get_experiment_definition`;
-  `domain/glyphs/global_db.py::get_global_glyph`; `domain/plugin/db.py::get_plugin_state`;
-  `domain/experiment/scheduling/db.py::get_experiment_next`, `upsert_experiment_next`.
-  It works today only because `expire_on_commit=False` and the tables have no lazy relationships.
-  Fix: give `querySingle` a converter parameter (`querySingle(query, session_maker, convert: Callable[[Row], T]) -> T | None`)
-  applied inside the session. It mostly already exists (`_to_run_record`, `_to_blueprint_record`), implement similarly
-  where it does not yet exist.
-* `domain/auth/db.py` returns `UserTable` ORM objects (`list_users`, `get_user_by_id`, `update_user_by_id`) which
-  `routes/admin.py` returns directly as `UserRead` with `# type: ignore[invalid-return-type]`. Convert to a plain
-  dataclass that you create, mirroring the UserRead schema. The users database is a separate concern for locking, but the
-  no-ORM-crossing rule applies to all `db.py` modules.
-* `domain/experiment/scheduling/db.py::upsert_experiment_next` does a read and a write in two separate lock
-  acquisitions (`querySingle`, then `executeAndCommit`/`addAndCommit`), with no business logic in between, so the
-  split brings no benefit and opens a race (the `experiment_id` column is unique, so a concurrent insert fails with an
-  `IntegrityError`). Make it one callable that is basically `with _jobs_module.sync_session_maker as session: session.execute(the_query); if existing then session.execute(the_statement) else session.add(the_entity)` that is directly handed over to the dbRetry -- ie, dont reinvent dbRetry/session maker, but dont try to modularize querySingle/executeAndCommit/addAndCommit. Note that the whole function/session is to be retried under dbRetry, not just the last statement as in current design.
-
----
-
 ## 6. Versioned-entity consistency handled outside `db.py`
 
 **Guideline**: `db.py` "is always expected to handle automated version increments when mutating versioned entities,

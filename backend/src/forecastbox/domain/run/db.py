@@ -173,10 +173,9 @@ def get_run(
         )
     else:
         query = select(Run).where(Run.run_id == run_id, Run.is_deleted.is_(False)).order_by(Run.attempt_count.desc()).limit(1)
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    if row is None:
+    dto = querySingle(query, _jobs_module.sync_session_maker, _to_run_record)
+    if dto is None:
         raise RunNotFound(f"Run {run_id!r} not found.")
-    dto = _to_run_record(row)
     if not auth_context.has_admin() and auth_context.user_id != dto.created_by:
         raise RunAccessDenied(f"User {auth_context.user_id!r} does not have access to Run {run_id!r}.")
     return dto
@@ -185,8 +184,7 @@ def get_run(
 def get_run_unchecked(run_id: RunId, attempt_count: int) -> RunRecord | None:
     """Return a specific non-deleted attempt of a Run, or None if it does not exist. No actor-level auth."""
     query = select(Run).where(Run.run_id == run_id, Run.attempt_count == attempt_count, Run.is_deleted.is_(False))
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_run_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_run_record)
 
 
 def update_run_runtime(run_id: RunId, attempt_count: int, *, expected_status: RunStatus | None = None, **kwargs: object) -> bool:

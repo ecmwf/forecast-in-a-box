@@ -154,7 +154,7 @@ async def update_settings(settings: ExposedSettings, admin: UserRead | None = De
 @router.get("/users", response_model=list[UserRead])
 async def get_users(admin: UserRead | None = Depends(get_admin_user)) -> list[UserRead]:
     """Get all users"""
-    return await list_users()  # type: ignore[invalid-return-type] # NOTE db
+    return [UserRead.model_validate(u, from_attributes=True) for u in await list_users()]
 
 
 @router.get("/users/{user_id}", response_model=UserRead)
@@ -163,7 +163,7 @@ async def get_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_us
     user = await get_user_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    return user  # type: ignore[invalid-return-type] # NOTE db
+    return UserRead.model_validate(user, from_attributes=True)
 
 
 @router.delete("/users/{user_id}", response_class=HTMLResponse)
@@ -186,7 +186,7 @@ async def update_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead | N
     user = await update_user_by_id(user_id, update_dict)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    return user  # type: ignore[invalid-return-type] # NOTE db
+    return UserRead.model_validate(user, from_attributes=True)
 
 
 @router.patch("/users/{user_id}", response_class=HTMLResponse)

@@ -178,8 +178,7 @@ def upsert_plugin_state(
 def get_plugin_state(plugin_id: str) -> PluginStateRecord | None:
     """Return the PluginState row for ``plugin_id``, or ``None`` if not yet installed."""
     query = select(PluginState).where(PluginState.plugin_id == plugin_id)
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_plugin_state_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_plugin_state_record)
 
 
 def get_all_plugin_states() -> list[PluginStateRecord]:
