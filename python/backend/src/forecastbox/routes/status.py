@@ -37,7 +37,7 @@ class StatusResponse:
     ecmwf: str
     # TODO remove, superseded by concurrency.threads.scheduler. Must be done in sync with the frontend
     # (frontend/src/types/status.types.ts, frontend/src/components/common/StatusDetailsPopover.tsx)
-    # and backend/tests/integration/test_schedule.py; when scheduling is disabled the thread entry is
+    # and python/backend/tests/integration/test_schedule.py; when scheduling is disabled the thread entry is
     # absent, which clients must treat as "off".
     scheduler: str
     version: str

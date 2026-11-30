@@ -1,11 +1,11 @@
 # Adhoc plugin-install scenarios
 
-This folder is **not** part of `backend/tests/unit` or `backend/tests/integration`, and is not
+This folder is **not** part of `python/backend/tests/unit` or `python/backend/tests/integration`, and is not
 wired into `just val`. It exists to give
 `forecastbox.domain.plugin.compatibility.install_plugin_compatibly` real, end-to-end coverage
 against an actual `uv` binary and a real (if tiny and disposable) set of installed distributions,
-complementing the mocked unit tests in `backend/tests/unit/domain/plugins/test_compatibility.py`
-and `backend/tests/unit/utility/test_packages.py`.
+complementing the mocked unit tests in `python/backend/tests/unit/domain/plugins/test_compatibility.py`
+and `python/backend/tests/unit/utility/test_packages.py`.
 
 It implements the following scenarios:
 1. A plugin with a new dependency installs successfully without changing existing packages.
@@ -24,14 +24,14 @@ It implements the following scenarios:
 ## Running
 
 ```bash
-cd backend/tests/adhoc
+cd python/backend/tests/adhoc
 just val
 ```
 
 or directly:
 
 ```bash
-uv run python backend/tests/adhoc/run_scenarios.py
+uv run --project python/workspace python python/backend/tests/adhoc/run_scenarios.py
 ```
 
 `uv run` is used so the script itself reuses the backend project's default virtual environment
@@ -79,5 +79,5 @@ other adhoc package (e.g. `fiab-adhoctest-plugin-beta` depends on `fiab-adhoctes
   scenario 7 performs its editable install itself (via a nested subprocess running under the
   scratch venv's own interpreter), so it can observe the environment both before and after.
 
-`fiab-core` itself is built from `backend/packages/fiab-core` into the same wheelhouse, so the
+`fiab-core` itself is built from `python/fiab-core` into the same wheelhouse, so the
 scratch environment never needs any package from outside this repository.

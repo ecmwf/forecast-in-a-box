@@ -10,7 +10,7 @@
 
 """Adhoc integration coverage for ``forecastbox.domain.plugin.compatibility.install_plugin_compatibly``.
 
-This is deliberately *not* part of ``backend/tests/unit`` or ``backend/tests/integration``: it spins up
+This is deliberately *not* part of ``python/backend/tests/unit`` or ``python/backend/tests/integration``: it spins up
 a scratch ``uv``-managed virtual environment and builds a handful of tiny local ``fiab-adhoctest-*``
 wheels to exercise the plugin-install hardening against a real ``uv`` binary, without depending on
 PyPI or on the developer's own (potentially already-installed, potentially shared across worktrees)

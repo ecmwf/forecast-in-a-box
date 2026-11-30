@@ -7,13 +7,13 @@ running a real forecast through it. Not run as part of `just val`/CI on every pu
 
 ## What this is (and isn't)
 
-This is **not** `backend/tests/unit` or `backend/tests/integration`: it does not launch the
+This is **not** `python/backend/tests/unit` or `python/backend/tests/integration`: it does not launch the
 backend in-process, does not use pytest, and does not import `forecastbox` at all (see "Why no
 `forecastbox` import?" below). Instead, every scenario is a plain script that talks to an
 **already running, already configured** backend purely over HTTP, exactly like a real client
 would.
 
-This is also not `backend/tests/adhoc` (which is about testing plugin-install machinery against a
+This is also not `python/backend/tests/adhoc` (which is about testing plugin-install machinery against a
 disposable scratch venv, and never starts a full backend at all).
 
 ## Scenario assumptions
@@ -69,7 +69,7 @@ this directory's own `justfile` started.
 ### Against your own already-running backend (e.g. `just dev`)
 
 ```bash
-cd backend/tests/largeE2E
+cd python/backend/tests/largeE2E
 just run
 # or directly:
 # uvx --with httpx python run_scenarios.py
@@ -124,7 +124,7 @@ when runs hit it. The log ends with the sources ranked by their mean input fetch
 ### Fully self-contained (CI-style)
 
 ```bash
-cd backend/tests/largeE2E
+cd python/backend/tests/largeE2E
 just install   # sets up a scratch fiab venv/config under ./.fiab, via scripts/fiab.sh warmup
 just start     # launches the backend in the background, waits until it's ready
 just run

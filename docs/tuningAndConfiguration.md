@@ -1,7 +1,7 @@
 # Useful Recipes and HowTos
 ## Configuration
 
-Every setting is a field of the `FIABConfig` model in [`backend/src/forecastbox/utility/config.py`](../backend/src/forecastbox/utility/config.py). That file is the reference for all keys and defaults. This section explains where values come from and the main sections.
+Every setting is a field of the `FIABConfig` model in [`python/backend/src/forecastbox/utility/config.py`](../python/backend/src/forecastbox/utility/config.py). That file is the reference for all keys and defaults. This section explains where values come from and the main sections.
 
 ### Where values come from
 
@@ -12,7 +12,7 @@ Sources are read in this order. The first source that sets a key wins:
 3. A `.env` file in the working directory, using the same names as the environment variables.
 4. `config.toml` in the FIAB root.
 
-The FIAB root is `$FIAB_ROOT` if it is set. Otherwise it is `~/.fiab`. `fiab.sh` uses `~/.fiab` by default. `just dev` sets `FIAB_ROOT=.fiab` inside `backend/`, so its config file is `backend/.fiab/config.toml`. If `config.toml` is missing, `just dev` copies in [example_dev_config.toml](developer/guidelines/example_dev_config.toml).
+The FIAB root is `$FIAB_ROOT` if it is set. Otherwise it is `~/.fiab`. `fiab.sh` uses `~/.fiab` by default. `just dev` sets `FIAB_ROOT=.fiab` inside `python/backend/`, so its config file is `python/backend/.fiab/config.toml`. If `config.toml` is missing, `just dev` copies in [example_dev_config.toml](developer/guidelines/example_dev_config.toml).
 
 ```toml
 [backend]

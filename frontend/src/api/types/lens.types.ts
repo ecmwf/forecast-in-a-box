@@ -9,7 +9,7 @@
  */
 
 /**
- * Lens API types — mirror `backend/src/forecastbox/routes/lens.py`.
+ * Lens API types — mirror `python/backend/src/forecastbox/routes/lens.py`.
  *
  * A lens is an external inspection tool (e.g. SkinnyWMS) launched against a
  * filesystem path produced by a sink block. The frontend starts a lens via

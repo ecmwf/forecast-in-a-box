@@ -60,12 +60,11 @@ Neither launches Forecast-in-a-Box -- run the launcher again (or restart the ser
 
 # Developer Setup (for Core backend/frontend Developers)
 
-See [Backend Development](../backend/development.md) and [Frontend Guidelines](../frontend/AGENTS.md).
+See [Backend Development](../python/backend/development.md) and [Frontend Guidelines](../frontend/AGENTS.md).
 
 ```bash
-# backend
-cd backend
-uv sync --extra runtime --all-packages
+# backend, from the repository root
+uv sync --project python/workspace --extra runtime
 just dev
 ```
 

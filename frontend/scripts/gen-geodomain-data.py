@@ -17,7 +17,7 @@ never offer a name the backend resolves differently (or not at all):
 Run once (this is NOT part of the build) with a Python that has cartopy + earthkit-plots
 installed, e.g. the backend venv::
 
-    backend/.venv/bin/python frontend/scripts/gen-geodomain-data.py
+    python/workspace/.venv/bin/python frontend/scripts/gen-geodomain-data.py
 
 Country names come from Natural Earth 110m ``admin_0_map_units`` ``NAME_LONG`` -- the source
 earthkit-plots' ``NaturalEarthDomain`` matches first (case insensitively) -- so the polygon

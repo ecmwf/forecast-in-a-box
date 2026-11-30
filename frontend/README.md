@@ -31,7 +31,7 @@ All Vitest suites, unit tests included, run in Chromium through Playwright, so t
 | `npm run fix`              | Apply Prettier and ESLint fixes.                                                                     |
 | `npm run validate:fix`     | Run `fix`, `check`, the Vitest suites, the end-to-end tests and the build. Run it before committing. |
 
-To build the bundle that the backend serves, use `just fiabfrontend` from the repository root. It builds the bundle and links it into `backend/src/forecastbox/static`.
+To build the bundle that the backend serves, use `just fiabfrontend` from the repository root. It builds the bundle and links it into `python/backend/src/forecastbox/static`.
 
 ## Guidelines
 

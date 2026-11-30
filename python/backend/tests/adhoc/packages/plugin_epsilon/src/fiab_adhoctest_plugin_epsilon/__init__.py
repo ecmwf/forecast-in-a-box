@@ -7,12 +7,12 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
-"""Tiny local test-only distribution built and installed by backend/tests/adhoc/run_scenarios.py.
+"""Tiny local test-only distribution built and installed by python/backend/tests/adhoc/run_scenarios.py.
 
 Unlike the other adhoctest plugins, this one is deliberately never pre-built into the wheelhouse
 or pre-seeded into the scratch venv: it exists solely to exercise a *fresh* editable install
 performed during a scenario, to prove that forecastbox.utility.pth_activation makes it importable
-in the same process without a restart. See backend/tests/adhoc/README.md.
+in the same process without a restart. See python/backend/tests/adhoc/README.md.
 """
 
 __version__ = "1.0.0"

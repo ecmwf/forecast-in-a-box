@@ -10,9 +10,9 @@ You are a senior software engineer, determining changes that happened to this re
 ## Context
 
 Understand that this is a multirepository, with three types of release actions that are executed each in isolation:
- - backend/packages/fiab-core -- this is a core library (a python wheel) providing a contract between "backend" and "plugins"
- - backend -- a python wheel with a backend (and a js frontend bundled inside)
- - backend/packages/fiab-plugin-ecmwf -- this is a plugin (a python wheel), which the backend installs and loads at runtime, relying on fiab-core to provide the data interchange
+ - python/fiab-core -- this is a core library (a python wheel) providing a contract between "backend" and "plugins"
+ - python/backend -- a python wheel with a backend (and a js frontend bundled inside)
+ - python/fiab-plugin-ecmwf -- this is a plugin (a python wheel), which the backend installs and loads at runtime, relying on fiab-core to provide the data interchange
 
 Each of these has its own release action, which on success creates a tag:
  - cX.Y.Z.d by fiab-core
@@ -23,11 +23,11 @@ These versions are used to determine compatibility -- backend must install fiab-
 ## Your tasks
 
 1. Validate you are on the `main` branch. If not, make sure you output a short warning at the very end about this -- but carry on with respect to the current branch.
-2. For each of the independently released packages, verify whether there have been changes since last release -- determine the commit corresponding to the most recent c/v/p tag, determine whether there are any changes in the respective folder (backand/packages/fiab-core; backend/src; backend/packages/fiab-plugin-ecmwf).
+2. For each of the independently released packages, verify whether there have been changes since last release -- determine the commit corresponding to the most recent c/v/p tag, determine whether there are any changes in the respective folder (python/fiab-core; python/backend/src; python/fiab-plugin-ecmwf).
 3. Determine major-minor release:
   1. If fiab-core has changed any schema, then its a _major_ release (X+1.0.0) for all packages -- no need to determine anything else
   2. If fiab-core has changed in some minor internal detail, then fiab-core releases in a minor version
-  3. If backend changes the storage schema (basically any change to sqlalchemy ORM classes backend/src/forecastbox/schema/), then it releases a minor version
+  3. If backend changes the storage schema (basically any change to sqlalchemy ORM classes python/backend/src/forecastbox/schema/), then it releases a minor version
   4. If plugin changes its catalog schema (basically any Block class changes existing ConfigurationOptions it exposes), then it releases a minor version
   5. Any other change to plugin/backend causes a minor or patch version -- apply reason to determine which based on changes scope
 4. For each package that is to be released, create a release md file with release notes. Try to determine a brief overall description and a moderately detailed breakdown. Base it on commit messages primarily (they should be rich enough), only gonig to code if you must

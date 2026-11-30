@@ -8,7 +8,7 @@ Please also refer to [Plugins (basic)](../../operator/plugins.md), for how to co
 ## Plugin Package
 
 ### Core Contract
-A plugin is a regular wheel tightly bound to the [fiab-core](../../../backend/packages/fiab-core) package.
+A plugin is a regular wheel tightly bound to the [fiab-core](../../../python/fiab-core) package.
 Notably, the `fiab-core` prescribes a Python contract -- each plugin wheel/package *must* expose at the top module a field called `plugin` which is an instance of the dataclass `Plugin` from `fiab-core`'s `plugin.py` submodule.
 
 This is only inspected at runtime -- nothing prevents you from installing an invalid plugin.
@@ -36,7 +36,7 @@ Consult the [Launching](launching.md) document for more detail.
 Either way, you need to have the following in your `config.toml` something like this:
 ```
 [external.plugin_stores.yourPluginStore]
-url = "file://./packages/fiab-plugin-test"
+url = "file://./../fiab-plugin-test"
 method = "localSingle"
 ```
 The `yourPluginStore` is an arbitrary string, and the `url` needs to specify the path to the package.
@@ -67,7 +67,7 @@ it is a list of ids, not a full plugin specification, and it is never rewritten 
 ## Troubleshooting
 
 Note that FiaB is persistent, which means that plugin installation, job submission history, artifacts, and others remain even if you restart the process, the browser, the computer, the simulation of the world.
-This persistence is via sqlite databases, `jobs.db` and `user.db`, located in `<repo>/backend/.fiab` (if launching with `just dev`).
+This persistence is via sqlite databases, `jobs.db` and `user.db`, located in `<repo>/python/backend/.fiab` (if launching with `just dev`).
 The database is created from scratch if not found -- meaning if you need to clean history completely, just delete the `.db` files.
 You can also manually manipulate entries in the database if you need a fine surgery.
 Alternative, wipe the `venv` and the database (in `.fiab/job.db`): run `just dev reinstall` - consult [Launching](./launching.md).
