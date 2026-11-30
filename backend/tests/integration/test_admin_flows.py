@@ -27,14 +27,12 @@ def test_admin_flows(backend_client_admin: httpx.Client) -> None:
     assert response.json()["email"] == "admin@somewhere.org"
 
     # get release
-    if os.environ.get("CI_GITHUB_RATELIMIT", "no") != "yes":
-        # NOTE this endpoint can fail with rate limit exceeded => we best not test in full matrix
-        response = backend_client_admin.get("/admin/release")
-        assert response.is_success
-        release_status = GetReleaseStatusResponse(**response.json())
-        assert isinstance(release_status.local_release, Release)
-        assert isinstance(release_status.local_release_age_days, int)
-        assert isinstance(release_status.newest_available_release, Release)
+    response = backend_client_admin.get("/admin/release")
+    assert response.is_success
+    release_status = GetReleaseStatusResponse(**response.json())
+    assert isinstance(release_status.local_release, Release)
+    assert isinstance(release_status.local_release_age_days, int)
+    assert release_status.newest_available_release == Release(0, 3, 9)
 
     # register a new user
     headers = {"Content-Type": "application/json"}

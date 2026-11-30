@@ -278,6 +278,8 @@ class ExternalServicesSettings(FiabBaseModel):
     artifact_stores: ArtifactStoresConfig = Field(default_factory=_default_artifact_stores)
     model_repository: str = "https://sites.ecmwf.int/repository/fiab"
     """URL to the model repository."""
+    releases_endpoint_url: str = "https://api.github.com/repos/ecmwf/forecast-in-a-box/releases?per_page=1"
+    """URL of the endpoint listing releases of fiab, most recent first, in the format of the GitHub releases API."""
 
     @model_validator(mode="after")
     def validate_default_plugins_settings_subset(self) -> Self:
@@ -291,6 +293,8 @@ class ExternalServicesSettings(FiabBaseModel):
         errors = []
         if not _validate_url(self.model_repository):
             errors.append(f"not an url: model_repository={self.model_repository}")
+        if not _validate_url(self.releases_endpoint_url):
+            errors.append(f"not an url: releases_endpoint_url={self.releases_endpoint_url}")
         return errors
 
 

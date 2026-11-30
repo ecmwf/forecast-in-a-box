@@ -1,0 +1,5 @@
+default:
+    @just --list
+
+test:
+    FIAB_IGNORE_CONFIG_SOURCES=1 uv run python check_github_releases.py

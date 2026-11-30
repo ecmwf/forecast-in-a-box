@@ -51,7 +51,7 @@ async def test_get_most_recent_release(mock_httpx_client: AsyncMock) -> None:
     mock_response_obj.json.return_value = json.loads(mock_response_json)
     mock_response_obj.raise_for_status.return_value = None
     mock_httpx_client.get.return_value = mock_response_obj
-    assert await get_most_recent_release() == Release(0, 3, 9)
+    assert await get_most_recent_release(mock_httpx_client, "http://fake/releases") == Release(0, 3, 9)
 
 
 @pytest.mark.asyncio
@@ -61,7 +61,7 @@ async def test_get_most_recent_release_no_releases(mock_httpx_client: AsyncMock)
     mock_response_obj.raise_for_status.return_value = None
     mock_httpx_client.get.return_value = mock_response_obj
     with pytest.raises(ValueError, match="No releases found on GitHub."):
-        await get_most_recent_release()
+        await get_most_recent_release(mock_httpx_client, "http://fake/releases")
 
 
 @patch("forecastbox.domain.admin.fiab_home", new=Path("/tmp/fiab_test"))
