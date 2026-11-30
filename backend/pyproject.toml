@@ -116,6 +116,8 @@ environments = [
 required-environments = [
     "platform_python_implementation == 'CPython'"
 ]
+exclude-newer = "1 day"
+exclude-newer-package = { fiab-core = false }
 
 [tool.uv.sources]
 fiab-core = {workspace = true}

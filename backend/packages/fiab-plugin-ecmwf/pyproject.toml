@@ -56,3 +56,8 @@ lint.select = ["I", "ANN"]
 
 [tool.pytest.ini_options]
 log_cli = true
+
+[tool.uv]
+exclude-newer = "1 day"
+exclude-newer-package = { fiab-core = false }
+
