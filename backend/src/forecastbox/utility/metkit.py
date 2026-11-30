@@ -11,6 +11,8 @@ from threading import local
 
 from pymetkit.paramdb import ParamDB
 
+from forecastbox.utility.concurrency.manager import TaskName, execution_manager
+
 _paramdb_context = local()
 
 
@@ -18,7 +20,9 @@ def get_paramdb() -> ParamDB:
     """Return the current thread's Metkit parameter database."""
     paramdb: ParamDB | None = getattr(_paramdb_context, "paramdb", None)
     if paramdb is None:
-        paramdb = ParamDB()
+        # NOTE ParamDB init reads and parses json from disk, hence in the asyncio loop it is run in the IO pool.
+        # The result is stored in this thread's local, so that subsequent calls submit nothing.
+        paramdb = execution_manager.call_via_io_if_in_loop(TaskName("metkit.paramdb"), ParamDB)
         _paramdb_context.paramdb = paramdb
     return paramdb
 
