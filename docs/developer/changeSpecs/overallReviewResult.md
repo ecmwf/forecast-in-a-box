@@ -24,17 +24,20 @@ are limited to in-memory reads and short lock sections".
   expansion code (qube computations, `resolve_configurations`, ...), which is arbitrary-cost plugin code.
   Used by `routes/blueprint.py` `/create`, `/update`, `/expand`. Fix: submit `validate_expand_sync` (already exists)
   as a single task to `ConcurrentPools.General` via `awaitable_submit` -- it calls the jobs-DB helper directly, which is
-  allowed from a pool worker.
+  allowed from a pool worker. Simplify the code -- we probably dont need the `_validate_expand_with_buckets` function
+  anymore, only the sync function which does the global buckets fetch + validation, and the async function which submits
+  the sync.
 * `routes/blueprint.py::resolve_display` calls `domain/blueprint/display.py::configOption2display` directly; it opens and
   queries the thread-local Metkit `ParamDB` (`utility/metkit.py`) on the loop thread. Fix: in the `if paramdb is None`
-  branch in the `utility/metkit.py`, in case the caller is in the asyncio loop, do the `ParamDB()` call in the General pool.
+  branch in the `utility/metkit.py`, in case the caller is in the asyncio loop, do the `ParamDB()` call in the IO pool.
+  We choose IO pool because the ParamDB init involves json reading from disk and parsing -- put an explanatory comment there.
   The dependency on concurrency manager here is fine. But extract the return value from the Future and set it to the thread's
   local, so that the next call in the loop thread needs not submit anything.
 * `domain/plugin/compatibility.py::get_fiabcore_version` (an `importlib.metadata.version` lookup, ie a filesystem scan)
   is called per request from `routes/blueprint.py::get_blueprint` and `list_blueprints`, and inside the jobs-DB lock in
   `domain/blueprint/db.py::upsert_blueprint`. Handle similarly to the metkit param db -- store the `raw` to thread local,
-  and in case it is missing, compute it, in the asyncio case via the General pool.
-* lower priority: `routes/admin.py` performs small synchronous file IO on the loop (`get_local_release`, `save_pylock`,
+  and in case it is missing, compute it, in the asyncio case via the IO pool.
+* `routes/admin.py` performs small synchronous file IO on the loop (`get_local_release`, `save_pylock`,
   `mark_release`, `config.save_to_file`) -- run each via the IO pool.
 
 ---
