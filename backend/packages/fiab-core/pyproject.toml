@@ -46,3 +46,6 @@ lint.select = ["I", "ANN"]
 
 [tool.setuptools.package-data]
 "fiab_core.types" = [ "*.lark" ]
+
+[tool.uv]
+exclude-newer = "1 day"
