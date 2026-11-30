@@ -15,6 +15,7 @@ access to the user SQLite file is serialized independently from jobs persistence
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import TypeVar
 
 import sqlalchemy.exc
@@ -42,25 +43,44 @@ async def dbRetry(func: Callable[[int], Awaitable[T]]) -> T:
     raise ValueError  # NOTE in case of retries misconfig, we dont want implicit None
 
 
-async def list_users() -> list[UserTable]:
+@dataclass(frozen=True, eq=True, slots=True)
+class UserRecord:
+    id: UUID4
+    email: str
+    is_active: bool
+    is_superuser: bool
+    is_verified: bool
+
+
+def _to_user_record(row: UserTable) -> UserRecord:
+    return UserRecord(
+        id=row.id,  # ty:ignore[invalid-argument-type]
+        email=row.email,
+        is_active=row.is_active,
+        is_superuser=row.is_superuser,
+        is_verified=row.is_verified,
+    )
+
+
+async def list_users() -> list[UserRecord]:
     """Return all registered users."""
 
-    async def func(i: int) -> list[UserTable]:
+    async def func(i: int) -> list[UserRecord]:
         async with _user_module.async_session_maker() as session:
             query = select(UserTable)
-            return (await session.execute(query)).unique().scalars().all()  # type: ignore[invalid-return-type] # NOTE db
+            return [_to_user_record(u) for u in (await session.execute(query)).unique().scalars().all()]
 
     return await dbRetry(func)
 
 
-async def get_user_by_id(user_id: UUID4) -> UserTable | None:
+async def get_user_by_id(user_id: UUID4) -> UserRecord | None:
     """Return a single user by UUID, or ``None`` if not found."""
 
-    async def func(i: int) -> UserTable | None:
+    async def func(i: int) -> UserRecord | None:
         async with _user_module.async_session_maker() as session:
             query = select(UserTable).where(UserTable.id == user_id)  # type: ignore[invalid-argument-type] # NOTE db
             users = (await session.execute(query)).unique().scalars().all()
-            return users[0] if users else None
+            return _to_user_record(users[0]) if users else None
 
     return await dbRetry(func)
 
@@ -77,17 +97,17 @@ async def delete_user_by_id(user_id: UUID4) -> None:
     await dbRetry(func)
 
 
-async def update_user_by_id(user_id: UUID4, update_dict: dict) -> UserTable | None:
+async def update_user_by_id(user_id: UUID4, update_dict: dict) -> UserRecord | None:
     """Apply ``update_dict`` to the user and return the updated record, or ``None`` if not found."""
 
-    async def func(i: int) -> UserTable | None:
+    async def func(i: int) -> UserRecord | None:
         async with _user_module.async_session_maker() as session:
             stmt = update(UserTable).where(UserTable.id == user_id).values(**update_dict)  # type: ignore[invalid-argument-type] # NOTE db
             _ = await session.execute(stmt)
             await session.commit()
             query = select(UserTable).where(UserTable.id == user_id)  # type: ignore[invalid-argument-type] # NOTE db
             users = (await session.execute(query)).scalars().all()
-            return users[0] if users else None
+            return _to_user_record(users[0]) if users else None
 
     return await dbRetry(func)
 

@@ -138,8 +138,7 @@ def get_global_glyph(global_glyph_id: GlobalGlyphId, auth_context: AuthContext) 
         select(GlobalGlyph).where(GlobalGlyph.global_glyph_id == global_glyph_id),
         auth_context,
     )
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_global_glyph_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_global_glyph_record)
 
 
 def list_global_glyphs(

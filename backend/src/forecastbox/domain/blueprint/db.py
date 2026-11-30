@@ -181,8 +181,7 @@ def get_blueprint(blueprint_id: BlueprintId, version: int | None = None) -> Blue
             .order_by(Blueprint.version.desc())
             .limit(1)
         )
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_blueprint_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_blueprint_record)
 
 
 def list_blueprints(
