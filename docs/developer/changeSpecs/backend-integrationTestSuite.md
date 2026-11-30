@@ -321,8 +321,6 @@ see Conclusion. Startup tuning (3.6) takes off a few more seconds.
 * **B8. Test configuration.**
   * `max_concurrent_jobs` equal to the number of workers
   * `config.backend.launch_browser=False`
-  * no GitHub access: point the release check at the fake registry server, or disable it in the test
-    configuration
   * serve the placeholder `static/` directory from the test tree through configuration, not with a symlink into
     `src` (needs a config field or environment override for the static directory -- check whether `SPAStaticFiles`
     can be parametrized)
