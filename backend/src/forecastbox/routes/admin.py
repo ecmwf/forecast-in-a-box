@@ -31,6 +31,7 @@ from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
 from forecastbox.domain.maintenance.garbage_collector import trigger_cleanup
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ROUTE_PREFIX, BackendSettings, CascadeSettings, ConcurrentPools, ExternalServicesSettings, config
+from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.rsjf import ExportedSchemas, FormDefinition, from_pydantic
 
@@ -95,7 +96,7 @@ class UpdateReleaseResponse(FiabBaseModel):
 async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -> GetReleaseStatusResponse:
     """Get release status"""
     local_dt, local_release = await _io("admin.get_local_release", get_local_release)
-    newest_available_release = await get_most_recent_release()
+    newest_available_release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
 
     local_release_age_days = (datetime.now(timezone.utc) - local_dt.astimezone(timezone.utc)).days
 
@@ -113,7 +114,7 @@ async def update_release(tag: str | None = None, admin: UserRead | None = Depend
     if tag:
         release = Release.from_string(tag)
     else:
-        release = await get_most_recent_release()
+        release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
 
     pylock_content = await get_pylock(release)
     await _io("admin.mark_release", partial(mark_release, release))

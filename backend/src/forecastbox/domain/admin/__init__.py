@@ -20,6 +20,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import httpx
+
 from forecastbox.utility.config import fiab_home
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.time import current_time
@@ -54,9 +56,8 @@ class Release:
         return f"{self.major}.{self.minor}.{self.patch}"
 
 
-async def get_most_recent_release() -> Release:
-    client = get_async(HttpProfile.Default)
-    response = await client.get("https://api.github.com/repos/ecmwf/forecast-in-a-box/releases?per_page=1")
+async def get_most_recent_release(client: httpx.AsyncClient, releases_endpoint_url: str) -> Release:
+    response = await client.get(releases_endpoint_url)
     response.raise_for_status()
     releases = response.json()
     if not releases:
