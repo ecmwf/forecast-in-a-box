@@ -14,9 +14,11 @@ Contains many varied utility routes related to user management, releases, versio
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Literal
+from functools import partial
+from typing import Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
@@ -27,7 +29,8 @@ from forecastbox.domain.auth.db import delete_user_by_id, get_user_by_id, list_u
 from forecastbox.domain.auth.users import UserRead, UserUpdate, current_active_user
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
 from forecastbox.domain.maintenance.garbage_collector import trigger_cleanup
-from forecastbox.utility.config import ROUTE_PREFIX, BackendSettings, CascadeSettings, ExternalServicesSettings, config
+from forecastbox.utility.concurrency.manager import TaskName, execution_manager
+from forecastbox.utility.config import ROUTE_PREFIX, BackendSettings, CascadeSettings, ConcurrentPools, ExternalServicesSettings, config
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.rsjf import ExportedSchemas, FormDefinition, from_pydantic
 
@@ -43,6 +46,14 @@ def get_admin_user(user: UserRead | None = Depends(current_active_user)) -> User
     if user is None or not user.is_superuser:
         raise HTTPException(status_code=403, detail="Not an admin user")
     return user
+
+
+_T = TypeVar("_T")
+
+
+async def _io(task_name: str, task: Callable[[], _T]) -> _T:
+    """Run small blocking file IO in the IO pool."""
+    return await execution_manager.awaitable_submit(ConcurrentPools.Io, TaskName(task_name), task)
 
 
 router = APIRouter(
@@ -83,7 +94,7 @@ class UpdateReleaseResponse(FiabBaseModel):
 @router.get("/release", response_model=GetReleaseStatusResponse)
 async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -> GetReleaseStatusResponse:
     """Get release status"""
-    local_dt, local_release = get_local_release()
+    local_dt, local_release = await _io("admin.get_local_release", get_local_release)
     newest_available_release = await get_most_recent_release()
 
     local_release_age_days = (datetime.now(timezone.utc) - local_dt.astimezone(timezone.utc)).days
@@ -105,8 +116,8 @@ async def update_release(tag: str | None = None, admin: UserRead | None = Depend
         release = await get_most_recent_release()
 
     pylock_content = await get_pylock(release)
-    mark_release(release)
-    save_pylock(pylock_content, release)
+    await _io("admin.mark_release", partial(mark_release, release))
+    await _io("admin.save_pylock", partial(save_pylock, pylock_content, release))
 
     # NOTE it would be tempting to just re-launch the entrypoint. But alas we need to re-launch whole fiab.sh
 
@@ -135,7 +146,7 @@ async def update_settings(settings: ExposedSettings, admin: UserRead | None = De
     except Exception as e:
         return HTMLResponse(content=str(e), status_code=500)
 
-    config.save_to_file()
+    await _io("admin.save_config", config.save_to_file)
 
     return HTMLResponse(content="Settings updated successfully", status_code=200)
 

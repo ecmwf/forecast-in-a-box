@@ -107,6 +107,7 @@ import importlib
 import logging
 import sys
 from collections.abc import Iterator
+from threading import local
 
 from cascade.low.func import Either
 from packaging.requirements import InvalidRequirement, Requirement
@@ -116,6 +117,7 @@ from packaging.version import InvalidVersion, Version
 
 from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken
 from forecastbox.domain.plugin.settings import PluginSettings
+from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.packages import (
     PackagesError,
     exclude_distribution,
@@ -139,9 +141,19 @@ from forecastbox.utility.pth_activation import (
 logger = logging.getLogger(__name__)
 
 
+_fiabcore_context = local()
+
+
 def get_fiabcore_version() -> Version:
-    """Return the currently installed version of ``fiab-core`` as a ``Version`` object."""
-    raw = importlib.metadata.version("fiab-core")
+    """Return the currently installed version of ``fiab-core`` as a ``Version`` object.
+
+    The raw version string is cached per thread. In the asyncio loop the first lookup
+    (a filesystem scan) is run in the IO pool.
+    """
+    raw: str | None = getattr(_fiabcore_context, "raw", None)
+    if raw is None:
+        raw = execution_manager.call_via_io_if_in_loop(TaskName("fiabcore.version"), lambda: importlib.metadata.version("fiab-core"))
+        _fiabcore_context.raw = raw
     if raw == "0.0.0":
         raise ValueError("Wrong fiab-core version -- issue in fallback?")
     else:

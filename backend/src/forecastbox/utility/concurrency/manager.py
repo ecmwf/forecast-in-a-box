@@ -608,6 +608,16 @@ class ExecutionManager:
         future = self.submit_unmonitored(pool_name, task_name, task)
         return await asyncio.wrap_future(future)
 
+    def call_via_io_if_in_loop(self, task_name: TaskName, task: SyncTask[T]) -> T:
+        """Return the result of ``task``, running it in ``ConcurrentPools.Io`` when called from a
+        thread running an asyncio loop, and directly otherwise. Intended for one-off lazy
+        initializations whose result the caller caches."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return task()
+        return self.submit_unmonitored(ConcurrentPools.Io, task_name, task).result()
+
     async def await_jobs_db(self, task_name: str, task: SyncTask[T]) -> T:
         """Convenience wrapper submitting a single jobs-DB call to ``ConcurrentPools.JobsDb``.
 

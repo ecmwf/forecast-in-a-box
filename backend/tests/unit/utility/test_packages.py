@@ -596,8 +596,12 @@ def test_run_pip_install_failure_returns_command_result_with_context() -> None:
 
 
 def test_get_fiabcore_version_returns_version_object() -> None:
+    from forecastbox.domain.plugin import compatibility
+
+    compatibility._fiabcore_context.__dict__.clear()
     with patch("importlib.metadata.version", return_value="2.5.3"):
         result = get_fiabcore_version()
+    compatibility._fiabcore_context.__dict__.clear()
     assert isinstance(result, Version)
     assert result.major == 2
     assert result.minor == 5
