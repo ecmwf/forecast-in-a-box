@@ -79,10 +79,26 @@ Also observed: `install/pylock.toml` on `main` was produced by an older export c
 
 ### CI fixes
 
-CI is broken on `main` independently of this PR, for two reasons:
+CI is broken on `main` independently of this PR:
 1. **No workflow runs are being scheduled** since 2026-11-12 (a `workflow_dispatch` on this branch stays `queued` with 0 jobs). Needs an org admin; not addressed here.
-2. **`UV_FROZEN=1` leaked into `just val`.** It was `export`ed before `popd`, so the per-package `uv sync --script` calls ran frozen, which since a recent uv release requires script lockfiles that were never committed (`error: uv sync --frozen requires a script lockfile`). It only surfaced because `setup-uv@v7` installs the latest uv. Fixed by passing `--frozen` to the two commands that need it, and pinning `setup-uv` to uv `0.12.23` in `ci.yml` and the `cd-*` workflows (lockfile format compatibility matters for `cd-backend`'s frozen export).
+2. **`UV_FROZEN=1` leaked into `just val`.** It was `export`ed before `popd`, so the per-package `uv sync --script` calls ran frozen, which since a recent uv release requires script lockfiles that were never committed (`error: uv sync --frozen requires a script lockfile`). It only surfaced because `setup-uv@v7` installs the latest uv. Fixed by passing `--frozen` to the two commands that need it, and pinning `setup-uv` to uv `0.12.23` in `ci.yml` and the `cd-*` workflows (see "Pinning uv" below).
 3. `mkdir /tmp/tmpFiabHome` -> `mkdir -p`: on the self-hosted macOS runner `/tmp` persists across matrix cells, so the second cell failed at that line.
+
+#### Pinning uv
+
+Rationale:
+- `setup-uv@v7` without `version` installs the latest uv on every run, so CI behaviour changed without any commit in this repo. That is how the `UV_FROZEN` defect above went from latent to fatal: the same workflow passed on uv 0.9.30 (observed in a Linux replay) and fails on 0.12.23.
+- The workflows depend on uv behaviour that is not covered by a stable contract: the lockfile format (`revision` field, `exclude-newer-span` options written by #923), `uv export` output (current uv no longer writes the top-level `environments` key into `pylock.toml`), and `--frozen` semantics for scripts. `cd-backend` in particular publishes `install/pylock.toml` from a `--frozen` export of a committed lock, so the uv that reads the lock in CD should be one that was validated against it.
+- Pinning makes CI and CD reproducible from the commit alone, and turns a uv upgrade into a reviewed change.
+
+Why `0.12.23`:
+- It is the version all local validation of this PR ran on (both locks generated and checked, the full `just val`, the `cd-backend` export replay), and the version that wrote the committed `uv.lock` files.
+- It is not the latest: the 0.13 line started on 2026-10-09 (0.13.12 at the time of writing). Nothing here was tested on 0.13, so jumping to it inside a layout PR would add an untested variable.
+
+Caveats:
+- The self-hosted macOS job has `setup-uv` commented out, so it still uses whatever uv the runner has (follow-up 3).
+- Developers' local uv is not pinned. A newer local uv may rewrite `uv.lock` (e.g. a revision bump) on `uv lock`; `just val` will catch a lock that no longer matches its pyproject, but not a purely cosmetic rewrite. A `required-version` in `[tool.uv]` of the locked projects would enforce a floor locally; not done here.
+- Bumping: change all five `version:` inputs together, run `uv lock --check` for `python/workspace` and `python/backend` with the new version, and re-run the `cd-backend` export comparison against `install/pylock.toml`.
 
 ### Developer-facing docs
 

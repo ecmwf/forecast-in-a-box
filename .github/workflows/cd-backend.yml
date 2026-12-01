@@ -36,7 +36,7 @@ jobs:
       - uses: extractions/setup-just@v3
       - uses: astral-sh/setup-uv@v7
         with:
-          version: "0.12.23"
+          version: "0.12.23" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
       - uses: actions/setup-node@v6
         with:
           node-version: 24 # keep in sync with frontend/.node-version
