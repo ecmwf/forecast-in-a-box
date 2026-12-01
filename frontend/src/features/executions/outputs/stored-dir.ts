@@ -16,7 +16,7 @@
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { isGribDirOutput } from './adapters/grib'
+import { isGribDirOutput } from './grib'
 import type { JobStatus, RunOutputs } from '@/api/types/job.types'
 import { getJobResultHead } from '@/api/endpoints/job'
 import { isTerminalStatus } from '@/api/types/job.types'

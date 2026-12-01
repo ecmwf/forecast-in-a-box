@@ -19,7 +19,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { registerFirstPartyAdapters } from './adapters'
-import { isGribDirOutput } from './adapters/grib'
+import { isGribDirOutput } from './grib'
 import {
   SETTING_PREFIX,
   compareDimValues,

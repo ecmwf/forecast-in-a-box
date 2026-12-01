@@ -35,7 +35,7 @@ import { useComparisonStore } from '../stores/comparisonStore'
 import { allowedWmsUrl } from '../wms-probe'
 import { jobKeys } from '@/api/hooks/useJobs'
 import { getJobStatus } from '@/api/endpoints/job'
-import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 import { showToast } from '@/lib/toast'
 import { createLogger } from '@/lib/logger'
 

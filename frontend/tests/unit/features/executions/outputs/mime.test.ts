@@ -29,8 +29,8 @@ describe('mimeParam', () => {
 })
 
 describe('canonicalMime', () => {
-  it('keeps the base type and fiab-format only', () => {
-    expect(canonicalMime(GRIB_NEW)).toBe(GRIB_OLD)
+  it('keeps the base type only', () => {
+    expect(canonicalMime(GRIB_NEW)).toBe('text/plain')
     expect(canonicalMime('text/plain; charset=utf-8')).toBe('text/plain')
     expect(canonicalMime('IMAGE/PNG')).toBe('image/png')
   })

@@ -13,7 +13,7 @@ import type { JobExecutionDetail } from '@/api/types/job.types'
 import type { ScheduleRunsResponse } from '@/api/types/schedule.types'
 import { getJobStatus } from '@/api/endpoints/job'
 import { getScheduleRuns } from '@/api/endpoints/schedule'
-import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 
 /** How far back the schedule's run history is searched for a comparison partner. */
 const HISTORY_PAGE_SIZE = 50

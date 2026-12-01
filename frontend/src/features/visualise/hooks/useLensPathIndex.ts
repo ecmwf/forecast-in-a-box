@@ -28,7 +28,7 @@ import type { JobExecutionDetail } from '@/api/types/job.types'
 import type { OutputAvailability } from '@/features/executions/outputs/availability'
 import { useJobsStatus } from '@/api/hooks/useJobs'
 import { storedDirQueryOptions } from '@/features/executions/outputs/stored-dir'
-import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 import { classifyOutput } from '@/features/executions/outputs/availability'
 
 /** Most-recent runs scanned for GRIB markers. */

@@ -18,7 +18,7 @@ import type {
 import type { ForecastRunViewModel } from '@/features/journal/types'
 import { getBlocksByKind, getFactory } from '@/api/types/fable.types'
 import { stripSystemTags } from '@/lib/system-tags'
-import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 
 /** Title of the run's first source block. */
 export function deriveModelLabel(

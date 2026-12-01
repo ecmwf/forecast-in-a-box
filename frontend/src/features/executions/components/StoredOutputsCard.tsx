@@ -66,7 +66,7 @@ import {
   storedDirQueryOptions,
   useStoredDirPath,
 } from '@/features/executions/outputs/stored-dir'
-import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 import { OutputZipButton } from '@/features/executions/outputs/OutputZipButton'
 import { SkinnyWmsIssueNote } from '@/features/executions/outputs/SkinnyWmsIssueNote'
 import { useExecutionHoverStore } from '@/features/executions/stores/executionHoverStore'

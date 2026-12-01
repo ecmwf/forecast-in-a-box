@@ -22,9 +22,7 @@ export function mimeParam(mime: string, key: string): string | undefined {
   return undefined
 }
 
-/** Base type plus fiab-format only. */
+/** Base type without parameters. */
 export function canonicalMime(mime: string): string {
-  const base = mime.split(';', 1)[0].trim().toLowerCase()
-  const format = mimeParam(mime, 'fiab-format')
-  return format ? `${base}; fiab-format=${format}` : base
+  return mime.split(';', 1)[0].trim().toLowerCase()
 }
