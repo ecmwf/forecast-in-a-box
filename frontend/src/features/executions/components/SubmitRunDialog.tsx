@@ -25,7 +25,10 @@ import type {
 } from '@/api/types/fable.types'
 import type { EnvironmentSpecification } from '@/api/types/job.types'
 import { showToast } from '@/lib/toast'
-import { createDefaultEnvironment } from '@/api/types/job.types'
+import {
+  createDefaultEnvironment,
+  isDefaultEnvironment,
+} from '@/api/types/job.types'
 import { useBlockCatalogue, useFableRetrieve } from '@/api/hooks/useFable'
 import { buildDefaultJobName } from '@/features/executions/utils/job-name'
 import { useSubmitFable } from '@/api/hooks/useJobs'
@@ -134,9 +137,13 @@ function SubmitRunForm({
     stripSystemTags(fableData?.tags),
   )
   const [environment, setEnvironment] = useState<EnvironmentSpecification>(
-    createDefaultEnvironment,
+    () => fable.environment ?? createDefaultEnvironment(),
   )
   const [error, setError] = useState<string | null>(null)
+  // Send null when empty: a saved empty spec pins cascade_infra to localProcess.
+  const submittedEnvironment = isDefaultEnvironment(environment)
+    ? null
+    : environment
 
   // Schedule-specific state
   const [cronExpr, setCronExpr] = useState('0 6 * * *')
@@ -157,7 +164,7 @@ function SubmitRunForm({
         description: trimmedDescription,
         tags,
         fableId,
-        environment,
+        environment: submittedEnvironment,
       })
 
       useActivityStore.getState().addTask({
@@ -202,6 +209,7 @@ function SubmitRunForm({
         fableId,
         cronExpr,
         maxAcceptableDelayHours: maxDelayHours,
+        environment: submittedEnvironment,
       })
 
       showToast.success(t('submit.scheduleCreated'), name.trim())

@@ -185,6 +185,16 @@ export function createDefaultEnvironment(): EnvironmentSpecification {
   }
 }
 
+/** True when the spec sets nothing, so the server's run defaults apply. */
+export function isDefaultEnvironment(env: EnvironmentSpecification): boolean {
+  return (
+    env.hosts === null &&
+    env.workers_per_host === null &&
+    Object.keys(env.environment_variables).length === 0 &&
+    env.runtime_artifacts.length === 0
+  )
+}
+
 // `label` is a getter so it resolves through i18next on access (at render),
 // keeping this module free of the i18n initialisation side-effect.
 export const JOB_STATUS_META: Record<
