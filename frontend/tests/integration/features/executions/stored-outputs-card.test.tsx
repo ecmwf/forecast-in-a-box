@@ -242,10 +242,13 @@ describe('StoredOutputsCard', () => {
         is_available: true,
       },
     })
-    const warning = screen.getByText('Map shows only some of these fields')
+    const warning = screen.getByRole('button', {
+      name: 'Map shows only some of these fields',
+    })
     await expect.element(warning).toBeVisible()
     expect(warning.elements()).toHaveLength(1)
-    await warning.hover()
+    // Keyboard focus opens the details.
+    ;(warning.element() as HTMLElement).focus()
     await expect
       .element(screen.getByText('offending dimension: number, time'))
       .toBeVisible()
@@ -255,8 +258,13 @@ describe('StoredOutputsCard', () => {
     setMockGribDir('job-completed-001', '/data/output/latest')
     const { screen } = await renderCard(outputsWithMarkers)
     await expect.element(screen.getByText('latest')).toBeVisible()
+    const note = screen.getByRole('button', {
+      name: 'Folder shared with other runs',
+    })
+    await expect.element(note).toBeVisible()
+    ;(note.element() as HTMLElement).focus()
     await expect
-      .element(screen.getByText('Folder shared with other runs'))
+      .element(screen.getByText(/^Other runs write here too/))
       .toBeVisible()
   })
 

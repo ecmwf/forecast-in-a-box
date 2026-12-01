@@ -42,7 +42,10 @@ export function SkinnyWmsIssueNote({
                 className="inline-flex shrink-0 items-center rounded-sm"
               />
             ) : (
-              <div className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground" />
+              <button
+                type="button"
+                className="flex w-fit items-center gap-1.5 text-left text-sm text-muted-foreground"
+              />
             )
           }
         >

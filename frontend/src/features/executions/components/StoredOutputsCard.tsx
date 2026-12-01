@@ -503,7 +503,10 @@ function StoredOutputRowItem({
           <Tooltip>
             <TooltipTrigger
               render={
-                <div className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground" />
+                <button
+                  type="button"
+                  className="flex w-fit items-center gap-1.5 text-left text-sm text-muted-foreground"
+                />
               }
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -520,7 +523,10 @@ function StoredOutputRowItem({
           <Tooltip>
             <TooltipTrigger
               render={
-                <div className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground" />
+                <button
+                  type="button"
+                  className="flex w-fit items-center gap-1.5 text-left text-sm text-muted-foreground"
+                />
               }
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
