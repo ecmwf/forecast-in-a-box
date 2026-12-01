@@ -57,7 +57,7 @@ function foldLegacyMime<
   return {
     ...meta,
     mime_type: meta.mime_type.split(';', 1)[0].trim(),
-    fetchable: meta.fetchable === true || fetchable === '1',
+    fetchable: meta.fetchable ?? fetchable === '1',
     url_dataformat:
       meta.url_dataformat ?? UrlDataFormatSchema.safeParse(format).data ?? null,
   }

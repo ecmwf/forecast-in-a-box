@@ -155,6 +155,21 @@ describe('RunOutputMetadataSchema', () => {
     })
   })
 
+  it('keeps the explicit fetchable the backend sends for those runs', () => {
+    expect(
+      RunOutputMetadataSchema.parse({
+        ...output,
+        mime_type: 'text/plain; fiab-format=gribdir; fiab-fetchable=1',
+        fetchable: false,
+        url_dataformat: null,
+      }),
+    ).toMatchObject({
+      mime_type: 'text/plain',
+      fetchable: false,
+      url_dataformat: 'gribdir',
+    })
+  })
+
   it('reads an unknown format as none', () => {
     expect(
       RunOutputMetadataSchema.parse({
