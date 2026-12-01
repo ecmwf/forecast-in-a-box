@@ -112,7 +112,7 @@ class BackendSupervisor:
         data = self.workdir / "data"
         data.mkdir()
         (self.workdir / "pylock.toml.timestamp").write_text("1761908420:d0.0.1")
-        plugin_location = _BACKEND_DIR / "packages" / "fiab-plugin-test"
+        plugin_location = _BACKEND_DIR.parent / "fiab-plugin-test"
         env = {k: v for k, v in os.environ.items() if not k.startswith(("fiab__", "FIAB_"))}
         env.update(
             {
