@@ -43,7 +43,7 @@ export const JobExecuteResponseSchema = z.object({
 /** fiab_core.fable UrlDataFormat */
 const UrlDataFormatSchema = z.enum(['gribdir', 'zarr'])
 
-/** Runs stored before #904 carry these fields as `fiab-*` mime parameters. */
+/** Runs stored before #904 carry these fields as `fiab-*` parameters of a text/plain mime. */
 function foldLegacyMime<
   T extends {
     mime_type: string
@@ -51,12 +51,14 @@ function foldLegacyMime<
     url_dataformat?: z.infer<typeof UrlDataFormatSchema> | null
   },
 >(meta: T): T {
+  const base = meta.mime_type.split(';', 1)[0].trim()
   const format = mimeParam(meta.mime_type, 'fiab-format')
   const fetchable = mimeParam(meta.mime_type, 'fiab-fetchable')
+  if (base.toLowerCase() !== 'text/plain') return meta
   if (format === undefined && fetchable === undefined) return meta
   return {
     ...meta,
-    mime_type: meta.mime_type.split(';', 1)[0].trim(),
+    mime_type: base,
     fetchable: meta.fetchable ?? fetchable === '1',
     url_dataformat:
       meta.url_dataformat ?? UrlDataFormatSchema.safeParse(format).data ?? null,

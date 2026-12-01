@@ -170,6 +170,15 @@ describe('RunOutputMetadataSchema', () => {
     })
   })
 
+  it('folds the parameters of text/plain mimes only', () => {
+    const mime =
+      'application/octet-stream; fiab-format=gribdir; fiab-fetchable=1'
+    const parsed = RunOutputMetadataSchema.parse({ ...output, mime_type: mime })
+    expect(parsed.mime_type).toBe(mime)
+    expect(parsed.url_dataformat ?? null).toBeNull()
+    expect(parsed.fetchable ?? false).toBe(false)
+  })
+
   it('reads an unknown format as none', () => {
     expect(
       RunOutputMetadataSchema.parse({
