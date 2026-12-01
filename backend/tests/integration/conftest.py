@@ -280,7 +280,7 @@ def backend_client(fake_artifact_registry_port: int, fake_github_port: int) -> G
         def _plugins_settled(data: dict) -> dict | None:
             return data if data.get("plugins") == "ok" else None
 
-        retry_until(_poll_status, _plugins_settled, attempts=60, sleep=1.0, error_msg="plugin stores did not become ready")
+        retry_until(_poll_status, _plugins_settled, deadline_s=60, poll_max_s=0.1, error_msg="plugin stores did not become ready")
 
         with httpx.Client(base_url=str(client.base_url), follow_redirects=True) as admin_setup_client:
             login_response = admin_setup_client.post(
@@ -295,7 +295,7 @@ def backend_client(fake_artifact_registry_port: int, fake_github_port: int) -> G
                 install_response = admin_setup_client.post("/plugin/install", json=plugin_id.model_dump())
                 assert install_response.is_success, f"failed to submit install of {plugin_id}: {install_response.text}"
 
-        retry_until(_poll_status, _plugins_settled, attempts=60, sleep=1.0, error_msg="default plugin install did not settle")
+        retry_until(_poll_status, _plugins_settled, deadline_s=60, poll_max_s=0.1, error_msg="default plugin install did not settle")
 
         yield client
     finally:

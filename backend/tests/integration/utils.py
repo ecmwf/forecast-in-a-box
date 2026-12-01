@@ -61,24 +61,32 @@ def retry_until(
     do_action: Callable[[], Any],
     verify_ok: Callable[[Any], T | None],
     *,
-    attempts: int = 20,
-    sleep: float = 0.5,
-    error_msg: str = "Max attempts exceeded",
+    deadline_s: float = 10.0,
+    poll_initial_s: float = 0.1,
+    poll_max_s: float = 1.0,
+    error_msg: str = "Deadline exceeded",
 ) -> T:
     """Repeatedly call do_action() and pass the result to verify_ok().
 
     verify_ok should return None to indicate "not yet done", raise to signal an
     error, or return any truthy value to indicate success. That truthy value is
-    then returned by retry_until. Raises AssertionError after exhausting all
-    attempts.
+    then returned by retry_until. The polling interval starts at poll_initial_s
+    and grows by a factor of 1.5 up to poll_max_s. Raises AssertionError once
+    deadline_s seconds have elapsed since the call without success; the last
+    attempt is always made at or after the deadline.
     """
-    for _ in range(attempts):
+    deadline = time.monotonic() + deadline_s
+    poll = poll_initial_s
+    while True:
         result = do_action()
         ok = verify_ok(result)
         if ok is not None:
             return ok  # ty: ignore
-        time.sleep(sleep)
-    raise AssertionError(error_msg)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise AssertionError(f"{error_msg} (deadline {deadline_s}s)")
+        time.sleep(min(poll, remaining))
+        poll = min(poll * 1.5, poll_max_s)
 
 
 def extract_auth_token_from_response(response: httpx.Response) -> None | str:
@@ -123,7 +131,7 @@ def prepare_cookie_with_auth_token(token: str) -> dict:
     return {"name": "forecastbox_auth", "value": token}
 
 
-def ensure_completed(backend_client: httpx.Client, job_id: str, sleep: float = 0.5, attempts: int = 20) -> None:
+def ensure_completed(backend_client: httpx.Client, job_id: str, deadline_s: float = 10) -> None:
     def do_action() -> Any:
         response = backend_client.get("/job/status", timeout=10)
         assert response.is_success
@@ -136,13 +144,13 @@ def ensure_completed(backend_client: httpx.Client, job_id: str, sleep: float = 0
         assert progress["status"] in {"submitted", "preparing", "running", "completed"}
         return True if progress["status"] == "completed" else None
 
-    retry_until(do_action, verify_ok, attempts=attempts, sleep=sleep, error_msg=f"Failed to finish job {job_id}")
+    retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Failed to finish job {job_id}")
 
 
-def ensure_schedule_run_v2(backend_client: httpx.Client, experiment_id: str, sleep: float = 1.0, attempts: int = 30) -> str:
+def ensure_schedule_run_v2(backend_client: httpx.Client, experiment_id: str, deadline_s: float = 30) -> str:
     """Wait for at least one run to appear for the given schedule; return the run_id.
 
-    Polls GET /experiment/runs/list until total > 0, up to attempts * sleep seconds.
+    Polls GET /experiment/runs/list until total > 0, up to deadline_s seconds.
     """
 
     def do_action() -> Any:
@@ -158,9 +166,8 @@ def ensure_schedule_run_v2(backend_client: httpx.Client, experiment_id: str, sle
         retry_until(
             do_action,
             verify_ok,
-            attempts=attempts,
-            sleep=sleep,
-            error_msg=f"No run appeared for schedule {experiment_id} within {attempts} attempts",
+            deadline_s=deadline_s,
+            error_msg=f"No run appeared for schedule {experiment_id} within {deadline_s}s",
         ),
     )
 
@@ -172,12 +179,17 @@ def compare_with_tolerance(middle: str, expected: datetime.datetime, max_seconds
     return 0 <= delta <= max_seconds
 
 
-def scheduling_endpoint_with_retries(fn: Callable[[], Any], *, attempts: int = 4, sleep: float = 0.5) -> Any:
-    """Call fn() and retry on 503 Scheduler is busy, up to attempts times with sleep in between.
+def scheduling_endpoint_with_retries(fn: Callable[[], Any], *, deadline_s: float = 2.0) -> Any:
+    """Call fn() and retry on 503 Scheduler is busy, until deadline_s seconds elapsed.
 
     fn should be a zero-argument callable that performs an HTTP request and returns the response.
-    Raises AssertionError if all attempts return 503; callers should assert success as usual.
+    Raises AssertionError if the deadline passes with 503; callers should assert success as usual.
     """
     return retry_until(
-        fn, lambda r: r if r.status_code != 503 else None, attempts=attempts, sleep=sleep, error_msg="Scheduler busy after all retries"
+        fn,
+        lambda r: r if r.status_code != 503 else None,
+        deadline_s=deadline_s,
+        poll_initial_s=0.2,
+        poll_max_s=0.5,
+        error_msg="Scheduler busy after all retries",
     )
