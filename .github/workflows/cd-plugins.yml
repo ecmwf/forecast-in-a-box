@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.23"
       - uses: extractions/setup-just@v3
       - run: |
           # NOTE dont use action checkout, doesnt coop with auth
