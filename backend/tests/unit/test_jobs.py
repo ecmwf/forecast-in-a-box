@@ -585,10 +585,10 @@ def test_jobs_upsert_experiment_definition_unknown_id_raises(mem_session_maker_b
 
 
 def test_jobs_upsert_run_pregenerated_id(mem_session_maker_both: sessionmaker[Session]) -> None:
-    """Supplying a run_id that does not exist raises KeyError."""
+    """Supplying a run_id that does not exist raises RunNotFound."""
     job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
 
-    with pytest.raises(KeyError, match="pregenerated-id"):
+    with pytest.raises(RunNotFound, match="pregenerated-id"):
         run_db.upsert_run(
             run_id=RunId("pregenerated-id"),
             blueprint_id=job_id,

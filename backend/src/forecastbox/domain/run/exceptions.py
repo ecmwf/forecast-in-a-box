@@ -52,3 +52,7 @@ class RunOutputRetrievalFailed(Exception):
 
 class OutputPathNotFound(Exception):
     """Raised when the output path to be archived does not exist."""
+
+
+class RunNotSubmitted(Exception):
+    """Raised when an operation needs a Run that has already been submitted to cascade, but it has not been."""

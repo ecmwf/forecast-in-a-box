@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pyrsistent import pmap
 
-from forecastbox.domain.lens.exceptions import NoLensFound
+from forecastbox.domain.lens.exceptions import LensStartFailed, NoLensFound
 from forecastbox.domain.lens.manager import (
     LensInstance,
     LensInstanceDetail,
@@ -288,12 +288,12 @@ class TestStartSkinnyWms:
         # Workers drawing text crash on macOS otherwise; Linux has no such check
         assert mock_popen.call_args.kwargs["env"].get("OBJC_DISABLE_INITIALIZE_FORK_SAFETY") == expected
 
-    def test_failing_popen_raises_runtime_error_and_cleans_up(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_failing_popen_raises_start_failed_and_cleans_up(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(BACKEND_LOG_DIRECTORY_ENV, str(tmp_path))
         ports_before = FreePortsManager.free_ports.copy()
         LensInstanceManager.instances = pmap()
         with patch("forecastbox.domain.lens.manager.subprocess.Popen", side_effect=OSError("boom")):
-            with pytest.raises(RuntimeError):
+            with pytest.raises(LensStartFailed):
                 start_skinny_wms("/data/run")
         assert len(LensInstanceManager.instances) == 0
         assert FreePortsManager.free_ports == ports_before

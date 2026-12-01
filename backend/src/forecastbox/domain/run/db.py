@@ -115,7 +115,7 @@ def upsert_run(
 
     If ``run_id`` is omitted a fresh UUID is generated (attempt 1).
     If ``run_id`` is supplied the next attempt number is derived from the database;
-    raises ``KeyError`` if that id does not exist yet.
+    raises ``RunNotFound`` if that id does not exist yet.
     No actor-level auth is enforced on creation; any caller may create an execution.
     """
     supplied_run_id = run_id
@@ -127,7 +127,7 @@ def upsert_run(
             result = session.execute(select(func.max(Run.attempt_count)).where(Run.run_id == effective_run_id))
             max_attempt: int | None = result.scalar()
             if supplied_run_id is not None and max_attempt is None:
-                raise KeyError(f"Run {supplied_run_id!r} does not exist")
+                raise RunNotFound(f"Run {supplied_run_id!r} does not exist")
             new_attempt = (max_attempt or 0) + 1
             session.add(
                 Run(

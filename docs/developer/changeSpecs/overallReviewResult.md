@@ -36,47 +36,6 @@ and to enforce authorization"; `routes/__init__.py`: update requests "must speci
 
 ---
 
-## 7. Builtin exceptions (and `HTTPException`) instead of domain exceptions
-
-**Guideline**: "we prefer domain-specific exceptions over ValueError everywhere. These exceptions should be translated
-into corresponding HTTP status codes in the route modules."
-
-**Breach** (only cases that reach a route or that are part of a domain's public contract; internal assertion-like
-`ValueError`s are fine):
-* Experiment: `domain/experiment/service.py` raises `ValueError` for an invalid crontab, a stale `first_run_override`,
-  and page-out-of-range (caught as `ValueError` in `routes/experiment.py`), and `ExperimentNotFound` for a missing
-  *Blueprint* in `create_schedule`. Add eg `InvalidSchedule`, `PageOutOfRange` (or validate paging in the route), and a
-  distinct "blueprint not found" error.
-* Admin: `domain/admin/__init__.py` raises only `ValueError` and has no `exceptions.py`; `routes/admin.py` does not
-  catch them, so eg `POST /admin/release?tag=garbage` (`Release.from_string`) or a GitHub hiccup in
-  `get_most_recent_release` results in an unhandled 500.
-* Artifact: no `exceptions.py`; `domain/artifact/manager.py` signals "not found" via `KeyError` and "busy" via
-  `TimeoutError`, mapped in `routes/artifacts.py`.
-* Plugin:
-  * `domain/plugin/store.py::resolve_plugin_from_store` raises `ValueError` for unknown store/plugin; uncaught in
-    `routes/plugins.py::install_plugin` -> 500 instead of 404. It also contains a bug: `if StoresManager is None` is
-    always false -- should be `if StoresManager.stores is None` (currently an uninitialized store map yields an
-    `AttributeError`).
-  * `domain/plugin/submit.py::submit_uninstall_single` raises `ValueError` for a not-installed plugin; uncaught in
-    `routes/plugins.py::uninstall_plugin_endpoint` -> 500. Use `PluginNotFound`.
-  * `submit_update_single` / `submit_install_single` return an error *string*, which the routes map to 500 for every
-    case -- including "not configured" (should be 404) and "operation not idle" (should be 409/503). Raise
-    `PluginNotFound` / `PluginManagerBusy` instead.
-  * `submit_unload_single` / `submit_uninstall_single` signal a refused reservation by raising the utility
-    `SubmissionRejected`, conflating domain busy-ness with pool saturation; `PluginManagerBusy` exists for this.
-  * `domain/plugin/db.py::delete_plugin_state` raises `ValueError` on a missing row.
-* Blueprint: `domain/blueprint/display.py::configOption2display` raises `ValueError` for an unparseable type, mapped
-  to 404 in `routes/blueprint.py::resolve_display`.
-* Lens: `domain/lens/proxy.py:285-287` raises `fastapi.HTTPException` (502/504) from the domain layer; introduce
-  `LensUnreachable`/`LensTimeout` in `domain/lens/exceptions.py` and map them in `routes/lens.py::proxy_lens`.
-  `domain/lens/manager.py` uses `TimeoutError`/`RuntimeError` for lock timeouts and failed starts.
-* Run: `domain/run/db.py::upsert_run` raises `KeyError` for an unknown `run_id`; `domain/run/logs.py::get_run_logs_archive`
-  raises `ValueError` (the route pre-checks, so it is currently unreachable).
-* `domain/auth/users.py::UserManager.on_after_login` raises `HTTPException` -- tolerable since it is a `fastapi_users`
-  hook, but note it if the auth domain gets an `exceptions.py`.
-
----
-
 ## 8. Runtime mutation of the shared config object
 
 **Guideline**: "All concurrently accessed state is declared as pyrsistent structure, reads are lock-free, and the lock

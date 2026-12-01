@@ -22,6 +22,7 @@ from pathlib import Path
 
 import httpx
 
+from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.utility.config import fiab_home
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.time import current_time
@@ -50,21 +51,24 @@ class Release:
             return cls(major=parts[0], minor=parts[1], patch=parts[2])
         except Exception as e:
             logger.exception(f"Invalid release string format: '{release_string}'")
-            raise ValueError(f"Invalid release string format: '{release_string}'")
+            raise InvalidRelease(f"Invalid release string format: '{release_string}'") from e
 
     def __str__(self) -> str:
         return f"{self.major}.{self.minor}.{self.patch}"
 
 
 async def get_most_recent_release(client: httpx.AsyncClient, releases_endpoint_url: str) -> Release:
-    response = await client.get(releases_endpoint_url)
-    response.raise_for_status()
-    releases = response.json()
+    try:
+        response = await client.get(releases_endpoint_url)
+        response.raise_for_status()
+        releases = response.json()
+    except (httpx.HTTPError, ValueError) as e:
+        raise ReleaseUnavailable(f"Failed to retrieve releases: {repr(e)}") from e
     if not releases:
-        raise ValueError("No releases found on GitHub.")
+        raise ReleaseUnavailable("No releases found on GitHub.")
     if "tag_name" not in releases[0]:
         logger.error(f"mangled release: {releases[0]}")
-        raise ValueError("Recent release is missing tag information")
+        raise ReleaseUnavailable("Recent release is missing tag information")
     latest_release_tag = releases[0]["tag_name"]
     return Release.from_string(latest_release_tag)
 
@@ -79,21 +83,21 @@ def get_lock_timestamp() -> str:
 def get_local_release() -> tuple[datetime, Release]:
     timestamp_str = get_lock_timestamp()
     if not timestamp_str:
-        raise ValueError("pylock.toml.timestamp file is empty or does not exist.")
+        raise LocalReleaseUnavailable("pylock.toml.timestamp file is empty or does not exist.")
 
     head, *lines = timestamp_str.splitlines()
     if lines:
-        raise ValueError("Invalid format in pylock.toml.timestamp: expected exactly one line.")
+        raise LocalReleaseUnavailable("Invalid format in pylock.toml.timestamp: expected exactly one line.")
 
     parts = head.split(":")
     if len(parts) != 2:
-        raise ValueError("Invalid format in pylock.toml.timestamp: expected 'datetime:release_string'.")
+        raise LocalReleaseUnavailable("Invalid format in pylock.toml.timestamp: expected 'datetime:release_string'.")
     dt_str, release_str = parts
 
     try:
         dt_obj = datetime.fromtimestamp(int(dt_str))
     except Exception as e:
-        raise ValueError(f"Failure to parse datetime. {dt_str[:32]}, {repr(e)}")
+        raise LocalReleaseUnavailable(f"Failure to parse datetime. {dt_str[:32]}, {repr(e)}")
     release_obj = Release.from_string(release_str)
     return dt_obj, release_obj
 
@@ -101,8 +105,11 @@ def get_local_release() -> tuple[datetime, Release]:
 async def get_pylock(release: Release) -> str:
     url = f"https://github.com/ecmwf/forecast-in-a-box/releases/download/v{release}/pylock.toml"
     client = get_async(HttpProfile.Default)
-    response = await client.get(url)
-    response.raise_for_status()
+    try:
+        response = await client.get(url)
+        response.raise_for_status()
+    except httpx.HTTPError as e:
+        raise ReleaseUnavailable(f"Failed to retrieve pylock for release {release}: {repr(e)}") from e
     return response.text
 
 
@@ -119,7 +126,7 @@ def save_pylock(pylock: str, release: Release) -> None:
 
 def mark_release(release: Release) -> None:
     if not Globals.ReleaseMarker:
-        raise ValueError("couldnt determine Release Marker path -- fiab.sh launcher incorrectly executed?")
+        raise ReleaseMarkerUnavailable("couldnt determine Release Marker path -- fiab.sh launcher incorrectly executed?")
     releaseMarker = Path(Globals.ReleaseMarker)
     # NOTE fiab.sh expects the marker in the release tag format, ie, vX.Y.Z
     releaseMarker.write_text(f"v{release}")

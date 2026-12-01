@@ -30,7 +30,7 @@ from cascade.gateway import api, client
 
 from forecastbox.domain.gateway.service import get_gateway_url, get_logs_directory
 from forecastbox.domain.run.db import RunRecord
-from forecastbox.domain.run.exceptions import OutputPathNotFound, RunLogsArchiveFailed
+from forecastbox.domain.run.exceptions import OutputPathNotFound, RunLogsArchiveFailed, RunNotSubmitted
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools
 
@@ -79,7 +79,7 @@ async def get_run_logs_archive(run: RunRecord) -> bytes:
     """Awaits the gateway query on the General pool, then the archive build on the Io pool."""
     cascade_job_id = run.cascade_job_id
     if cascade_job_id is None:
-        raise ValueError("run has no cascade_job_id")
+        raise RunNotSubmitted("run has no cascade_job_id")
     db_entity_ser = orjson.dumps(asdict(run))
     gw_state = await execution_manager.awaitable_submit(
         ConcurrentPools.General,

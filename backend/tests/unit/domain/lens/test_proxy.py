@@ -17,12 +17,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 import pytest_asyncio
-from fastapi import HTTPException, Request
+from fastapi import Request
 from pyrsistent import pmap
 from starlette.types import Message, Receive
 
 from forecastbox.domain.lens import proxy as lens_proxy
-from forecastbox.domain.lens.exceptions import LensFailure, LensStarting, NoLensFound, UnproxyableLens
+from forecastbox.domain.lens.exceptions import LensFailure, LensStarting, LensUnreachable, NoLensFound, UnproxyableLens
 from forecastbox.domain.lens.manager import LensInstance, LensInstanceId, LensInstanceManager
 from forecastbox.utility.http_pools import HttpProfile
 
@@ -193,16 +193,15 @@ class TestForward:
             await lens_proxy.forward(iid, "wms", request)
 
     @pytest.mark.asyncio
-    async def test_connect_error_yields_502(self, proxied_client: httpx.AsyncClient) -> None:
+    async def test_connect_error_raises_unreachable(self, proxied_client: httpx.AsyncClient) -> None:
         iid = LensInstanceId("running-id")
         mock_proc = MagicMock(spec=subprocess.Popen)
         mock_proc.poll.return_value = None
         LensInstanceManager.instances = pmap({iid: LensInstance(process=mock_proc, lens_params={}, lens_name="skinnyWMS", ports={19042})})
         request = _make_request()
         with patch.object(proxied_client, "send", AsyncMock(side_effect=httpx.ConnectError("refused"))):
-            with pytest.raises(HTTPException) as exc_info:
+            with pytest.raises(LensUnreachable):
                 await lens_proxy.forward(iid, "wms", request)
-        assert exc_info.value.status_code == 502
 
     @pytest.mark.asyncio
     async def test_success_streams_response(self, proxied_client: httpx.AsyncClient) -> None:
@@ -383,7 +382,7 @@ class TestUpstreamSlots:
         with patch.object(proxied_client, "send", send):
             try:
                 await lens_proxy.forward(iid, "wms", _make_request())
-            except HTTPException:
+            except LensUnreachable:
                 pass
         assert lens_proxy._slots[iid]._value == lens_proxy.UPSTREAM_SLOTS
 

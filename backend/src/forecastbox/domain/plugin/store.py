@@ -27,6 +27,7 @@ from pyrsistent.typing import PMap
 from typing_extensions import Self
 
 from forecastbox.domain.plugin.compatibility import get_compatible_versions
+from forecastbox.domain.plugin.exceptions import PluginStoreNotFound
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.submit import submit_update_single
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
@@ -176,15 +177,15 @@ def resolve_plugin_from_store(plugin_composite_key: PluginCompositeId) -> Plugin
     that is the caller's job (see ``domain.plugin.loading.update_single``, which persists the
     returned settings into the plugin_state database table upon a successful install)."""
     # No lock needed for reads with pyrsistent immutable structures
-    if StoresManager is None:
-        raise ValueError("stores not initialized")
+    if StoresManager.stores is None:
+        raise PluginStoreNotFound("stores not initialized")
     storeId, pluginId = plugin_composite_key.store, plugin_composite_key.local
     store = StoresManager.stores.get(storeId, None)
     if store is None:
-        raise ValueError(f"store with id {storeId} not known")
+        raise PluginStoreNotFound(f"store with id {storeId} not known")
     pluginStoreEntry = store.plugins.get(pluginId, None)
     if pluginStoreEntry is None:
-        raise ValueError(f"plugin with id {pluginId} not known to store {storeId}")
+        raise PluginStoreNotFound(f"plugin with id {pluginId} not known to store {storeId}")
 
     return PluginSettings(
         pip_source=pluginStoreEntry.pip_source,
@@ -193,8 +194,8 @@ def resolve_plugin_from_store(plugin_composite_key: PluginCompositeId) -> Plugin
     )
 
 
-async def submit_install_single(plugin_composite_key: PluginCompositeId) -> str:
+async def submit_install_single(plugin_composite_key: PluginCompositeId) -> None:
     """Retrieves the information from the store, then submits the actual pip operation via
-    `plugins.submit`"""
+    `plugins.submit`. Raises ``PluginStoreNotFound`` for an unknown store or plugin."""
     settings = resolve_plugin_from_store(plugin_composite_key)
-    return await submit_update_single(plugin_composite_key, install=True, version=None, settings=settings)
+    await submit_update_single(plugin_composite_key, install=True, version=None, settings=settings)

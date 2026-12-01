@@ -22,6 +22,14 @@ class ExperimentVersionConflict(Exception):
     """Raised when the provided version does not match the current version in the database."""
 
 
+class InvalidSchedule(Exception):
+    """Raised when the schedule definition is invalid, eg an unparseable crontab or a stale first run override."""
+
+
+class PageOutOfRange(Exception):
+    """Raised when the requested page lies beyond the available results."""
+
+
 class SchedulerBusy(Exception):
     """Raised when the scheduler lock cannot be acquired within the timeout."""
 

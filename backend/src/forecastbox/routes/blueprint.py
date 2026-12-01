@@ -51,6 +51,7 @@ from forecastbox.domain.blueprint.exceptions import (
     BlueprintAccessDenied,
     BlueprintNotFound,
     BlueprintVersionConflict,
+    InvalidTypeName,
 )
 from forecastbox.domain.blueprint.service import (
     CORE_VERSION_MISMATCH_TAG_KEY,
@@ -684,7 +685,7 @@ async def resolve_display(request: ResolveDisplayRequest) -> ResolveDisplayRespo
     """
     try:
         displays = configOption2display(request.elements)
-    except ValueError as e:
+    except InvalidTypeName as e:
         raise HTTPException(status_code=404, detail=str(e))
     return ResolveDisplayResponse(
         elements=[

@@ -26,6 +26,10 @@ class PluginManagerBusy(Exception):
     """
 
 
+class PluginStoreNotFound(Exception):
+    """Raised when a plugin store or a plugin within a store is not known, or the stores are not initialized."""
+
+
 class PluginEnvironmentAlreadyBroken(Exception):
     """Raised by domain.plugin.compatibility.check_environment_baseline when `uv pip check`
     fails in the existing active environment -- signals that no pip activity should be

@@ -10,6 +10,7 @@ import pytest
 import pytest_asyncio
 
 from forecastbox.domain.admin import Release, get_local_release, get_lock_timestamp, get_most_recent_release, get_pylock, save_pylock
+from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseUnavailable
 
 
 def test_release_from_string() -> None:
@@ -21,9 +22,9 @@ def test_release_from_string() -> None:
 
 
 def test_release_from_string_invalid() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidRelease):
         Release.from_string("1.2")
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidRelease):
         Release.from_string("abc")
 
 
@@ -60,7 +61,7 @@ async def test_get_most_recent_release_no_releases(mock_httpx_client: AsyncMock)
     mock_response_obj.json.return_value = []
     mock_response_obj.raise_for_status.return_value = None
     mock_httpx_client.get.return_value = mock_response_obj
-    with pytest.raises(ValueError, match="No releases found on GitHub."):
+    with pytest.raises(ReleaseUnavailable, match="No releases found on GitHub."):
         await get_most_recent_release(mock_httpx_client, "http://fake/releases")
 
 
@@ -93,22 +94,22 @@ def test_get_local_release(mock_get_lock_timestamp: MagicMock) -> None:
 
     # Test case: empty file (get_lock_timestamp returns empty string)
     mock_get_lock_timestamp.return_value = ""
-    with pytest.raises(ValueError, match="pylock.toml.timestamp file is empty or does not exist."):
+    with pytest.raises(LocalReleaseUnavailable, match="pylock.toml.timestamp file is empty or does not exist."):
         get_local_release()
 
     # Test case: multiple lines in file
     mock_get_lock_timestamp.return_value = "line1\nline2"
-    with pytest.raises(ValueError, match="Invalid format in pylock.toml.timestamp: expected exactly one line."):
+    with pytest.raises(LocalReleaseUnavailable, match="Invalid format in pylock.toml.timestamp: expected exactly one line."):
         get_local_release()
 
     # Test case: invalid format (missing colon)
     mock_get_lock_timestamp.return_value = "1761908420_v0.1.0"  # No colon at all
-    with pytest.raises(ValueError, match="Invalid format in pylock.toml.timestamp: expected 'datetime:release_string'."):
+    with pytest.raises(LocalReleaseUnavailable, match="Invalid format in pylock.toml.timestamp: expected 'datetime:release_string'."):
         get_local_release()
 
     # Test case: invalid release string
     mock_get_lock_timestamp.return_value = "1761908420:invalid_release"
-    with pytest.raises(ValueError, match=re.escape("Invalid release string format: 'invalid_release'")):
+    with pytest.raises(InvalidRelease, match=re.escape("Invalid release string format: 'invalid_release'")):
         get_local_release()
 
 

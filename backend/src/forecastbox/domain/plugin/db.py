@@ -249,14 +249,14 @@ def clear_asset_ingest_needed(*, plugin_id: str) -> None:
 
 
 def delete_plugin_state(*, plugin_id: str) -> None:
-    """Removes the state row from the database (if any)"""
+    """Removes the state row from the database. Raises PluginNotFound if there is no such row."""
 
     def function(i: int) -> None:
         with _jobs_module.sync_session_maker() as session:
             result = session.execute(delete(PluginState).where(PluginState.plugin_id == plugin_id))
             deleted: int = result.rowcount  # ty:ignore
             if deleted != 1:
-                raise ValueError(f"expected to delete exactly one row, found {deleted} instead")
+                raise PluginNotFound(f"expected to delete exactly one row, found {deleted} instead")
             session.commit()
 
     dbRetry(function)

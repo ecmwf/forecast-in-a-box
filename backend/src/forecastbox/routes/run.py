@@ -41,6 +41,7 @@ from forecastbox.domain.run.exceptions import (
     RunNotDeletable,
     RunNotFound,
     RunNotStoppable,
+    RunNotSubmitted,
     RunOutputRetrievalFailed,
 )
 from forecastbox.domain.run.logs import get_output_archive, get_run_logs_archive
@@ -566,10 +567,10 @@ async def get_run_logs(
     """Return a zip archive of logs for the given execution attempt."""
     logger.info("will fetch logs for {spec=}")  # NOTE we log this at info to include this line in the output even if debug=off
     run_record = await _resolve_run_record(spec, auth_context)
-    if run_record.cascade_job_id is None:
-        raise HTTPException(status_code=409, detail=f"Run {spec.run_id!r} has not been submitted to cascade yet.")
     try:
         archive = await get_run_logs_archive(run_record)
+    except RunNotSubmitted:
+        raise HTTPException(status_code=409, detail=f"Run {spec.run_id!r} has not been submitted to cascade yet.")
     except RunLogsArchiveFailed as e:
         return Response(content=repr(e.__cause__ or e), status_code=500, media_type="text/plain")
     return Response(content=archive, status_code=200, media_type="application/zip")
