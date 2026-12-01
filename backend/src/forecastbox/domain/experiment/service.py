@@ -203,6 +203,7 @@ async def list_schedules(
 def _update_schedule_sync(
     auth_context: AuthContext,
     experiment_id: ExperimentDefinitionId,
+    expected_version: int,
     cron_expr: str | None,
     enabled: bool | None,
     max_acceptable_delay_hours: int | None,
@@ -248,6 +249,7 @@ def _update_schedule_sync(
             display_name=current.display_name,
             display_description=current.display_description,
             tags=current.tags,
+            expected_version=expected_version,
         )
 
         if cron_expr is not None or enabled is not None or first_run_override is not None:
@@ -264,6 +266,7 @@ def _update_schedule_sync(
 async def update_schedule(
     auth_context: AuthContext,
     experiment_id: ExperimentDefinitionId,
+    expected_version: int,
     cron_expr: str | None,
     enabled: bool | None,
     max_acceptable_delay_hours: int | None,
@@ -273,7 +276,7 @@ async def update_schedule(
 
     Acquires scheduler_lock for the duration of the update, on a General pool worker. Raises
     SchedulerBusy if lock cannot be acquired. Raises ExperimentNotFound or ExperimentAccessDenied as
-    appropriate. Raises ValueError for an invalid cron expression or stale first_run_override.
+    appropriate, and ExperimentVersionConflict if ``expected_version`` is not the current version. Raises ValueError for an invalid cron expression or stale first_run_override.
     """
     await execution_manager.awaitable_submit(
         ConcurrentPools.General,
@@ -282,6 +285,7 @@ async def update_schedule(
             _update_schedule_sync,
             auth_context,
             experiment_id,
+            expected_version,
             cron_expr,
             enabled,
             max_acceptable_delay_hours,
@@ -304,26 +308,26 @@ async def update_schedule(
     return updated[0]
 
 
-def _delete_schedule_sync(auth_context: AuthContext, experiment_id: ExperimentDefinitionId) -> None:
+def _delete_schedule_sync(auth_context: AuthContext, experiment_id: ExperimentDefinitionId, expected_version: int) -> None:
     """Locked part of `delete_schedule`. Runs on a pool worker and calls the jobs-DB helpers directly."""
     with timed_acquire(scheduler_lock, timeout_acquire_request) as acquired:
         if not acquired:
             raise SchedulerBusy("Scheduler is busy, please retry.")
-        experiment_db.soft_delete_experiment_definition(experiment_id, auth_context=auth_context)
+        experiment_db.soft_delete_experiment_definition(experiment_id, expected_version=expected_version, auth_context=auth_context)
         scheduling_db.delete_experiment_next(experiment_id)
     prod_scheduler()
 
 
-async def delete_schedule(auth_context: AuthContext, experiment_id: ExperimentDefinitionId) -> None:
+async def delete_schedule(auth_context: AuthContext, experiment_id: ExperimentDefinitionId, expected_version: int) -> None:
     """Soft-delete a cron schedule experiment and clear its next run.
 
     Acquires scheduler_lock for the duration, on a General pool worker. Raises SchedulerBusy if lock
-    cannot be acquired. Raises ExperimentNotFound or ExperimentAccessDenied.
+    cannot be acquired. Raises ExperimentNotFound, ExperimentAccessDenied or ExperimentVersionConflict.
     """
     await execution_manager.awaitable_submit(
         ConcurrentPools.General,
         TaskName("experiment.schedule.delete"),
-        partial(_delete_schedule_sync, auth_context, experiment_id),
+        partial(_delete_schedule_sync, auth_context, experiment_id, expected_version),
     )
 
 

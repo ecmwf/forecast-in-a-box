@@ -258,7 +258,7 @@ def test_jobs_experiment_definition_soft_delete(mem_session_maker_both: sessionm
         created_by="user1",
     )
 
-    experiment_db.soft_delete_experiment_definition(exp_id, auth_context=_user1)
+    experiment_db.soft_delete_experiment_definition(exp_id, expected_version=1, auth_context=_user1)
 
     assert experiment_db.get_experiment_definition(exp_id) is None
     experiments = list(experiment_db.list_experiment_definitions(auth_context=_admin))
@@ -331,7 +331,7 @@ def test_experiment_delete_non_owner_raises(mem_session_maker_both: sessionmaker
         created_by="user1",
     )
     with pytest.raises(ExperimentAccessDenied):
-        experiment_db.soft_delete_experiment_definition(exp_id, auth_context=_user2)
+        experiment_db.soft_delete_experiment_definition(exp_id, expected_version=1, auth_context=_user2)
 
 
 def test_experiment_list_filters_by_actor(mem_session_maker_both: sessionmaker[Session]) -> None:
@@ -442,7 +442,7 @@ def test_anon_delete_experiment_bypasses_ownership(mem_session_maker_both: sessi
         experiment_type="cron_schedule",
         created_by="user1",
     )
-    experiment_db.soft_delete_experiment_definition(exp_id, auth_context=_anon)
+    experiment_db.soft_delete_experiment_definition(exp_id, expected_version=1, auth_context=_anon)
     assert experiment_db.get_experiment_definition(exp_id) is None
 
 

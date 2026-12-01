@@ -12,30 +12,6 @@ Each section below is meant to be a self-contained task. Sections are roughly or
 
 ---
 
-## 6. Versioned-entity consistency handled outside `db.py`
-
-**Guideline**: `db.py` "is always expected to handle automated version increments when mutating versioned entities,
-and to enforce authorization"; `routes/__init__.py`: update requests "must specify version to guarantee consistency".
-
-**Breach**:
-* `domain/experiment/db.py::upsert_experiment_definition` has no `expected_version` parameter (unlike
-  `upsert_blueprint`). The version check for `/experiment/update` and `/experiment/delete` is done in
-  `routes/experiment.py` by a separate read before calling the service -- a time-of-check/time-of-use race.
-  `ExperimentVersionConflict` is caught in `routes/experiment.py::update_experiment` but never raised anywhere.
-* `domain/experiment/db.py::soft_delete_experiment_definition` and `domain/blueprint/db.py::soft_delete_blueprint` read
-  the entity via `get_*` (one lock acquisition) and then `executeAndCommit` the update (another one). For blueprints the
-  `expected_version` check is therefore not atomic with the delete.
-
-**Fix options**:
-* add `expected_version` to `upsert_experiment_definition` and to the experiment soft-delete, raising
-  `ExperimentVersionConflict` inside the locked callable (mirror `upsert_blueprint`); pass it through
-  `domain/experiment/service.py::update_schedule`/`delete_schedule`; drop the pre-check in the route,
-* fold the soft-delete checks into a single locked callable, or make the `UPDATE` itself conditional (owner and
-  max-version in the `WHERE`, check `rowcount`). These are cheap checks, not business logic, so one lock acquisition is
-  appropriate here.
-
----
-
 ## 8. Runtime mutation of the shared config object
 
 **Guideline**: "All concurrently accessed state is declared as pyrsistent structure, reads are lock-free, and the lock

@@ -100,7 +100,6 @@ def get_schedulable_experiments(now: dt.datetime) -> list[tuple[ExperimentNextRe
                     ExperimentDefinition.experiment_definition_id,
                     func.max(ExperimentDefinition.version).label("max_version"),
                 )
-                .where(ExperimentDefinition.is_deleted.is_(False))
                 .group_by(ExperimentDefinition.experiment_definition_id)
                 .subquery()
             )
@@ -113,7 +112,7 @@ def get_schedulable_experiments(now: dt.datetime) -> list[tuple[ExperimentNextRe
                     (ExperimentDefinition.experiment_definition_id == subq.c.experiment_definition_id)
                     & (ExperimentDefinition.version == subq.c.max_version),
                 )
-                .where(ExperimentDefinition.experiment_type == "cron_schedule")
+                .where(ExperimentDefinition.experiment_type == "cron_schedule", ExperimentDefinition.is_deleted.is_(False))
             )
             result = session.execute(query)
             return [(_to_experiment_next_record(row[0]), experiment_db._to_experiment_record(row[1])) for row in result.all()]
