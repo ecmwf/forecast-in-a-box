@@ -15,6 +15,7 @@
 import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FableBuilderV1 } from '@/api/types/fable.types'
+import type { EnvironmentSpecification } from '@/api/types/job.types'
 import type {
   CreateScheduleResponse,
   ScheduleDefinitionResponse,
@@ -217,6 +218,8 @@ interface CreateScheduleParams {
   fableId: string | null
   cronExpr: string
   maxAcceptableDelayHours: number
+  /** Replaces the blueprint's environment; null keeps the server's defaults. */
+  environment: EnvironmentSpecification | null
 }
 
 export function useCreateSchedule() {
@@ -231,10 +234,11 @@ export function useCreateSchedule() {
       fableId,
       cronExpr,
       maxAcceptableDelayHours,
+      environment,
     }) => {
       // Upsert the fable to get a persisted id/version
       const { blueprint_id, version } = await upsertFable({
-        builder: fable,
+        builder: { ...fable, environment },
         display_name: name,
         display_description: description,
         // The blueprint backs an execution, not a preset — mark it out of the

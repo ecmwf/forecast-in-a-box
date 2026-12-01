@@ -92,6 +92,7 @@
     "workersPerHost": "Workers per host",
     "workersPerHostPlaceholder": "Default (auto)",
     "envVariables": "Environment variables",
+    "envVariablesHint": "Saved with the run's configuration and included in exports. <strong>Don't enter secrets.</strong>",
     "envKeyPlaceholder": "Variable name",
     "envValuePlaceholder": "Value",
     "addVariable": "Add variable",

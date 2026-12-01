@@ -10,7 +10,7 @@
 
 import { useRef, useState } from 'react'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import type { EnvironmentSpecification } from '@/api/types/job.types'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,6 +26,8 @@ interface EnvironmentConfigProps {
   environment: EnvironmentSpecification
   onChange: (env: EnvironmentSpecification) => void
 }
+
+const HINT_MARKUP = { strong: <strong /> }
 
 interface EnvRow {
   id: string
@@ -124,6 +126,13 @@ export function EnvironmentConfig({
 
           <div className="flex flex-col gap-2">
             <Label>{t('submit.envVariables')}</Label>
+            <p className="text-xs text-muted-foreground">
+              <Trans
+                t={t}
+                i18nKey="submit.envVariablesHint"
+                components={HINT_MARKUP}
+              />
+            </p>
             {rows.map((row) => (
               <div key={row.id} className="flex items-center gap-2">
                 <Input
