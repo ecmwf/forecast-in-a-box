@@ -14,6 +14,7 @@ import psutil
 
 import forecastbox.utility.config as fiab_config
 from forecastbox.utility.concurrency.shutdown import shutdown_correctly
+from forecastbox.utility.fs import path_resolve
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +32,6 @@ class ChildProcessGroup:
             shutdown_correctly(p)
 
 
-def _normalize_root(path: Path) -> Path:
-    return Path(os.path.realpath(path.expanduser()))
-
-
 def previous_cleanup() -> None:
     """Attempts killing all cascade/fiab procesess sharing both the executable and the FIAB_ROOT
     of this process. Processes whose environment cannot be read are left alone. To be executed prior to starting,
@@ -50,11 +47,13 @@ def previous_cleanup() -> None:
     # but this method must not be called before any other children are actually created
     self = psutil.Process()
     executable = self.exe()
-    root = _normalize_root(fiab_config.fiab_home)
 
     def same_root(p: psutil.Process) -> bool:
         env_root = p.environ().get("FIAB_ROOT")
-        return _normalize_root(Path(env_root) if env_root else Path.home() / ".fiab") == root
+        # NOTE FIAB_ROOT is always expected -- provided by fiab.sh/just dev. Better
+        # to be cautious and fully reject in its absence -- that is just any other
+        # python process launched from same venv, no need to investigate/kill/warn
+        return path_resolve(Path(env_root)) == fiab_config.fiab_home if env_root else False
 
     def filtering(p: psutil.Process) -> bool:
         try:

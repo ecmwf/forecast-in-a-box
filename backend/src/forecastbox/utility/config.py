@@ -21,9 +21,10 @@ from fiab_core.fable import PluginCompositeId, PluginId, PluginStoreId
 from pydantic import BeforeValidator, Field, PlainSerializer, SecretStr, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, TomlConfigSettingsSource
 
+from forecastbox.utility.fs import path_resolve
 from forecastbox.utility.pydantic import FiabBaseModel
 
-fiab_home = Path(os.environ["FIAB_ROOT"]) if "FIAB_ROOT" in os.environ else (Path.home() / ".fiab")
+fiab_home = path_resolve(Path(os.environ["FIAB_ROOT"]) if "FIAB_ROOT" in os.environ else (Path.home() / ".fiab"))
 logger = logging.getLogger(__name__)
 
 # NOTE not the best place for this to be, but better than spread adhoc all over. It is actually needed
