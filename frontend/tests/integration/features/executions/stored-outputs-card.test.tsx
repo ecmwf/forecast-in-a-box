@@ -228,6 +228,29 @@ describe('StoredOutputsCard', () => {
       .toBeVisible()
   })
 
+  it('warns on a sink whose fields the map server cannot all show', async () => {
+    const { screen } = await renderCard({
+      'task-out-grib': {
+        ...GRIB_DIR,
+        skinnywms_issue: 'offending dimension: number, time',
+        original_block: 'block_sink_1',
+        is_available: true,
+      },
+      'task-out-grib-b': {
+        ...GRIB_DIR,
+        original_block: 'block_sink_2',
+        is_available: true,
+      },
+    })
+    const warning = screen.getByText('Map shows only some of these fields')
+    await expect.element(warning).toBeVisible()
+    expect(warning.elements()).toHaveLength(1)
+    await warning.hover()
+    await expect
+      .element(screen.getByText('offending dimension: number, time'))
+      .toBeVisible()
+  })
+
   it('flags a folder without the run ID as shared with other runs', async () => {
     setMockGribDir('job-completed-001', '/data/output/latest')
     const { screen } = await renderCard(outputsWithMarkers)

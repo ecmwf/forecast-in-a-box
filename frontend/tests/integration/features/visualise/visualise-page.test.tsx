@@ -192,6 +192,30 @@ const RUN_C = {
   runCreatedAt: null,
 } as const
 
+/** Ensemble GRIB output the map server cannot show in full (#905). */
+const ensembleRun: JobExecutionDetail = {
+  ...secondGribRunExecution,
+  run_id: 'job-ensemble-012',
+  outputs: {
+    'task-out-grib-e': {
+      ...GRIB_DIR,
+      skinnywms_issue: 'offending dimension: number',
+      original_block: 'block_sink_1',
+      is_available: true,
+    },
+  },
+}
+
+const RUN_E = {
+  kind: 'output',
+  jobId: 'job-ensemble-012',
+  taskId: 'task-out-grib-e',
+  blockId: 'block_sink_1',
+  runName: 'Run E',
+  blockTitle: 'GRIB Sink',
+  runCreatedAt: null,
+} as const
+
 beforeEach(() => {
   // Production cadence costs 15-20 s per liveness/outage cycle.
   setPollIntervalsForTests({
@@ -382,6 +406,25 @@ describe('VisualisePage', () => {
     await expect
       .element(screen.getByLabelText('Source for slot B'))
       .toMatchTextContent('Pick a source…')
+    expect(
+      screen
+        .getByRole('button', { name: 'Map shows only some of these fields' })
+        .elements(),
+    ).toHaveLength(0)
+  })
+
+  it('warns next to a slot whose fields the map server cannot all show', async () => {
+    injectMockExecution(ensembleRun)
+    useComparisonStore.getState().addEntry(RUN_E)
+    const screen = await renderVisualisePage()
+    const warning = screen.getByRole('button', {
+      name: 'Map shows only some of these fields',
+    })
+    await expect.element(warning).toBeVisible()
+    await warning.hover()
+    await expect
+      .element(screen.getByText('offending dimension: number'))
+      .toBeVisible()
   })
 
   it('holds the viewer layout while the lens starts', async () => {

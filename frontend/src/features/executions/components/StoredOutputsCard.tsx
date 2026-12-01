@@ -68,6 +68,7 @@ import {
 } from '@/features/executions/outputs/stored-dir'
 import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
 import { OutputZipButton } from '@/features/executions/outputs/OutputZipButton'
+import { SkinnyWmsIssueNote } from '@/features/executions/outputs/SkinnyWmsIssueNote'
 import { useExecutionHoverStore } from '@/features/executions/stores/executionHoverStore'
 import { SLOT_B_OFF, entryRef } from '@/features/visualise/entry-ref'
 import {
@@ -126,6 +127,8 @@ interface StoredOutputRow {
   written: number
   /** Backend can zip the folder. */
   fetchable: boolean
+  /** Why the map server shows this output incorrectly. */
+  skinnyWmsIssue?: string
 }
 
 export function StoredOutputsCard({
@@ -155,6 +158,7 @@ export function StoredOutputsCard({
       )
       const existing = byBlock.get(meta.original_block)
       if (existing) {
+        existing.skinnyWmsIssue ??= meta.skinnywms_issue ?? undefined
         existing.count += 1
         if (meta.is_available) existing.written += 1
         // Prefer an available marker as the representative payload source.
@@ -181,6 +185,7 @@ export function StoredOutputsCard({
         count: 1,
         written: meta.is_available ? 1 : 0,
         fetchable: meta.fetchable === true,
+        skinnyWmsIssue: meta.skinnywms_issue ?? undefined,
       })
     }
     return Array.from(byBlock.values())
@@ -527,6 +532,9 @@ function StoredOutputRowItem({
               </P>
             </TooltipContent>
           </Tooltip>
+        )}
+        {row.skinnyWmsIssue && (
+          <SkinnyWmsIssueNote issue={row.skinnyWmsIssue} />
         )}
         {/* Inline note: disabled buttons can't surface a title/tooltip. */}
         {wmsUnavailable && (

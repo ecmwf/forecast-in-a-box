@@ -70,6 +70,8 @@ export const RunOutputMetadataSchema = z
     /** Value is a path the backend can zip. */
     fetchable: z.boolean().optional(),
     url_dataformat: UrlDataFormatSchema.nullish().catch(null),
+    /** Why SkinnyWMS shows this output incorrectly (#905). */
+    skinnywms_issue: z.string().nullish().catch(null),
     display_name: z.string().nullish().catch(null),
     dimension_kvs: z
       .array(z.tuple([z.string(), z.string()]))

@@ -116,17 +116,19 @@ describe('JobExecutionDetailSchema', () => {
 describe('RunOutputMetadataSchema', () => {
   const output = { original_block: 'sink', is_available: true }
 
-  it('reads the structured output fields (ecmwf#904)', () => {
+  it('reads the structured output fields (ecmwf#904, #905)', () => {
     const parsed = RunOutputMetadataSchema.parse({
       ...output,
       mime_type: 'text/plain',
       fetchable: true,
       url_dataformat: 'gribdir',
+      skinnywms_issue: 'offending dimension: number',
     })
     expect(parsed).toMatchObject({
       mime_type: 'text/plain',
       fetchable: true,
       url_dataformat: 'gribdir',
+      skinnywms_issue: 'offending dimension: number',
     })
   })
 
