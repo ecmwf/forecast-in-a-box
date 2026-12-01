@@ -33,7 +33,7 @@ from forecastbox.domain.plugin.events import (
     PluginUnloadedEvent,
     PluginUpdatedEvent,
 )
-from forecastbox.domain.plugin.exceptions import PluginTemplateIngestFailed
+from forecastbox.domain.plugin.exceptions import PluginManagerBusy, PluginNotFound, PluginTemplateIngestFailed
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.plugin.status import plugins_ready
 from forecastbox.utility.concurrency.manager import SubmissionRejected
@@ -193,7 +193,7 @@ async def test_submit_update_single_uses_plugin_management_pool_and_task_name() 
         patch.object(submit_module.execution_manager, "submit_monitored") as mock_submit,
     ):
         result = await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
-    assert result == ""
+    assert result is None
     mock_submit.assert_called_once()
     args, _ = mock_submit.call_args
     assert args[0] == ConcurrentPools.PluginManagement
@@ -204,8 +204,8 @@ async def test_submit_update_single_uses_plugin_management_pool_and_task_name() 
 async def test_submit_update_single_rejects_overlapping_operation() -> None:
     PluginManager.operation_in_progress = True
     with _patch_get_plugin_state(_fake_db_state_with_plugin()):
-        result = await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
-    assert "not idle" in result
+        with pytest.raises(PluginManagerBusy, match="not idle"):
+            await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
 
 
 @pytest.mark.asyncio
@@ -223,15 +223,15 @@ async def test_submit_update_single_rolls_back_reservation_on_submission_rejecte
 async def test_submit_update_single_blocked_by_existing_global_failure() -> None:
     PluginManager.updater_error = "prior failure"
     with _patch_get_plugin_state(_fake_db_state_with_plugin()):
-        result = await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
-    assert "failed" in result
+        with pytest.raises(PluginManagerBusy, match="failed"):
+            await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
 
 
 @pytest.mark.asyncio
 async def test_submit_update_single_reports_not_configured_when_no_db_state() -> None:
     with _patch_get_plugin_state(None):
-        result = await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
-    assert "not configured" in result
+        with pytest.raises(PluginNotFound, match="not configured"):
+            await submit_module.submit_update_single(_PLUGIN_ID, install=True, version=None)
 
 
 @pytest.mark.asyncio
@@ -322,7 +322,7 @@ async def test_submit_unload_single_available_after_prior_update_failure() -> No
 @pytest.mark.asyncio
 async def test_submit_unload_single_rejects_overlapping_operation() -> None:
     PluginManager.operation_in_progress = True
-    with pytest.raises(SubmissionRejected):
+    with pytest.raises(PluginManagerBusy):
         await submit_module.submit_unload_single(_PLUGIN_ID)
 
 
@@ -364,7 +364,7 @@ async def test_submit_uninstall_single_rolls_back_reservation_on_submission_reje
 @pytest.mark.asyncio
 async def test_submit_uninstall_single_raises_when_not_installed() -> None:
     with _patch_get_plugin_state(None):
-        with pytest.raises(ValueError, match="not installed"):
+        with pytest.raises(PluginNotFound, match="not installed"):
             await submit_module.submit_uninstall_single(_PLUGIN_ID)
 
 

@@ -17,7 +17,7 @@ Authorization is enforced here:
 - ``ExperimentAccessDenied`` when the actor lacks permission.
 - ``ExperimentNotFound`` when the target does not exist.
 - ``SchedulerBusy`` when the scheduler lock cannot be acquired.
-- ``ValueError`` for invalid inputs (e.g. bad cron expression).
+- ``InvalidSchedule`` for invalid inputs (e.g. bad cron expression), ``PageOutOfRange`` for paging beyond results.
 """
 
 import datetime as dt
@@ -30,8 +30,9 @@ import forecastbox.domain.blueprint.db as blueprint_db
 import forecastbox.domain.experiment.db as experiment_db
 import forecastbox.domain.experiment.scheduling.db as scheduling_db
 import forecastbox.domain.run.db as run_db
+from forecastbox.domain.blueprint.exceptions import BlueprintNotFound
 from forecastbox.domain.blueprint.types import BlueprintId
-from forecastbox.domain.experiment.exceptions import ExperimentNotFound, SchedulerBusy
+from forecastbox.domain.experiment.exceptions import ExperimentNotFound, InvalidSchedule, PageOutOfRange, SchedulerBusy
 from forecastbox.domain.experiment.scheduling.dt_utils import calculate_next_run, parse_crontab
 from forecastbox.domain.experiment.scheduling.runtime import prod_scheduler, scheduler_lock, timeout_acquire_request
 from forecastbox.domain.run.db import RunRecord
@@ -53,13 +54,15 @@ def resolve_next_run(
 ) -> dt.datetime:
     """Return first_run_override if provided and within max_delay_hours of now, else calculate next cron tick.
 
-    Raises ValueError if first_run_override is provided but older than max_delay_hours.
+    Raises InvalidSchedule if first_run_override is provided but older than max_delay_hours.
     """
     now = current_time("scheduling")
     if first_run_override is not None:
         age_hours = (now - first_run_override).total_seconds() / 3600
         if age_hours > max_delay_hours:
-            raise ValueError(f"first_run_override is {age_hours:.2f}h old, which exceeds max_acceptable_delay_hours={max_delay_hours}.")
+            raise InvalidSchedule(
+                f"first_run_override is {age_hours:.2f}h old, which exceeds max_acceptable_delay_hours={max_delay_hours}."
+            )
         return first_run_override
     return calculate_next_run(now, cron_expr)
 
@@ -77,13 +80,13 @@ async def create_schedule(
 ) -> ExperimentDefinitionId:
     """Create a new cron schedule experiment and schedule its first run. Returns the experiment_id.
 
-    Raises ValueError for invalid cron expression or missing blueprint.
+    Raises InvalidSchedule for invalid cron expression and BlueprintNotFound for missing blueprint.
     Raises ExperimentAccessDenied if the actor is unauthenticated.
     """
     try:
         parse_crontab(cron_expr)
     except ValueError as e:
-        raise ValueError(f"Invalid crontab: {cron_expr} => {e}") from e
+        raise InvalidSchedule(f"Invalid crontab: {cron_expr} => {e}") from e
 
     job_def = cast(
         blueprint_db.BlueprintRecord | None,
@@ -93,7 +96,7 @@ async def create_schedule(
         ),
     )
     if job_def is None:
-        raise ExperimentNotFound(f"Blueprint {blueprint_id!r} not found")
+        raise BlueprintNotFound(f"Blueprint {blueprint_id!r} not found")
 
     experiment_definition_payload = {
         "cron_expr": cron_expr,
@@ -165,7 +168,7 @@ async def list_schedules(
 ) -> tuple[list[experiment_db.ExperimentLatest], int, int]:
     """Return (schedules, total, total_pages) for cron-schedule experiments visible to the actor.
 
-    Raises ValueError if page is out of range.
+    Raises PageOutOfRange if page is out of range.
     """
     total = cast(
         int,
@@ -177,7 +180,7 @@ async def list_schedules(
     start = pagination.start()
 
     if start >= total and total > 0:
-        raise ValueError("Page number out of range.")
+        raise PageOutOfRange("Page number out of range.")
 
     experiments = list(
         cast(
@@ -221,7 +224,7 @@ def _update_schedule_sync(
             try:
                 parse_crontab(cron_expr)
             except ValueError as e:
-                raise ValueError(f"Invalid crontab: {cron_expr} => {e}") from e
+                raise InvalidSchedule(f"Invalid crontab: {cron_expr} => {e}") from e
 
         new_enabled = enabled if enabled is not None else bool(current_def.get("enabled", True))
         new_max_delay = (
@@ -350,7 +353,7 @@ async def get_schedule_runs(
     """Return (executions, total, total_pages) for runs linked to a cron schedule experiment.
 
     Raises ExperimentNotFound if the schedule does not exist or is not visible to ``auth_context``.
-    Raises ValueError if page is out of range.
+    Raises PageOutOfRange if page is out of range.
     """
     _is_found_authorized = await get_schedule(auth_context, experiment_id)
 
@@ -364,7 +367,7 @@ async def get_schedule_runs(
     start = pagination.start()
 
     if start >= total and total > 0:
-        raise ValueError("Page number out of range.")
+        raise PageOutOfRange("Page number out of range.")
 
     executions = cast(
         Iterable[RunRecord],

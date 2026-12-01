@@ -213,7 +213,7 @@ async def test_update_without_version_selects_newest_compatible_version() -> Non
         _patch_store(),
         _patch_versions(["1.0.0", "1.2.0", "2.0.0"]),
         _patch_fiabcore("1.0.0"),
-        patch("forecastbox.routes.plugins.submit_update_single", new=AsyncMock(return_value="")) as mock_submit,
+        patch("forecastbox.routes.plugins.submit_update_single", new=AsyncMock(return_value=None)) as mock_submit,
     ):
         await update_plugin(_COMPOSITE_ID)
     mock_submit.assert_called_once_with(_COMPOSITE_ID, install=True, version=Version("1.2.0"))
@@ -239,7 +239,6 @@ async def test_update_without_version_rejects_when_no_compatible_version_exists(
 @pytest.mark.asyncio
 async def test_install_plugin_awaits_submit_install_single() -> None:
     with patch("forecastbox.routes.plugins.submit_install_single", new=AsyncMock()) as mock_submit:
-        mock_submit.return_value = ""
         await install_plugin(_COMPOSITE_ID)
     mock_submit.assert_awaited_once_with(_COMPOSITE_ID)
 

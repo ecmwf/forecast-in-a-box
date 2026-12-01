@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import UUID4
 
 from forecastbox.domain.admin import Release, get_local_release, get_most_recent_release, get_pylock, mark_release, save_pylock
+from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.domain.auth.db import delete_user_by_id, get_user_by_id, list_users, patch_user_by_id, update_user_by_id
 from forecastbox.domain.auth.users import UserRead, UserUpdate, current_active_user
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
@@ -95,8 +96,14 @@ class UpdateReleaseResponse(FiabBaseModel):
 @router.get("/release", response_model=GetReleaseStatusResponse)
 async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -> GetReleaseStatusResponse:
     """Get release status"""
-    local_dt, local_release = await _io("admin.get_local_release", get_local_release)
-    newest_available_release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
+    try:
+        local_dt, local_release = await _io("admin.get_local_release", get_local_release)
+    except (LocalReleaseUnavailable, InvalidRelease) as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    try:
+        newest_available_release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
+    except (ReleaseUnavailable, InvalidRelease) as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
     local_release_age_days = (datetime.now(timezone.utc) - local_dt.astimezone(timezone.utc)).days
 
@@ -111,13 +118,20 @@ async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -
 @router.post("/release", response_model=UpdateReleaseResponse, deprecated=True)
 async def update_release(tag: str | None = None, admin: UserRead | None = Depends(get_admin_user)) -> UpdateReleaseResponse:
     """Update release. Deprecated, use `fiab.sh upgrade` instead"""
-    if tag:
-        release = Release.from_string(tag)
-    else:
-        release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
-
-    pylock_content = await get_pylock(release)
-    await _io("admin.mark_release", partial(mark_release, release))
+    try:
+        if tag:
+            release = Release.from_string(tag)
+        else:
+            release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
+        pylock_content = await get_pylock(release)
+    except InvalidRelease as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ReleaseUnavailable as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    try:
+        await _io("admin.mark_release", partial(mark_release, release))
+    except ReleaseMarkerUnavailable as e:
+        raise HTTPException(status_code=409, detail=str(e))
     await _io("admin.save_pylock", partial(save_pylock, pylock_content, release))
 
     # NOTE it would be tempting to just re-launch the entrypoint. But alas we need to re-launch whole fiab.sh

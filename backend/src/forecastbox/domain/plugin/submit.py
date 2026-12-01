@@ -46,7 +46,12 @@ from forecastbox.domain.plugin.events import (
     PluginUnloadedEvent,
     PluginUpdatedEvent,
 )
-from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken, PluginTemplateIngestFailed
+from forecastbox.domain.plugin.exceptions import (
+    PluginEnvironmentAlreadyBroken,
+    PluginManagerBusy,
+    PluginNotFound,
+    PluginTemplateIngestFailed,
+)
 from forecastbox.domain.plugin.loading import load_plugins as _load_plugins
 from forecastbox.domain.plugin.loading import uninstall_plugin_sync, unload_single, update_single
 from forecastbox.domain.plugin.notifications import notify_failure, notify_success
@@ -128,8 +133,11 @@ def submit_load_all(start_after: Future[None]) -> Future[None]:
 
 async def submit_update_single(
     pluginId: PluginCompositeId, install: bool, version: Version | None, settings: PluginSettings | None = None
-) -> str:
+) -> None:
     """Reserve and submit an install/update/reload operation for one plugin.
+
+    Raises ``PluginNotFound`` if no settings are given and the plugin has no persisted state,
+    and ``PluginManagerBusy`` if the operation slot cannot be reserved.
 
     ``settings`` is the pip-install/import spec to use. Pass it explicitly for a fresh
     install (there is no persisted state yet to read it from); omit it for an update or
@@ -145,11 +153,11 @@ async def submit_update_single(
     if settings is None:
         db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_str))
         if db_state is None:
-            return f"plugin {pluginId} not configured"
+            raise PluginNotFound(f"plugin {pluginId} not configured")
         settings = db_state.to_settings()
     result = reserve_operation()
     if not result.accepted:
-        return result.reason
+        raise PluginManagerBusy(result.reason)
     trigger = f"Update of plugin {pluginId}"
     on_success: PluginSuccessNotification
     if not install:
@@ -167,16 +175,15 @@ async def submit_update_single(
     except SubmissionRejected:
         release_reservation()
         raise
-    return ""
 
 
 async def submit_unload_single(pluginId: PluginCompositeId) -> None:
-    """Reserve and submit an unload operation. The caller (route) owns success/failure
+    """Reserve and submit an unload operation. Raises ``PluginManagerBusy`` if the slot cannot be reserved. The caller (route) owns success/failure
     reporting; a recorded global ``updater_error`` does not block this cleanup path.
     """
     result = reserve_operation(refuse_on_error=False)
     if not result.accepted:
-        raise SubmissionRejected(result.reason)
+        raise PluginManagerBusy(result.reason)
     trigger = f"Unload of plugin {pluginId}"
     on_success = PluginUnloadedEvent(plugin_id=PluginCompositeId.to_str(pluginId))
     try:
@@ -191,13 +198,15 @@ async def submit_unload_single(pluginId: PluginCompositeId) -> None:
 
 
 async def submit_uninstall_single(pluginId: PluginCompositeId) -> None:
+    """Reserve and submit an uninstall operation. Raises ``PluginNotFound`` for a plugin without persisted state
+    and ``PluginManagerBusy`` if the slot cannot be reserved."""
     logger.debug(f"about to uninstall {pluginId=}")
     db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, PluginCompositeId.to_str(pluginId)))
     if db_state is None:
-        raise ValueError(f"plugin {pluginId} not installed")
+        raise PluginNotFound(f"plugin {pluginId} not installed")
     result = reserve_operation(refuse_on_error=False)
     if not result.accepted:
-        raise SubmissionRejected(result.reason)
+        raise PluginManagerBusy(result.reason)
     trigger = f"Uninstall of plugin {pluginId}"
     on_success = PluginUninstalledEvent(plugin_id=PluginCompositeId.to_str(pluginId))
     try:

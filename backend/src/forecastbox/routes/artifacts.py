@@ -18,6 +18,7 @@ from functools import partial
 from fastapi import APIRouter, Depends, HTTPException
 
 from forecastbox.domain.artifact.base import CompositeArtifactId, MlModelDetail, MlModelOverview
+from forecastbox.domain.artifact.exceptions import ArtifactManagerBusy, ArtifactNotFound
 from forecastbox.domain.artifact.manager import delete_model, get_model_details, list_models, submit_artifact_download
 from forecastbox.domain.auth.users import UserRead
 from forecastbox.routes.admin import get_admin_user
@@ -37,7 +38,7 @@ async def list_models_endpoint() -> list[MlModelOverview]:
     """List all available ML models with overview information."""
     try:
         return list_models()
-    except TimeoutError:
+    except ArtifactManagerBusy:
         raise HTTPException(status_code=503, detail=f"Corresponding internal component is busy")
 
 
@@ -46,9 +47,9 @@ async def get_model_details_endpoint(composite_id: CompositeArtifactId) -> MlMod
     """Get detailed information for a specific ML model."""
     try:
         detail = get_model_details(composite_id)
-    except TimeoutError:
+    except ArtifactManagerBusy:
         raise HTTPException(status_code=503, detail=f"Corresponding internal component is busy")
-    except KeyError:
+    except ArtifactNotFound:
         raise HTTPException(status_code=404, detail=f"Model {composite_id} not found")
     return detail
 
@@ -82,9 +83,9 @@ async def delete_model_endpoint(composite_id: CompositeArtifactId, admin: UserRe
             TaskName("artifact.delete"),
             partial(delete_model, composite_id),
         )
-    except TimeoutError:
+    except ArtifactManagerBusy:
         raise HTTPException(status_code=503, detail="Corresponding internal component is busy")
-    except KeyError:
+    except ArtifactNotFound:
         raise HTTPException(status_code=404, detail=f"Model {composite_id} not found")
     if result.t is not None:
         return {"status": "deleted", "composite_id": str(composite_id)}

@@ -82,12 +82,12 @@ import logging
 from collections.abc import AsyncIterator
 
 import httpx
-from fastapi import HTTPException, Request
+from fastapi import Request
 from fastapi.responses import Response, StreamingResponse
 from starlette.datastructures import Headers
 
 from forecastbox.domain.lens.core import PREFIX as PREFIX_ROOT
-from forecastbox.domain.lens.exceptions import LensFailure, LensStarting, NoLensFound, UnproxyableLens
+from forecastbox.domain.lens.exceptions import LensFailure, LensStarting, LensTimeout, LensUnreachable, NoLensFound, UnproxyableLens
 from forecastbox.domain.lens.manager import LensInstanceId, get_status
 from forecastbox.utility.http_pools import HttpProfile, get_async
 
@@ -253,7 +253,7 @@ async def forward(lens_instance_id: LensInstanceId, upstream_path: str, request:
     the request body upstream and the response body back downstream.
 
     Forwards exceptions such as NoLensFound, LensStarting, LensFailure, or UnproxyableLens.
-    Raises HTTP exceptions in case of upstream connection failure. Answers 499 when the
+    Raises LensUnreachable or LensTimeout in case of upstream connection failure. Answers 499 when the
     client disconnects while the request waits for an upstream slot.
     """
     try:
@@ -277,14 +277,12 @@ async def forward(lens_instance_id: LensInstanceId, upstream_path: str, request:
     if not await _acquire_slot(slots, request):
         return Response(status_code=CLIENT_CLOSED_REQUEST)
 
-    # NOTE here we raise HTTP exceptions directly, not domain exceptions -- because we are indeed
-    # converting underlying http errors
     try:
         upstream_response = await client.send(upstream_request, stream=True)
     except httpx.ConnectError:
-        raise HTTPException(status_code=502, detail=f"Lens instance {lens_instance_id!r} is unreachable")
+        raise LensUnreachable(f"Lens instance {lens_instance_id!r} is unreachable")
     except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail=f"Lens instance {lens_instance_id!r} timed out")
+        raise LensTimeout(f"Lens instance {lens_instance_id!r} timed out")
     finally:
         # The lens has rendered once its headers arrive; the body only streams
         slots.release()

@@ -36,6 +36,7 @@ from pyrsistent.typing import PMap
 from forecastbox.domain.artifact.base import ArtifactCatalog, CompositeArtifactId, MlModelDetail, MlModelOverview
 from forecastbox.domain.artifact.catalog import get_artifacts_catalog
 from forecastbox.domain.artifact.events import ArtifactDownloadFinishedEvent
+from forecastbox.domain.artifact.exceptions import ArtifactManagerBusy, ArtifactNotFound
 from forecastbox.domain.artifact.io import delete_artifact, download_artifact, list_storage
 from forecastbox.utility import tunnel
 from forecastbox.utility.concurrency.manager import SubmissionRejected, TaskName, execution_manager
@@ -145,7 +146,7 @@ def _download_and_publish(composite_id: CompositeArtifactId) -> None:
     # Read checkpoint without lock - safe with pyrsistent
     checkpoint = ArtifactManager.catalog.get(composite_id, None)
     if checkpoint is None:
-        raise KeyError(f"Artifact not found in catalog: {composite_id}")
+        raise ArtifactNotFound(f"Artifact not found in catalog: {composite_id}")
 
     def progress_callback(progress: int) -> None:
         report_artifact_download_progress(composite_id, progress=progress)
@@ -264,15 +265,15 @@ def report_artifact_download_progress(composite_id: CompositeArtifactId, progres
 
 def _capture_catalog_and_status() -> tuple[ArtifactCatalog, PMap[CompositeArtifactId, ArtifactStatus]]:
     """Capture a consistent snapshot of the catalog and the artifact status, which refresh_catalog
-    publishes together under the lock. Raises TimeoutError if fails to acquire."""
+    publishes together under the lock. Raises ArtifactManagerBusy if fails to acquire."""
     with timed_acquire(ArtifactManager.lock, timeout_acquire_request) as result:
         if not result:
-            raise TimeoutError
+            raise ArtifactManagerBusy("artifact manager lock could not be acquired")
         return ArtifactManager.catalog, ArtifactManager.artifact_status
 
 
 def list_models() -> list[MlModelOverview]:
-    """List all available models with overview information. Raises TimeoutError if fails to acquire"""
+    """List all available models with overview information. Raises ArtifactManagerBusy if fails to acquire"""
     catalog, artifact_status = _capture_catalog_and_status()
 
     overviews = []
@@ -297,12 +298,14 @@ def list_models() -> list[MlModelOverview]:
 
 
 def get_model_details(composite_id: CompositeArtifactId) -> MlModelDetail:
-    """Get detailed information for a specific model. Raises KeyErorr if not present, TimeoutError if fails to acquire"""
+    """Get detailed information for a specific model. Raises ArtifactNotFound if not present, ArtifactManagerBusy if fails to acquire"""
     catalog, artifact_status = _capture_catalog_and_status()
 
-    artifact = catalog[composite_id]
+    artifact = catalog.get(composite_id)
+    if artifact is None:
+        raise ArtifactNotFound(f"Model {composite_id} not found")
     if artifact.artifact_type != "AnemoiCheckpoint":
-        raise KeyError(f"Artifact {composite_id} is not an AnemoiCheckpoint")
+        raise ArtifactNotFound(f"Artifact {composite_id} is not an AnemoiCheckpoint")
     checkpoint = artifact.specific
     common = artifact.common
 
@@ -327,14 +330,14 @@ def get_model_details(composite_id: CompositeArtifactId) -> MlModelDetail:
 
 def delete_model(composite_id: CompositeArtifactId) -> Either[str, str]:  # ty: ignore[invalid-type-arguments]
     """Delete a locally available model. Returns confirmation message on success, error message on failure.
-    Raises TimeoutError if lock cannot be acquired, KeyError if model not in catalog."""
+    Raises ArtifactManagerBusy if lock cannot be acquired, ArtifactNotFound if model not in catalog."""
     # Lock-free reads of pyrsistent structures are safe
     if composite_id not in ArtifactManager.catalog:
-        raise KeyError(f"Model {composite_id} not found")
+        raise ArtifactNotFound(f"Model {composite_id} not found")
 
     with timed_acquire(ArtifactManager.lock, timeout_acquire_request) as result:
         if not result:
-            raise TimeoutError
+            raise ArtifactManagerBusy("artifact manager lock could not be acquired")
         current = ArtifactManager.artifact_status.get(composite_id)
         if isinstance(current, DownloadOngoing):
             return Either.error(f"Model {composite_id} has an ongoing download")

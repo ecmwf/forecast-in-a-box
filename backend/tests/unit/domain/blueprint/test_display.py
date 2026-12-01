@@ -16,6 +16,7 @@ from pyrsistent import pmap
 from forecastbox.domain.artifact.base import CompositeArtifactId
 from forecastbox.domain.artifact.manager import ArtifactManager
 from forecastbox.domain.blueprint.display import ResolvableValue, configOption2display
+from forecastbox.domain.blueprint.exceptions import InvalidTypeName
 
 # 2t -- 2 metre temperature, known to Metkit's ParamDB.
 KNOWN_PARAM_ID = "167"
@@ -97,7 +98,7 @@ def test_other_valid_type_returns_none() -> None:
 
 
 def test_invalid_type_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidTypeName):
         configOption2display([ResolvableValue(typeName="not-a-real-type", value="x")])
 
 

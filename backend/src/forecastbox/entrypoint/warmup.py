@@ -47,7 +47,7 @@ from fiab_core.fable import PluginCompositeId
 
 from forecastbox.domain.artifact.manager import refresh_catalog
 from forecastbox.domain.plugin.db import get_plugin_state, upsert_plugin_state
-from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken
+from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken, PluginStoreNotFound
 from forecastbox.domain.plugin.loading import unload_single, update_single
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.store import initialize_stores, resolve_plugin_from_store
@@ -66,7 +66,7 @@ def _resolve_settings(plugin_id: PluginCompositeId) -> PluginSettings:
     store entry has since been removed)"""
     try:
         return resolve_plugin_from_store(plugin_id)
-    except ValueError as e:
+    except PluginStoreNotFound as e:
         db_state = get_plugin_state(PluginCompositeId.to_str(plugin_id))
         if db_state is None:
             raise
