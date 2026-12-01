@@ -138,7 +138,7 @@ const RUN_B = {
   runCreatedAt: null,
 } as const
 
-const GRIB_DIR_MIME = 'text/plain; fiab-format=gribdir'
+const GRIB_DIR = { mime_type: 'text/plain', url_dataformat: 'gribdir' } as const
 
 /** Still writing its GRIB sink: one of two marker tasks finished. */
 const writingRun: JobExecutionDetail = {
@@ -147,12 +147,12 @@ const writingRun: JobExecutionDetail = {
   status: 'running',
   outputs: {
     'task-grib-2t': {
-      mime_type: GRIB_DIR_MIME,
+      ...GRIB_DIR,
       original_block: 'block_sink_1',
       is_available: true,
     },
     'task-grib-msl': {
-      mime_type: GRIB_DIR_MIME,
+      ...GRIB_DIR,
       original_block: 'block_sink_1',
       is_available: false,
     },
@@ -175,7 +175,7 @@ const sharedFolderRun: JobExecutionDetail = {
   run_id: 'job-shared-011',
   outputs: {
     'task-out-grib-c': {
-      mime_type: GRIB_DIR_MIME,
+      ...GRIB_DIR,
       original_block: 'block_sink_1',
       is_available: true,
     },

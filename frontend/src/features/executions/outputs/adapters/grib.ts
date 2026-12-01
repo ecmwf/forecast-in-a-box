@@ -9,15 +9,17 @@
  */
 
 import { HardDrive } from 'lucide-react'
-import { canonicalMime } from '../mime'
 import type { OutputAdapter } from '../types'
+import type { RunOutputMetadata } from '@/api/types/job.types'
 
-/** `GRIB_MIME` in the ecmwf plugin — tags GribSink marker outputs. */
+/** Pre-#904 mime of GribSink marker outputs; keys the adapter below. */
 export const GRIB_DIR_MIME = 'text/plain; fiab-format=gribdir'
 
-/** GribSink marker, ignoring extra mime parameters. */
-export function isGribDirMime(mime: string | null | undefined): boolean {
-  return !!mime && canonicalMime(mime) === GRIB_DIR_MIME
+/** GribSink marker output. */
+export function isGribDirOutput(
+  meta: Pick<RunOutputMetadata, 'url_dataformat'>,
+): boolean {
+  return meta.url_dataformat === 'gribdir'
 }
 
 /**

@@ -14,6 +14,7 @@
 
 import { z } from 'zod'
 import i18n from 'i18next'
+import { mimeParam } from '@/features/executions/outputs/mime'
 
 // ---------------------------------------------------------------------------
 // Schemas — must match backend models in routes/run.py
@@ -39,12 +40,36 @@ export const JobExecuteResponseSchema = z.object({
   attempt_count: z.number(),
 })
 
+/** fiab_core.fable UrlDataFormat */
+const UrlDataFormatSchema = z.enum(['gribdir', 'zarr'])
+
+/** Runs stored before #904 carry these fields as `fiab-*` mime parameters. */
+function foldLegacyMime<
+  T extends {
+    mime_type: string
+    fetchable?: boolean
+    url_dataformat?: z.infer<typeof UrlDataFormatSchema> | null
+  },
+>(meta: T): T {
+  const format = mimeParam(meta.mime_type, 'fiab-format')
+  const fetchable = mimeParam(meta.mime_type, 'fiab-fetchable')
+  if (format === undefined && fetchable === undefined) return meta
+  return {
+    ...meta,
+    mime_type: meta.mime_type.split(';', 1)[0].trim(),
+    fetchable: meta.fetchable === true || fetchable === '1',
+    url_dataformat:
+      meta.url_dataformat ?? UrlDataFormatSchema.safeParse(format).data ?? null,
+  }
+}
+
 /** routes/run.py: RunOutputDetail; the #798 labels are absent on older runs. */
 export const RunOutputMetadataSchema = z
   .object({
     mime_type: z.string(),
-    fetchable: z.boolean().default(false),
-    url_dataformat: z.enum(['gribdir', 'zarr']).nullish().catch(null),
+    /** Value is a path the backend can zip. */
+    fetchable: z.boolean().optional(),
+    url_dataformat: UrlDataFormatSchema.nullish().catch(null),
     display_name: z.string().nullish().catch(null),
     dimension_kvs: z
       .array(z.tuple([z.string(), z.string()]))
@@ -53,15 +78,7 @@ export const RunOutputMetadataSchema = z
     original_block: z.string(),
     is_available: z.boolean(),
   })
-  // Interim: fold the structured fields back into the legacy long mime
-  // (`text/plain; fiab-format=...; fiab-fetchable=1`) the output adapters key on.
-  .transform(({ fetchable, url_dataformat, ...rest }) => ({
-    ...rest,
-    mime_type:
-      rest.mime_type +
-      (url_dataformat ? `; fiab-format=${url_dataformat}` : '') +
-      (fetchable ? '; fiab-fetchable=1' : ''),
-  }))
+  .transform(foldLegacyMime)
 
 /** routes/run.py: RunOutputsResponse — backend wraps the dict in `{ outputs: ... }`;
  * we flatten on parse so consumers can access `details.outputs[taskId]` directly. */

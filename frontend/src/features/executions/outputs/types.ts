@@ -29,6 +29,8 @@ export interface OutputItem {
   taskId: string
   /** Authoritative MIME from RunOutputMetadata. */
   mimeType: string
+  /** Payload is a path the backend can zip. */
+  fetchable?: boolean
   /** Source block id — the group key and viewer link. */
   originalBlock: string
   /** Display name of that block, e.g. "Map Plot". */

@@ -11,7 +11,7 @@
 /**
  * Lists sink outputs written to disk, derived from the run's own outputs:
  * GribSink streams its (run-private, glyph-resolved) output directory as a
- * `GRIB_DIR_MIME` payload. "Visualise" opens the output on /visualise (a
+ * `gribdir` payload. "Visualise" opens the output on /visualise (a
  * lens is started there as needed); the copy action copies the
  * GetCapabilities URL for external WMS clients (QGIS, ArcGIS, …). The lens
  * lifecycle is explicit on the row: a running server shows a Stop control.
@@ -66,8 +66,7 @@ import {
   storedDirQueryOptions,
   useStoredDirPath,
 } from '@/features/executions/outputs/stored-dir'
-import { isGribDirMime } from '@/features/executions/outputs/adapters/grib'
-import { isFetchableMime } from '@/features/executions/outputs/mime'
+import { isGribDirOutput } from '@/features/executions/outputs/adapters/grib'
 import { OutputZipButton } from '@/features/executions/outputs/OutputZipButton'
 import { useExecutionHoverStore } from '@/features/executions/stores/executionHoverStore'
 import { SLOT_B_OFF, entryRef } from '@/features/visualise/entry-ref'
@@ -148,7 +147,7 @@ export function StoredOutputsCard({
     if (!outputs) return []
     const byBlock = new Map<string, StoredOutputRow>()
     for (const [taskId, meta] of Object.entries(outputs)) {
-      if (!isGribDirMime(meta.mime_type)) continue
+      if (!isGribDirOutput(meta)) continue
       const availability = classifyOutput(
         meta.is_available,
         taskId,
@@ -181,7 +180,7 @@ export function StoredOutputsCard({
           availability.state === 'lost' ? availability.reason : undefined,
         count: 1,
         written: meta.is_available ? 1 : 0,
-        fetchable: isFetchableMime(meta.mime_type),
+        fetchable: meta.fetchable === true,
       })
     }
     return Array.from(byBlock.values())

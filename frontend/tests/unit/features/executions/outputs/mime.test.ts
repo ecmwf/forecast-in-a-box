@@ -9,16 +9,10 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import {
-  canonicalMime,
-  isFetchableMime,
-  mimeParam,
-} from '@/features/executions/outputs/mime'
-import { isGribDirMime } from '@/features/executions/outputs/adapters/grib'
+import { canonicalMime, mimeParam } from '@/features/executions/outputs/mime'
 
 const GRIB_OLD = 'text/plain; fiab-format=gribdir'
 const GRIB_NEW = 'text/plain; fiab-format=gribdir; fiab-fetchable=1'
-const ZARR = 'text/plain; fiab-format=zarr; fiab-fetchable=1'
 
 describe('mimeParam', () => {
   it('reads a parameter regardless of spacing and key case', () => {
@@ -39,36 +33,5 @@ describe('canonicalMime', () => {
     expect(canonicalMime(GRIB_NEW)).toBe(GRIB_OLD)
     expect(canonicalMime('text/plain; charset=utf-8')).toBe('text/plain')
     expect(canonicalMime('IMAGE/PNG')).toBe('image/png')
-  })
-})
-
-describe('isGribDirMime', () => {
-  it('matches markers from before and after the fetchable flag', () => {
-    expect(isGribDirMime(GRIB_OLD)).toBe(true)
-    expect(isGribDirMime(GRIB_NEW)).toBe(true)
-  })
-
-  it('rejects other formats and missing mimes', () => {
-    expect(isGribDirMime(ZARR)).toBe(false)
-    expect(isGribDirMime('text/plain')).toBe(false)
-    expect(isGribDirMime(undefined)).toBe(false)
-  })
-})
-
-describe('isFetchableMime', () => {
-  it('accepts text/plain with fiab-fetchable=1', () => {
-    expect(isFetchableMime(GRIB_NEW)).toBe(true)
-    expect(isFetchableMime(ZARR)).toBe(true)
-  })
-
-  it('mirrors the backend negatives', () => {
-    expect(isFetchableMime(GRIB_OLD)).toBe(false)
-    expect(
-      isFetchableMime('text/plain; fiab-format=gribdir; fiab-fetchable=0'),
-    ).toBe(false)
-    expect(isFetchableMime('application/octet-stream; fiab-fetchable=1')).toBe(
-      false,
-    )
-    expect(isFetchableMime(null)).toBe(false)
   })
 })

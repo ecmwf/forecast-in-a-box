@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   JobExecutionDetailSchema,
+  RunOutputMetadataSchema,
   isTerminalStatus,
 } from '@/api/types/job.types'
 
@@ -109,6 +110,71 @@ describe('JobExecutionDetailSchema', () => {
         completed_block_ids: 'not-an-array',
       }),
     ).toThrow()
+  })
+})
+
+describe('RunOutputMetadataSchema', () => {
+  const output = { original_block: 'sink', is_available: true }
+
+  it('reads the structured output fields (ecmwf#904)', () => {
+    const parsed = RunOutputMetadataSchema.parse({
+      ...output,
+      mime_type: 'text/plain',
+      fetchable: true,
+      url_dataformat: 'gribdir',
+    })
+    expect(parsed).toMatchObject({
+      mime_type: 'text/plain',
+      fetchable: true,
+      url_dataformat: 'gribdir',
+    })
+  })
+
+  it('folds the mime parameters of runs stored before ecmwf#904', () => {
+    expect(
+      RunOutputMetadataSchema.parse({
+        ...output,
+        mime_type: 'text/plain; fiab-format=gribdir; fiab-fetchable=1',
+      }),
+    ).toMatchObject({
+      mime_type: 'text/plain',
+      fetchable: true,
+      url_dataformat: 'gribdir',
+    })
+    expect(
+      RunOutputMetadataSchema.parse({
+        ...output,
+        mime_type: 'text/plain; fiab-format=zarr',
+      }),
+    ).toMatchObject({
+      mime_type: 'text/plain',
+      fetchable: false,
+      url_dataformat: 'zarr',
+    })
+  })
+
+  it('reads an unknown format as none', () => {
+    expect(
+      RunOutputMetadataSchema.parse({
+        ...output,
+        mime_type: 'text/plain; fiab-format=netcdf',
+      }).url_dataformat,
+    ).toBeNull()
+    expect(
+      RunOutputMetadataSchema.parse({
+        ...output,
+        mime_type: 'text/plain',
+        url_dataformat: 'netcdf',
+      }).url_dataformat,
+    ).toBeNull()
+  })
+
+  it('keeps other mimes as sent', () => {
+    for (const mime of ['image/png', 'text/plain; charset=utf-8']) {
+      expect(
+        RunOutputMetadataSchema.parse({ ...output, mime_type: mime }),
+      ).toMatchObject({ mime_type: mime })
+    }
   })
 })
 

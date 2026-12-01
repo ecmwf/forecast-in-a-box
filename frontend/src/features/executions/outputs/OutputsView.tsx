@@ -19,7 +19,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { registerFirstPartyAdapters } from './adapters'
-import { isGribDirMime } from './adapters/grib'
+import { isGribDirOutput } from './adapters/grib'
 import {
   SETTING_PREFIX,
   compareDimValues,
@@ -149,7 +149,7 @@ export function OutputsView({
     if (!outputs) return []
     const list = Object.entries(outputs)
       // GRIB markers show in the Stored outputs card, not the grid.
-      .filter(([, meta]) => !isGribDirMime(meta.mime_type))
+      .filter(([, meta]) => !isGribDirOutput(meta))
       .map(([taskId, meta]) => {
         const availability = classifyOutput(
           meta.is_available,
@@ -169,6 +169,7 @@ export function OutputsView({
           jobId,
           taskId,
           mimeType: meta.mime_type,
+          fetchable: meta.fetchable,
           originalBlock: meta.original_block,
           blockName: blockNames?.[meta.original_block] ?? meta.original_block,
           dims,
@@ -204,7 +205,7 @@ export function OutputsView({
     let lost = 0
     const blocks = new Set<string>()
     for (const [taskId, meta] of Object.entries(outputs ?? {})) {
-      if (!isGribDirMime(meta.mime_type)) continue
+      if (!isGribDirOutput(meta)) continue
       blocks.add(meta.original_block)
       switch (classifyOutput(meta.is_available, taskId, lostTaskIds).state) {
         case 'available':

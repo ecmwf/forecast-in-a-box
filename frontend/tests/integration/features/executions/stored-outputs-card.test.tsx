@@ -56,8 +56,8 @@ import i18n from '@/lib/i18n'
 import { useConfigStore } from '@/stores/configStore'
 
 // Matches the job-completed-001 seed: its `task-out-grib` marker output's
-// payload resolves to /data/output/job-completed-001_1 (mockBlobForMime).
-const GRIB_DIR_MIME = 'text/plain; fiab-format=gribdir'
+// payload resolves to /data/output/job-completed-001_1 (mockBlobForOutput).
+const GRIB_DIR = { mime_type: 'text/plain', url_dataformat: 'gribdir' } as const
 
 const outputsWithMarkers: RunOutputs = {
   'task-out-1': {
@@ -67,12 +67,12 @@ const outputsWithMarkers: RunOutputs = {
   },
   // Two marker tasks of the same sink block — must collapse into one row.
   'task-out-grib': {
-    mime_type: GRIB_DIR_MIME,
+    ...GRIB_DIR,
     original_block: 'block_sink_1',
     is_available: true,
   },
   'task-out-grib-2': {
-    mime_type: GRIB_DIR_MIME,
+    ...GRIB_DIR,
     original_block: 'block_sink_1',
     is_available: true,
   },
@@ -184,7 +184,7 @@ describe('StoredOutputsCard', () => {
     const { screen } = await renderCard({
       ...outputsWithMarkers,
       'task-out-grib-b': {
-        mime_type: GRIB_DIR_MIME,
+        ...GRIB_DIR,
         original_block: 'block_sink_2',
         is_available: true,
       },
@@ -213,10 +213,11 @@ describe('StoredOutputsCard', () => {
     expect(row('block_sink_2')?.className).not.toContain('ring-2')
   })
 
-  it('lists markers whose mime also carries fiab-fetchable', async () => {
+  it('lists fetchable markers', async () => {
     const { screen } = await renderCard({
       'task-out-grib': {
-        mime_type: `${GRIB_DIR_MIME}; fiab-fetchable=1`,
+        ...GRIB_DIR,
+        fetchable: true,
         original_block: 'block_sink_1',
         is_available: true,
       },
@@ -250,7 +251,7 @@ describe('StoredOutputsCard', () => {
   it('shows no WMS action while the marker output is unavailable', async () => {
     const { screen } = await renderCard({
       'task-out-grib': {
-        mime_type: GRIB_DIR_MIME,
+        ...GRIB_DIR,
         original_block: 'block_sink_1',
         is_available: false,
       },
@@ -394,10 +395,10 @@ describe('StoredOutputsCard', () => {
 })
 
 describe('StoredOutputsCard zip download', () => {
-  const FETCHABLE = `${GRIB_DIR_MIME}; fiab-fetchable=1`
+  const FETCHABLE = { ...GRIB_DIR, fetchable: true } as const
   const fetchableOutputs: RunOutputs = {
     'task-out-grib': {
-      mime_type: FETCHABLE,
+      ...FETCHABLE,
       original_block: 'block_sink_1',
       is_available: true,
     },
@@ -425,7 +426,7 @@ describe('StoredOutputsCard zip download', () => {
     expect(hrefs[0]).toContain(ZIP_URL)
   })
 
-  it('offers no zip for markers from before the fetchable flag', async () => {
+  it('offers no zip for markers the backend cannot zip', async () => {
     const { screen } = await renderCard(outputsWithMarkers)
     await expect
       .element(screen.getByRole('button', { name: /^visualise$/i }))
@@ -439,7 +440,7 @@ describe('StoredOutputsCard zip download', () => {
     const writing: RunOutputs = {
       ...fetchableOutputs,
       'task-out-grib-2': {
-        mime_type: FETCHABLE,
+        ...FETCHABLE,
         original_block: 'block_sink_1',
         is_available: false,
       },
@@ -498,7 +499,7 @@ describe('StoredOutputsCard zip download', () => {
 describe('StoredOutputsCard compare', () => {
   const RUN = 'job-completed-001'
   const marker = (block: string, available = true) => ({
-    mime_type: GRIB_DIR_MIME,
+    ...GRIB_DIR,
     original_block: block,
     is_available: available,
   })
