@@ -64,10 +64,11 @@ jobs:
           # build
           PY_ROOT="python"
           source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
+          uv lock --check --project "${PY_ROOT}/backend"
           pushd "${PY_ROOT}/backend" && patchFiabCoreDep "$TAG_FIABCORE_MAJ" && patchFallbackVersion "$TAG_MAJ" && git add pyproject.toml && popd
           just fiabwheel
           pushd "${PY_ROOT}/backend"
-          uv export -o pylock.toml --no-emit-project --no-emit-package fiab-core --all-extras --no-dev > /dev/null
+          uv export --frozen -o pylock.toml --no-emit-project --no-emit-package fiab-core --all-extras --no-dev > /dev/null
           mv pylock.toml ../../install/pylock.toml
           source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
           popd

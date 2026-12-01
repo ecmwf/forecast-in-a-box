@@ -48,6 +48,8 @@ val:
     #!/usr/bin/env bash
     set -euo pipefail
     export UV_PROJECT="$(pwd)/{{py_root}}/workspace"
+    uv lock --check --project "$UV_PROJECT"
+    uv lock --check --project {{py_root}}/backend
     for d in {{py_root}}/fiab-* ; do
         if [[ -f "$d/justfile" ]] ; then
             just -f "$d/justfile" -d "$d" val
