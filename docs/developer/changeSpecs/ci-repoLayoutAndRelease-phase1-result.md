@@ -86,7 +86,10 @@ CI is broken on `main` independently of this PR, for two reasons:
 
 ### Developer-facing docs
 
-`python/backend/README.md` set-up section rewritten: sync via `python/workspace`, and keep `UV_PROJECT` exported. Without `UV_PROJECT`, `uv run` inside `python/backend` treats the backend as a standalone project and builds `python/backend/.venv` from `python/backend/uv.lock`, with the released `fiab-core` from PyPI.
+Without `UV_PROJECT`, `uv run` inside a package treats it as a standalone project and builds e.g. `python/backend/.venv` from `python/backend/uv.lock`, with the released `fiab-core` from PyPI. Previously only the root `just val`/`just dev` exported it, so `cd python/backend && just test` silently used the wrong venv.
+- Every justfile (root and per package) now has `export UV_PROJECT := env("UV_PROJECT", <path to python/workspace>)`, so recipes work from any directory and an externally set value wins. The CD scripts set `UV_NO_PROJECT=1`, which uv gives precedence over `UV_PROJECT` (verified), so CD keeps using its `valVenv`/`buildVenv`.
+- `python/backend/README.md` and `development.md` document `--project ../workspace` for direct `uv` invocations, and `uv lock` in both locked projects.
+- uv has no project-local way to delegate to another project: `[tool.uv]`/`uv.toml` have no such key, and project commands do not read an ancestor `uv.toml`. For a shell-wide setup (including putting the workspace venv's console scripts, such as a future `fiab`, on `PATH`), a committed direnv `.envrc` is the candidate; not added yet.
 
 ## Follow-ups (not in this PR)
 

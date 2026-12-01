@@ -2,12 +2,13 @@
 * tests are separated into `tests/unit` which are quick to run with mocks, and `tests/integration` which are heavyweight multi-process tests
   * when adding new functionality, try to add both unit tests and integration tests
   * there are additionally `tests/largeE2E` -- you are not expected to run or modify these during regular work, those are for releases
-* project is managed by `uv` -- utilize that for running any python-related subcommands like `uv run pytest` or `uv run ty`
-  * keep the pyproject.toml in sync with uv.lock -- when you add a new dependency or update a constraint in pyproject, run the corresponding `uv lock` command
+* project is managed by `uv` -- utilize that for running any python-related subcommands like `uv run --project ../workspace pytest` or `uv run --project ../workspace ty`
+  * all packages share the venv of the `python/workspace` metapackage. The `just` recipes set `UV_PROJECT` accordingly; when invoking `uv` directly, pass `--project ../workspace`, otherwise uv builds a separate standalone venv for the package
+  * keep the pyproject.toml in sync with uv.lock -- when you add a new dependency or update a constraint in pyproject, run `uv lock` in both `python/workspace` and `python/backend` (`just val` checks both)
 * utilize `just` for command running -- `just val` is the "all typechecking and testing". Always run this prior to a commit, as well as utilizing pre-commit with prek
   * during development, utilize granular validation -- first, run type checking, then unit tests for the code you have created or changed, then all integration tests
   * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related or affecting your current task, ignore it.
-* when you are creating a new package, create it in `python/<package-name>` as a sibling of `python/backend`, initialize it with uv, register it as an editable path source in the `[tool.uv.sources]` table and in the `dependencies` list of `python/workspace/pyproject.toml`, and create there a basic justfile with the `val` recipe. When filling the `justfile` and the `pyproject.toml`, use the existing packages as templates
+* when you are creating a new package, create it in `python/<package-name>` as a sibling of `python/backend`, initialize it with uv, register it as an editable path source in the `[tool.uv.sources]` table and in the `dependencies` list of `python/workspace/pyproject.toml`, and create there a basic justfile with the `val` recipe and the `export UV_PROJECT` line the other package justfiles have. When filling the `justfile` and the `pyproject.toml`, use the existing packages as templates
 * 
 
 # General Code Guidelines

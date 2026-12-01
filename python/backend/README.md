@@ -9,9 +9,8 @@ For more information about the project, see the top-level [README](../../README.
 All Python packages share one development venv, owned by the `python/workspace` metapackage. From the repository root:
 ```bash
 uv sync --project python/workspace --extra runtime
-export UV_PROJECT="$(pwd)/python/workspace"
 ```
-Keep `UV_PROJECT` exported when running `uv run ...` inside `python/backend`, otherwise uv treats the backend as a standalone project and builds a separate venv with the released `fiab-core`.
+The `just` recipes, both at the root and in each package, export `UV_PROJECT` pointing at `python/workspace`, so they use that venv. When running `uv` directly inside a package, pass `--project ../workspace` (or export `UV_PROJECT`), otherwise uv treats the package as a standalone project and builds a separate venv with the released `fiab-core`.
 
 ## Run
 

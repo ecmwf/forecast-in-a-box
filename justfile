@@ -1,4 +1,5 @@
 py_root := "python"
+export UV_PROJECT := env("UV_PROJECT", justfile_directory() / py_root / "workspace")
 
 default:
     @just --list
@@ -47,7 +48,6 @@ val-cicd-scripts:
 val:
     #!/usr/bin/env bash
     set -euo pipefail
-    export UV_PROJECT="$(pwd)/{{py_root}}/workspace"
     uv lock --check --project "$UV_PROJECT"
     uv lock --check --project {{py_root}}/backend
     for d in {{py_root}}/fiab-* ; do
@@ -67,7 +67,6 @@ dev *args:
 
     args=({{args}})
     REPO_ROOT="$(pwd)"
-    export UV_PROJECT="$REPO_ROOT/{{py_root}}/workspace"
     FIAB_FIRSTRUN_MARKER="${FIAB_ROOT:-.fiab}"/firstrun
 
     # NOTE on MacOS, empty array fails to expand in a for-safe way, hence we need

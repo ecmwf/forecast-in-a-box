@@ -1,3 +1,6 @@
+# uv runs against the shared python/workspace venv; UV_NO_PROJECT=1, as set by the CD scripts, takes precedence
+export UV_PROJECT := env("UV_PROJECT", justfile_directory() / ".." / "workspace")
+
 val:
     uv run ty check src/
     uv run pytest
