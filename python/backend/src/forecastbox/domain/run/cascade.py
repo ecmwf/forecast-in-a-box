@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 
 def _select_cascade_infra(environment: EnvironmentSpecification) -> CascadeInfrastructureType:
-    if "cascade_infra" in environment.model_fields_set:
+    if environment.cascade_infra is not None:
         return environment.cascade_infra
     return config.cascade.constraints.default_cascade_infra
 

@@ -19,7 +19,10 @@ from forecastbox.utility.pydantic import FiabBaseModel
 
 class EnvironmentSpecification(FiabBaseModel):
     # NOTE warning -- this class is used by the web api. Be careful about changes here
-    cascade_infra: Literal["localProcess", "slurm", "sshCluster"] = Field(default="localProcess")
+    cascade_infra: Literal["localProcess", "slurm", "sshCluster"] | None = Field(
+        default=None,
+        description="Cascade infrastructure to use; when None, the configured default (cascade.constraints.default_cascade_infra) applies",
+    )
     hosts: PositiveInt | None = Field(default=None)
     workers_per_host: PositiveInt | None = Field(default=None)
     environment_variables: dict[str, str] = Field(default_factory=dict)

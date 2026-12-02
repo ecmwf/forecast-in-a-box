@@ -66,7 +66,7 @@ def test_summarize_counts(mem_session_maker: sessionmaker[Session]) -> None:
     blueprint_db.upsert_blueprint(auth_context=auth, blueprint_id=bid, source="user_defined", created_by="u", display_name="a")
     bid2, v2 = blueprint_db.upsert_blueprint(auth_context=auth, source="user_defined", created_by="u", display_name="b")
     blueprint_db.soft_delete_blueprint(bid2, expected_version=v2, auth_context=auth)
-    assert blueprint_db.summarize_blueprint_storage() == BlueprintStorageSummary(3, 1, 2)
+    assert blueprint_db.summarize_blueprint_storage() == BlueprintStorageSummary(4, 1, 2)
 
 
 def test_entrypoint_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:

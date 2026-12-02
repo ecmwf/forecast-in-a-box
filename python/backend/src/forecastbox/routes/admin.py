@@ -14,20 +14,25 @@ Contains many varied utility routes related to user management, releases, versio
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Literal
+from functools import partial
+from typing import Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import UUID4
 
 from forecastbox.domain.admin import Release, get_local_release, get_most_recent_release, get_pylock, mark_release, save_pylock
+from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.domain.auth.db import delete_user_by_id, get_user_by_id, list_users, patch_user_by_id, update_user_by_id
 from forecastbox.domain.auth.users import UserRead, UserUpdate, current_active_user
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
 from forecastbox.domain.maintenance.garbage_collector import trigger_cleanup
-from forecastbox.utility.config import ROUTE_PREFIX, BackendSettings, CascadeSettings, ExternalServicesSettings, config
+from forecastbox.utility.concurrency.manager import TaskName, execution_manager
+from forecastbox.utility.config import ROUTE_PREFIX, BackendSettings, CascadeSettings, ConcurrentPools, ExternalServicesSettings, config
+from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.rsjf import ExportedSchemas, FormDefinition, from_pydantic
 
@@ -43,6 +48,14 @@ def get_admin_user(user: UserRead | None = Depends(current_active_user)) -> User
     if user is None or not user.is_superuser:
         raise HTTPException(status_code=403, detail="Not an admin user")
     return user
+
+
+_T = TypeVar("_T")
+
+
+async def _io(task_name: str, task: Callable[[], _T]) -> _T:
+    """Run small blocking file IO in the IO pool."""
+    return await execution_manager.awaitable_submit(ConcurrentPools.Io, TaskName(task_name), task)
 
 
 router = APIRouter(
@@ -83,8 +96,14 @@ class UpdateReleaseResponse(FiabBaseModel):
 @router.get("/release", response_model=GetReleaseStatusResponse)
 async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -> GetReleaseStatusResponse:
     """Get release status"""
-    local_dt, local_release = get_local_release()
-    newest_available_release = await get_most_recent_release()
+    try:
+        local_dt, local_release = await _io("admin.get_local_release", get_local_release)
+    except (LocalReleaseUnavailable, InvalidRelease) as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    try:
+        newest_available_release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
+    except (ReleaseUnavailable, InvalidRelease) as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
     local_release_age_days = (datetime.now(timezone.utc) - local_dt.astimezone(timezone.utc)).days
 
@@ -99,14 +118,21 @@ async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -
 @router.post("/release", response_model=UpdateReleaseResponse, deprecated=True)
 async def update_release(tag: str | None = None, admin: UserRead | None = Depends(get_admin_user)) -> UpdateReleaseResponse:
     """Update release. Deprecated, use `fiab.sh upgrade` instead"""
-    if tag:
-        release = Release.from_string(tag)
-    else:
-        release = await get_most_recent_release()
-
-    pylock_content = await get_pylock(release)
-    mark_release(release)
-    save_pylock(pylock_content, release)
+    try:
+        if tag:
+            release = Release.from_string(tag)
+        else:
+            release = await get_most_recent_release(get_async(HttpProfile.Default), config.external.releases_endpoint_url)
+        pylock_content = await get_pylock(release)
+    except InvalidRelease as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ReleaseUnavailable as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    try:
+        await _io("admin.mark_release", partial(mark_release, release))
+    except ReleaseMarkerUnavailable as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    await _io("admin.save_pylock", partial(save_pylock, pylock_content, release))
 
     # NOTE it would be tempting to just re-launch the entrypoint. But alas we need to re-launch whole fiab.sh
 
@@ -135,7 +161,7 @@ async def update_settings(settings: ExposedSettings, admin: UserRead | None = De
     except Exception as e:
         return HTMLResponse(content=str(e), status_code=500)
 
-    config.save_to_file()
+    await _io("admin.save_config", config.save_to_file)
 
     return HTMLResponse(content="Settings updated successfully", status_code=200)
 
@@ -143,7 +169,7 @@ async def update_settings(settings: ExposedSettings, admin: UserRead | None = De
 @router.get("/users", response_model=list[UserRead])
 async def get_users(admin: UserRead | None = Depends(get_admin_user)) -> list[UserRead]:
     """Get all users"""
-    return await list_users()  # type: ignore[invalid-return-type] # NOTE db
+    return [UserRead.model_validate(u, from_attributes=True) for u in await list_users()]
 
 
 @router.get("/users/{user_id}", response_model=UserRead)
@@ -152,7 +178,7 @@ async def get_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_us
     user = await get_user_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    return user  # type: ignore[invalid-return-type] # NOTE db
+    return UserRead.model_validate(user, from_attributes=True)
 
 
 @router.delete("/users/{user_id}", response_class=HTMLResponse)
@@ -175,7 +201,7 @@ async def update_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead | N
     user = await update_user_by_id(user_id, update_dict)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    return user  # type: ignore[invalid-return-type] # NOTE db
+    return UserRead.model_validate(user, from_attributes=True)
 
 
 @router.patch("/users/{user_id}", response_class=HTMLResponse)

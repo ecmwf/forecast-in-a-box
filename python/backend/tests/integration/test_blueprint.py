@@ -49,9 +49,7 @@ def _config(values: dict[str, str]) -> dict[ConfigurationOptionId, str]:
     return {ConfigurationOptionId(key): value for key, value in values.items()}
 
 
-def ensure_completed_v2(
-    backend_client: httpx.Client, job_id: str, sleep: float = 0.5, attempts: int = 20, attempt_count: int | None = None
-) -> None:
+def ensure_completed_v2(backend_client: httpx.Client, job_id: str, deadline_s: float = 10, attempt_count: int | None = None) -> None:
     def do_action() -> Any:
         params = {"run_id": job_id}
         if attempt_count is not None:
@@ -66,7 +64,7 @@ def ensure_completed_v2(
         assert data["status"] in {"submitted", "preparing", "running", "completed"}, data["status"]
         return True if data["status"] == "completed" else None
 
-    retry_until(do_action, verify_ok, attempts=attempts, sleep=sleep, error_msg=f"Failed to finish job {job_id}")
+    retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Failed to finish job {job_id}")
 
 
 def _make_builder_source_only() -> BlueprintBuilder:
@@ -276,7 +274,7 @@ def test_plugin_template_in_blueprint_list(backend_client_user: httpx.Client) ->
     def verify_ok(data: dict) -> dict | None:
         return data if data.get("plugins") == "ok" else None
 
-    retry_until(do_action, verify_ok, attempts=30, sleep=1.0, error_msg="Plugin loader did not reach 'ok' status")
+    retry_until(do_action, verify_ok, deadline_s=30, error_msg="Plugin loader did not reach 'ok' status")
 
     response = backend_client_user.get("/blueprint/list", timeout=10)
     assert response.is_success, response.text
@@ -359,7 +357,7 @@ def test_plugin_template_exclusion(backend_client_user: httpx.Client, backend_cl
         def verify_ok(data: dict) -> dict | None:
             return data if data.get("plugins") == "ok" else None
 
-        retry_until(do_action, verify_ok, attempts=30, sleep=1.0, error_msg="Plugin re-ingest did not reach 'ok' status")
+        retry_until(do_action, verify_ok, deadline_s=30, error_msg="Plugin re-ingest did not reach 'ok' status")
 
         # A pluginSettingsApplied notification for this plugin must have been emitted.
         expected_plugin_id = PluginCompositeId.to_str(testPluginId)
@@ -451,7 +449,7 @@ def test_plugin_template_validation_failure(backend_client_user: httpx.Client) -
     def verify_ok(data: dict) -> dict | None:
         return data if data.get("plugins") == "ok" else None
 
-    retry_until(do_action, verify_ok, attempts=30, sleep=1.0, error_msg="Plugin loader did not reach 'ok' status")
+    retry_until(do_action, verify_ok, deadline_s=30, error_msg="Plugin loader did not reach 'ok' status")
 
     # testFailValidation must NOT appear in the blueprint list.
     response = backend_client_user.get("/blueprint/list", timeout=10)
@@ -804,7 +802,7 @@ def test_blueprint_expand_missing_glyph_warnings(tmpdir: Any, backend_client_use
     response = RunCreateResponse(**exec_response.json())
     run_id = response.run_id
     assert response.attempt_count == 1
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
 
     outputMain = pathlib.Path(f"{tmpdir}/output{run_id}.main.txt")
     assert outputMain.read_text() == "85"  # the output of 42 + 1 + 42, thats what the job is configured to do
@@ -871,7 +869,7 @@ def test_blueprint_expand_missing_glyph_warnings(tmpdir: Any, backend_client_use
     assert status_1_resp.is_success, status_1_resp.text
     assert status_1_resp.json()["attempt_count"] == 1
 
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
     assert outputMain.read_text() == "85"  # the output of 42 + 1 + 42, thats what the job is configured to do
 
     # After restart: submitDatetime must still equal original created_at; startDatetime
@@ -1504,7 +1502,7 @@ def test_blueprint_composite_glyph_execute(tmpdir: Any, backend_client_user: htt
     assert exec_resp.is_success, exec_resp.text
     run_id = exec_resp.json()["run_id"]
 
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
 
     # Verify compilation detail is accessible and has the expected number of tasks
     detail_resp = backend_client_user.get("/run/getCompilationDetail", params={"run_id": run_id})
@@ -1554,8 +1552,7 @@ def test_blueprint_nullable_option(tmpdir: Any, backend_client_user: httpx.Clien
     retry_until(
         plugin_status,
         lambda data: data if data.get("plugins") == "ok" else None,
-        attempts=30,
-        sleep=1.0,
+        deadline_s=30,
         error_msg="Plugin loader did not reach 'ok' status",
     )
 
@@ -1609,8 +1606,7 @@ def test_blueprint_nullable_option(tmpdir: Any, backend_client_user: httpx.Clien
     retry_until(
         lambda: poll_run(run_id_missing),
         verify_failed,
-        attempts=60,
-        sleep=1.0,
+        deadline_s=60,
         error_msg=f"Run {run_id_missing} never failed",
     )
     error = poll_run(run_id_missing)["error"]
@@ -1625,7 +1621,7 @@ def test_blueprint_nullable_option(tmpdir: Any, backend_client_user: httpx.Clien
     assert expand_resp.json()["resolved_configuration_options"].get("source_text", {}).get("text") is None
 
     run_id_null = submit(builder_null)
-    ensure_completed_v2(backend_client_user, run_id_null, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id_null, deadline_s=120)
 
     output = pathlib.Path(f"{tmpdir}/nullable_output_{run_id_null}.txt")
     assert output.read_text() == "Hic Sunt Leones", output.read_text()
@@ -1786,7 +1782,7 @@ def test_delete_stop_ok(tmpdir: Any, backend_client_user: httpx.Client) -> None:
 
     # --- a) short-task: a completed run cannot be stopped, but can be deleted ---
     run_id, attempt_count = _create_run(backend_client_user, _make_builder_source_and_sink(tmpdir))
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
 
     refused = backend_client_user.post("/run/stop", json={"run_id": run_id, "attempt_count": attempt_count})
     assert refused.status_code == 409, refused.text
@@ -1833,7 +1829,7 @@ def test_run_output_content(tmpdir: Any, backend_client_user: httpx.Client) -> N
     assert run_resp.is_success, run_resp.text
     run_id = run_resp.json()["run_id"]
 
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
 
     get_resp = backend_client_user.get("/run/get", params={"run_id": run_id})
     assert get_resp.is_success, get_resp.text
@@ -1918,7 +1914,7 @@ def test_run_output_content(tmpdir: Any, backend_client_user: httpx.Client) -> N
         assert refused.status_code == 400, refused.text
 
 
-def _wait_until_running(client: httpx.Client, run_id: str, sleep: float = 1.0, attempts: int = 60) -> None:
+def _wait_until_running(client: httpx.Client, run_id: str, deadline_s: float = 60) -> None:
     def do_action() -> Any:
         resp = client.get("/run/get", params={"run_id": run_id}, timeout=10)
         assert resp.is_success, resp.text
@@ -1930,10 +1926,10 @@ def _wait_until_running(client: httpx.Client, run_id: str, sleep: float = 1.0, a
             raise RuntimeError(f"Run {run_id} reached terminal status {status!r} before running: {data}")
         return True if status == "running" else None
 
-    retry_until(do_action, verify_ok, attempts=attempts, sleep=sleep, error_msg=f"Run {run_id} never reached 'running'")
+    retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Run {run_id} never reached 'running'")
 
 
-def _ensure_run_status(client: httpx.Client, run_id: str, wanted: set[str], sleep: float = 1.0, attempts: int = 60) -> str:
+def _ensure_run_status(client: httpx.Client, run_id: str, wanted: set[str], deadline_s: float = 60) -> str:
     """Poll until the run reports one of the wanted statuses.
 
     While the gateway is busy with a stop, the polls may time out in the gateway and report `unknown`
@@ -1948,9 +1944,7 @@ def _ensure_run_status(client: httpx.Client, run_id: str, wanted: set[str], slee
     def verify_ok(data: Any) -> str | None:
         return data["status"] if data["status"] in wanted else None
 
-    return cast(
-        str, retry_until(do_action, verify_ok, attempts=attempts, sleep=sleep, error_msg=f"Run {run_id} never reached any of {wanted}")
-    )
+    return cast(str, retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Run {run_id} never reached any of {wanted}"))
 
 
 def _create_run(client: httpx.Client, builder: BlueprintBuilder) -> tuple[str, int]:
@@ -1980,7 +1974,7 @@ def test_gateway_restart_with_in_progress_job(tmpdir: Any, backend_client_user: 
     simple_run_id = simple_run_resp.json()["run_id"]
 
     # Wait until the simple job completes (and its textual value is cached in the DB)
-    ensure_completed_v2(backend_client_user, simple_run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, simple_run_id, deadline_s=120)
 
     # Identify the sink_file output task id
     simple_detail = backend_client_user.get("/run/get", params={"run_id": simple_run_id}).raise_for_status().json()
@@ -2046,7 +2040,7 @@ def test_gateway_restart_with_in_progress_job(tmpdir: Any, backend_client_user: 
             raise RuntimeError(f"Unexpected terminal status: {data}")
         return None
 
-    retry_until(poll_evicted, verify_evicted, attempts=30, sleep=1.0, error_msg=f"Run {run_id} never reached 'evicted from gateway'")
+    retry_until(poll_evicted, verify_evicted, deadline_s=30, error_msg=f"Run {run_id} never reached 'evicted from gateway'")
 
     # The completed job's cached text output remains available, while its uncached binary output is lost.
     restarted_simple_detail = backend_client_user.get("/run/get", params={"run_id": simple_run_id}).raise_for_status().json()
@@ -2122,7 +2116,7 @@ def test_blueprint_artifact_execute(tmpdir: Any, backend_client_user: httpx.Clie
     assert exec_resp.is_success, exec_resp.text
     run_id = RunCreateResponse(**exec_resp.json()).run_id
 
-    ensure_completed_v2(backend_client_user, run_id, sleep=1, attempts=120)
+    ensure_completed_v2(backend_client_user, run_id, deadline_s=120)
 
     # Verify the artifact was downloaded during the run
     models_after = backend_client_user.get("/artifacts/list_models").raise_for_status().json()
@@ -2178,7 +2172,7 @@ def test_plugin_disable_removes_templates_and_enable_restores(
         def verify_ok(data: dict) -> dict | None:
             return data if data.get("plugins") == "ok" else None
 
-        retry_until(do_action, verify_ok, attempts=30, sleep=1.0, error_msg="Plugins did not reach 'ok' status")
+        retry_until(do_action, verify_ok, deadline_s=30, error_msg="Plugins did not reach 'ok' status")
 
     def set_enabled(enabled: bool) -> None:
         response = backend_client_admin.post(
@@ -2199,6 +2193,4 @@ def test_plugin_disable_removes_templates_and_enable_restores(
     def do_list() -> list[str]:
         return plugin_template_names()
 
-    retry_until(
-        do_list, lambda names: names if "testBasic" in names else None, attempts=30, sleep=1.0, error_msg="templates did not return"
-    )
+    retry_until(do_list, lambda names: names if "testBasic" in names else None, deadline_s=30, error_msg="templates did not return")

@@ -30,7 +30,7 @@ from cascade.low.func import assert_never
 from pyrsistent import pmap
 from pyrsistent.typing import PMap
 
-from forecastbox.domain.lens.exceptions import NoLensFound
+from forecastbox.domain.lens.exceptions import LensManagerBusy, LensStartFailed, NoLensFound
 from forecastbox.utility.concurrency.ports import FreePortsManager, NoFreePortsException
 from forecastbox.utility.concurrency.shutdown import shutdown_popen
 from forecastbox.utility.concurrency.synchronization import timed_acquire
@@ -123,7 +123,7 @@ def start_skinny_wms(local_path: str) -> LensInstanceId:
     Claims a port, registers the instance (process=None while starting), spawns
     the process via uv, then updates the instance with the running process.
     If the instance was removed from the manager during startup, shuts down the
-    process and raises RuntimeError.
+    process and raises LensStartFailed.
     """
     port = FreePortsManager.claim_port()
     instance_id = LensInstanceId(str(uuid.uuid4()))
@@ -137,7 +137,7 @@ def start_skinny_wms(local_path: str) -> LensInstanceId:
     with timed_acquire(LensInstanceManager.lock, timeout_acquire) as acquired:
         if not acquired:
             FreePortsManager.release_port(port)
-            raise TimeoutError("Failed to acquire lens manager lock")
+            raise LensManagerBusy("Failed to acquire lens manager lock")
         LensInstanceManager.instances = LensInstanceManager.instances.set(instance_id, instance)
 
     failed: str | None = None
@@ -202,16 +202,16 @@ def start_skinny_wms(local_path: str) -> LensInstanceId:
             if process is not None:
                 shutdown_popen(process)
             FreePortsManager.release_port(port)
-            raise TimeoutError("Failed to acquire lens manager lock for update")
+            raise LensManagerBusy("Failed to acquire lens manager lock for update")
         if instance_id not in LensInstanceManager.instances:
             if process is not None:
                 shutdown_popen(process)
             FreePortsManager.release_port(port)
-            raise RuntimeError(f"Lens instance {instance_id} was removed during startup")
+            raise LensStartFailed(f"Lens instance {instance_id} was removed during startup")
         if failed is not None or process is None:
             LensInstanceManager.instances = LensInstanceManager.instances.remove(instance_id)
             FreePortsManager.release_port(port)
-            raise RuntimeError(f"Lens instance {instance_id} failed to start with {failed}")
+            raise LensStartFailed(f"Lens instance {instance_id} failed to start with {failed}")
         updated = LensInstance(
             process=process,
             lens_params=instance.lens_params,
@@ -224,7 +224,7 @@ def start_skinny_wms(local_path: str) -> LensInstanceId:
 
 
 def get_status(instance_id: LensInstanceId) -> LensInstanceDetail:
-    """Return the status of a lens instance. Raises KeyError if not found."""
+    """Return the status of a lens instance. Raises NoLensFound if not found."""
     instance = LensInstanceManager.instances.get(instance_id)
     if instance is None:
         raise NoLensFound(instance_id)
@@ -247,7 +247,7 @@ def stop_instance(instance_id: LensInstanceId) -> None:
     try:
         with timed_acquire(LensInstanceManager.lock, timeout_acquire) as acquired:
             if not acquired:
-                raise TimeoutError("Failed to acquire lens manager lock")
+                raise LensManagerBusy("Failed to acquire lens manager lock")
             if instance_id not in LensInstanceManager.instances:
                 raise NoLensFound(instance_id)
             instance = LensInstanceManager.instances[instance_id]

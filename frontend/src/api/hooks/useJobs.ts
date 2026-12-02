@@ -188,14 +188,22 @@ interface SubmitFableParams {
   description: string | null
   tags: Array<string>
   fableId: string | null
-  environment?: EnvironmentSpecification
+  /** Replaces the blueprint's environment; null keeps the server's defaults. */
+  environment: EnvironmentSpecification | null
 }
 
 export function useSubmitFable() {
   return useMutation<{ run_id: string }, Error, SubmitFableParams>({
-    mutationFn: async ({ fable, name, description, tags, fableId }) => {
+    mutationFn: async ({
+      fable,
+      name,
+      description,
+      tags,
+      fableId,
+      environment,
+    }) => {
       const { blueprint_id, version } = await upsertFable({
-        builder: fable,
+        builder: { ...fable, environment },
         display_name: name,
         display_description: description,
         // Mark the blueprint as a one-off run — keeps it out of saved presets.

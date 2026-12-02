@@ -25,6 +25,7 @@ from fastapi.exceptions import HTTPException
 from pydantic import PositiveInt
 
 from forecastbox.domain.auth.users import get_auth_context
+from forecastbox.domain.blueprint.exceptions import BlueprintNotFound
 from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.experiment import db as experiment_db
 from forecastbox.domain.experiment import service
@@ -32,6 +33,8 @@ from forecastbox.domain.experiment.exceptions import (
     ExperimentAccessDenied,
     ExperimentNotFound,
     ExperimentVersionConflict,
+    InvalidSchedule,
+    PageOutOfRange,
     SchedulerBusy,
     SchedulerDisabled,
     SchedulerRestartRefused,
@@ -192,9 +195,9 @@ async def create_experiment(
             display_description=request.display_description,
             tags=request.tags,
         )
-    except ValueError as e:
+    except InvalidSchedule as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except ExperimentNotFound as e:
+    except (ExperimentNotFound, BlueprintNotFound) as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ExperimentAccessDenied as e:
         raise HTTPException(status_code=403, detail=str(e))
@@ -222,7 +225,7 @@ async def list_experiments(
     """List experiments visible to the caller, with pagination."""
     try:
         experiments, total, total_pages = await service.list_schedules(auth_context, pagination)
-    except ValueError as e:
+    except PageOutOfRange as e:
         raise HTTPException(status_code=400, detail=str(e))
     items = [_experiment_to_detail(row.experiment, row.created_at) for row in experiments]
     return ExperimentListResponse(
@@ -240,21 +243,10 @@ async def update_experiment(
     ``version`` must match the current experiment version; returns 409 if it does not.
     """
     try:
-        current = await service.get_schedule(auth_context, update.experiment_id)
-    except ExperimentNotFound as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    if current.experiment.version != update.version:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Version conflict for experiment {update.experiment_id!r}: "
-                f"expected version {update.version}, current is {current.experiment.version}."
-            ),
-        )
-    try:
         updated = await service.update_schedule(
             auth_context=auth_context,
             experiment_id=update.experiment_id,
+            expected_version=update.version,
             cron_expr=update.cron_expr,
             enabled=update.enabled,
             max_acceptable_delay_hours=update.max_acceptable_delay_hours,
@@ -266,7 +258,7 @@ async def update_experiment(
         raise HTTPException(status_code=404, detail=str(e))
     except ExperimentAccessDenied as e:
         raise HTTPException(status_code=403, detail=str(e))
-    except ValueError as e:
+    except InvalidSchedule as e:
         raise HTTPException(status_code=400, detail=str(e))
     except ExperimentVersionConflict as e:
         raise HTTPException(status_code=409, detail=str(e))
@@ -283,25 +275,15 @@ async def delete_experiment(
     ``version`` must match the current experiment version; returns 409 if it does not.
     """
     try:
-        current = await service.get_schedule(auth_context, request.experiment_id)
-    except ExperimentNotFound as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    if current.experiment.version != request.version:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Version conflict for experiment {request.experiment_id!r}: "
-                f"expected version {request.version}, current is {current.experiment.version}."
-            ),
-        )
-    try:
-        await service.delete_schedule(auth_context, request.experiment_id)
+        await service.delete_schedule(auth_context, request.experiment_id, request.version)
     except SchedulerBusy as e:
         raise HTTPException(status_code=503, detail=str(e))
     except ExperimentNotFound as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ExperimentAccessDenied as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except ExperimentVersionConflict as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 # ---------------------------------------------------------------------------
@@ -320,7 +302,7 @@ async def list_experiment_runs(
         executions, total, total_pages = await service.get_schedule_runs(auth_context, spec.experiment_id, pagination)
     except ExperimentNotFound as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except ValueError as e:
+    except PageOutOfRange as e:
         raise HTTPException(status_code=400, detail=str(e))
     runs = [
         ExperimentRunDetail(

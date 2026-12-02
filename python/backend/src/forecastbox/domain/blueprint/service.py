@@ -55,7 +55,8 @@ from forecastbox.domain.glyphs.resolution import ExtractedGlyphs, expand_glyph_v
 from forecastbox.domain.glyphs.validation import validate_glyph
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.utility.auth import AuthContext
-from forecastbox.utility.concurrency.manager import execution_manager
+from forecastbox.utility.concurrency.manager import TaskName, execution_manager
+from forecastbox.utility.config import ConcurrentPools
 from forecastbox.utility.graph import topological_order
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.time import value_dt2str
@@ -192,14 +193,10 @@ class BlueprintSaveCommand(FiabBaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _validate_expand_with_buckets(
-    blueprint: BlueprintBuilder,
-    auth_context: AuthContext,
-    global_buckets: global_db.GlyphResolutionBuckets,
-    *,
-    validate_only: bool = False,
+def validate_expand_sync(
+    blueprint: BlueprintBuilder, auth_context: AuthContext, *, validate_only: bool = False
 ) -> BlueprintValidationExpansion:
-    """Validate and expand a partially-constructed BlueprintBuilder using preloaded global glyphs.
+    """Validate and expand a partially-constructed BlueprintBuilder. Blocking, to be called from a worker thread.
 
     Returns structured validation errors and possible completion options.
     The presence of errors does not affect the return (callers decide how to
@@ -213,6 +210,7 @@ def _validate_expand_with_buckets(
     When ``validate_only`` is False (the default, used by the expand endpoint),
     the passed-in blueprint may be mutated in place and expansion data is computed.
     """
+    global_buckets = global_db.get_glyphs_for_resolution(auth_context)
     plugins = PluginManager.plugins
     if validate_only:
         blueprint = blueprint.model_copy(deep=True)
@@ -424,26 +422,15 @@ def _validate_expand_with_buckets(
     )
 
 
-def validate_expand_sync(
-    blueprint: BlueprintBuilder, auth_context: AuthContext, *, validate_only: bool = False
-) -> BlueprintValidationExpansion:
-    """Synchronous variant used by non-async callers such as the plugin updater thread."""
-    global_buckets = global_db.get_glyphs_for_resolution(auth_context)
-    return _validate_expand_with_buckets(blueprint, auth_context, global_buckets, validate_only=validate_only)
-
-
 async def validate_expand(
     blueprint: BlueprintBuilder, auth_context: AuthContext, *, validate_only: bool = False
 ) -> BlueprintValidationExpansion:
-    """Validate and expand a partially-constructed BlueprintBuilder."""
-    global_buckets = cast(
-        global_db.GlyphResolutionBuckets,
-        await execution_manager.await_jobs_db(
-            "glyph.resolution",
-            partial(global_db.get_glyphs_for_resolution, auth_context),
-        ),
+    """Validate and expand a partially-constructed BlueprintBuilder, in the general pool."""
+    return await execution_manager.awaitable_submit(
+        ConcurrentPools.General,
+        TaskName("blueprint.validate_expand"),
+        partial(validate_expand_sync, blueprint, auth_context, validate_only=validate_only),
     )
-    return _validate_expand_with_buckets(blueprint, auth_context, global_buckets, validate_only=validate_only)
 
 
 def template_to_builder(template: BlueprintTemplate, plugin_id: PluginCompositeId) -> BlueprintBuilder:

@@ -64,11 +64,13 @@ def addAndCommit(entity: Any, session_maker: Any) -> None:
     dbRetry(func)
 
 
-def querySingle(query: Any, session_maker: Any) -> Any:
-    def func(i: int) -> Any:
+def querySingle(query: Any, session_maker: Any, convert: Callable[[Any], T]) -> T | None:
+    """Return the first entity of the query converted by `convert` inside the session, or None if there is no row."""
+
+    def func(i: int) -> T | None:
         with session_maker() as session:
             result = session.execute(query)
             maybe_row = result.first()
-            return maybe_row if maybe_row is None else maybe_row[0]
+            return None if maybe_row is None else convert(maybe_row[0])
 
     return dbRetry(func)

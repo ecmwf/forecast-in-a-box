@@ -42,6 +42,11 @@ def fake_artifact_registry_port() -> int:
     return _claim_free_port()
 
 
+@pytest.fixture(scope="session")
+def fake_github_port() -> int:
+    return _claim_free_port()
+
+
 fake_artifact_store_id = "test_store"
 test_model_artifact_id = "test_models_checkpoint"
 test_blueprint_artifact_id = "test_blueprint_checkpoint"
@@ -152,6 +157,33 @@ def run_artifact_registry(shutdown_event: Any, port: int) -> None:
         httpd.shutdown()
 
 
+_releases_snapshot_path = pathlib.Path(__file__).parent.parent / "external" / "github_releases_snapshot.json"
+
+
+class FakeGithub(SimpleHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path.split("?")[0] == "/releases":
+            data = _releases_snapshot_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self.send_error(404, f"Not Found: {self.path}")
+
+
+def run_fake_github(shutdown_event: Any, port: int) -> None:
+    class ReuseAddrServer(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+
+    with ReuseAddrServer(("", port), FakeGithub) as httpd:
+        httpd.timeout = 1
+        while not shutdown_event.is_set():
+            httpd.handle_request()
+        httpd.shutdown()
+
+
 def _register_user(backend_client: httpx.Client, email: str, password: str) -> None:
     headers = {"Content-Type": "application/json"}
     data = {"email": email, "password": password}
@@ -160,12 +192,14 @@ def _register_user(backend_client: httpx.Client, email: str, password: str) -> N
 
 
 @pytest.fixture(scope="session")
-def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, None, None]:
+def backend_client(fake_artifact_registry_port: int, fake_github_port: int) -> Generator[httpx.Client, None, None]:
     td = None
     td_data = None
     handles = None
     shutdown_event_artifacts = None
     p_artifacts = None
+    shutdown_event_github = None
+    p_github = None
     client = None
     frontend_symlink = None
     try:
@@ -209,6 +243,7 @@ def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, 
             ),
         }
         config.external.default_plugins = [testPluginId]
+        config.external.releases_endpoint_url = f"http://localhost:{fake_github_port}/releases?per_page=1"
 
         config.backend.launch_browser = False
         config.auth.domain_allowlist_registry = ["somewhere.org"]
@@ -222,6 +257,9 @@ def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, 
             target=run_artifact_registry, args=(shutdown_event_artifacts, fake_artifact_registry_port)
         )
         p_artifacts.start()
+        shutdown_event_github = Event()
+        p_github = get_mp_ctx("other").Process(target=run_fake_github, args=(shutdown_event_github, fake_github_port))
+        p_github.start()
 
         handles = launch_all(config)
         client = httpx.Client(base_url=config.backend.local_url() + "/api/v1", follow_redirects=True)
@@ -242,7 +280,7 @@ def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, 
         def _plugins_settled(data: dict) -> dict | None:
             return data if data.get("plugins") == "ok" else None
 
-        retry_until(_poll_status, _plugins_settled, attempts=60, sleep=1.0, error_msg="plugin stores did not become ready")
+        retry_until(_poll_status, _plugins_settled, deadline_s=60, poll_max_s=0.1, error_msg="plugin stores did not become ready")
 
         with httpx.Client(base_url=str(client.base_url), follow_redirects=True) as admin_setup_client:
             login_response = admin_setup_client.post(
@@ -257,7 +295,7 @@ def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, 
                 install_response = admin_setup_client.post("/plugin/install", json=plugin_id.model_dump())
                 assert install_response.is_success, f"failed to submit install of {plugin_id}: {install_response.text}"
 
-        retry_until(_poll_status, _plugins_settled, attempts=60, sleep=1.0, error_msg="default plugin install did not settle")
+        retry_until(_poll_status, _plugins_settled, deadline_s=60, poll_max_s=0.1, error_msg="default plugin install did not settle")
 
         yield client
     finally:
@@ -272,6 +310,15 @@ def backend_client(fake_artifact_registry_port: int) -> Generator[httpx.Client, 
             p_artifacts.join(timeout=3)
             if p_artifacts.is_alive():
                 p_artifacts.kill()
+        if shutdown_event_github is not None:
+            shutdown_event_github.set()
+        if p_github is not None:
+            p_github.join(timeout=3)
+            if p_github.is_alive():
+                p_github.terminate()
+            p_github.join(timeout=3)
+            if p_github.is_alive():
+                p_github.kill()
         if handles is not None:
             handles.shutdown()
         if td is not None:

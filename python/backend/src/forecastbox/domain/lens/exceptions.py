@@ -34,3 +34,19 @@ class LensStarting(Exception):
 
 class LensFailure(Exception):
     """Raised when trying to proxy a Lens which has exited (terminated or failed), and thus cannot serve requests."""
+
+
+class LensManagerBusy(Exception):
+    """Raised when the lens manager lock cannot be acquired within the timeout."""
+
+
+class LensStartFailed(Exception):
+    """Raised when a Lens instance could not be started or was removed during its startup."""
+
+
+class LensUnreachable(Exception):
+    """Raised when the upstream Lens instance refuses or fails the connection."""
+
+
+class LensTimeout(Exception):
+    """Raised when the upstream Lens instance does not answer in time."""

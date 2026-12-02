@@ -115,7 +115,7 @@ def upsert_run(
 
     If ``run_id`` is omitted a fresh UUID is generated (attempt 1).
     If ``run_id`` is supplied the next attempt number is derived from the database;
-    raises ``KeyError`` if that id does not exist yet.
+    raises ``RunNotFound`` if that id does not exist yet.
     No actor-level auth is enforced on creation; any caller may create an execution.
     """
     supplied_run_id = run_id
@@ -127,7 +127,7 @@ def upsert_run(
             result = session.execute(select(func.max(Run.attempt_count)).where(Run.run_id == effective_run_id))
             max_attempt: int | None = result.scalar()
             if supplied_run_id is not None and max_attempt is None:
-                raise KeyError(f"Run {supplied_run_id!r} does not exist")
+                raise RunNotFound(f"Run {supplied_run_id!r} does not exist")
             new_attempt = (max_attempt or 0) + 1
             session.add(
                 Run(
@@ -173,10 +173,9 @@ def get_run(
         )
     else:
         query = select(Run).where(Run.run_id == run_id, Run.is_deleted.is_(False)).order_by(Run.attempt_count.desc()).limit(1)
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    if row is None:
+    dto = querySingle(query, _jobs_module.sync_session_maker, _to_run_record)
+    if dto is None:
         raise RunNotFound(f"Run {run_id!r} not found.")
-    dto = _to_run_record(row)
     if not auth_context.has_admin() and auth_context.user_id != dto.created_by:
         raise RunAccessDenied(f"User {auth_context.user_id!r} does not have access to Run {run_id!r}.")
     return dto
@@ -185,8 +184,7 @@ def get_run(
 def get_run_unchecked(run_id: RunId, attempt_count: int) -> RunRecord | None:
     """Return a specific non-deleted attempt of a Run, or None if it does not exist. No actor-level auth."""
     query = select(Run).where(Run.run_id == run_id, Run.attempt_count == attempt_count, Run.is_deleted.is_(False))
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_run_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_run_record)
 
 
 def update_run_runtime(run_id: RunId, attempt_count: int, *, expected_status: RunStatus | None = None, **kwargs: object) -> bool:

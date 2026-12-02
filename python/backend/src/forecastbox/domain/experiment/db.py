@@ -20,15 +20,16 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.types import BlueprintId
-from forecastbox.domain.experiment.exceptions import ExperimentAccessDenied, ExperimentNotFound
+from forecastbox.domain.experiment.exceptions import ExperimentAccessDenied, ExperimentNotFound, ExperimentVersionConflict
 from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentType
 from forecastbox.utility.auth import AuthContext
-from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
+from forecastbox.utility.db import dbRetry
 from forecastbox.utility.time import current_time
 
 
@@ -85,6 +86,7 @@ def upsert_experiment_definition(
     display_name: str | None = None,
     display_description: str | None = None,
     tags: list[str] | None = None,
+    expected_version: int | None = None,
 ) -> tuple[ExperimentDefinitionId, int]:
     """Insert a new version of an ExperimentDefinition and return ``(id, version)``.
 
@@ -92,7 +94,8 @@ def upsert_experiment_definition(
     For updates, checks that the caller is the owner or has admin access (via
     ``auth_context.allowed()``), raising ``ExperimentAccessDenied`` otherwise.
     Raises ``ExperimentNotFound`` if an ``experiment_definition_id`` is given but
-    does not exist.
+    does not exist or is deleted, and ``ExperimentVersionConflict`` if ``expected_version``
+    is provided and does not match the current maximum version.
     """
     id_provided = experiment_definition_id is not None
     experiment_id = experiment_definition_id if experiment_definition_id is not None else ExperimentDefinitionId(str(uuid.uuid4()))
@@ -108,23 +111,21 @@ def upsert_experiment_definition(
             if id_provided:
                 if max_version is None:
                     raise ExperimentNotFound(f"No ExperimentDefinition with id={experiment_id!r} exists; cannot add a new version.")
-                owner_query = (
-                    select(ExperimentDefinition.created_by)
-                    .where(
-                        ExperimentDefinition.experiment_definition_id == experiment_id,
-                        ExperimentDefinition.is_deleted.is_(False),
+                if expected_version is not None and max_version != expected_version:
+                    raise ExperimentVersionConflict(
+                        f"Version conflict for ExperimentDefinition {experiment_id!r}: expected version {expected_version}, current is {max_version}."
                     )
-                    .order_by(ExperimentDefinition.version.desc())
-                    .limit(1)
-                )
-                owner_result = session.execute(owner_query)
-                row = owner_result.first()
-                if row is not None:
-                    owner: str = row[0]
-                    if not auth_context.allowed(owner):
-                        raise ExperimentAccessDenied(
-                            f"User {auth_context.user_id!r} is not allowed to modify ExperimentDefinition {experiment_id!r}."
-                        )
+                latest = session.execute(
+                    select(ExperimentDefinition).where(
+                        ExperimentDefinition.experiment_definition_id == experiment_id, ExperimentDefinition.version == max_version
+                    )
+                ).scalar_one()
+                if latest.is_deleted:
+                    raise ExperimentNotFound(f"ExperimentDefinition {experiment_id!r} has been deleted; cannot add a new version.")
+                if not auth_context.allowed(cast(str, latest.created_by)):
+                    raise ExperimentAccessDenied(
+                        f"User {auth_context.user_id!r} is not allowed to modify ExperimentDefinition {experiment_id!r}."
+                    )
 
             new_version = (max_version or 0) + 1
             session.add(
@@ -163,24 +164,29 @@ def get_experiment_definition(
     function -- use ``list_experiment_definitions`` (with ``experiment_definition_id``
     set) instead, which applies the same ownership scoping as the list endpoint.
     """
-    if version is not None:
-        query = select(ExperimentDefinition).where(
-            ExperimentDefinition.experiment_definition_id == experiment_definition_id,
-            ExperimentDefinition.version == version,
-            ExperimentDefinition.is_deleted.is_(False),
-        )
-    else:
-        query = (
-            select(ExperimentDefinition)
-            .where(
-                ExperimentDefinition.experiment_definition_id == experiment_definition_id,
-                ExperimentDefinition.is_deleted.is_(False),
-            )
-            .order_by(ExperimentDefinition.version.desc())
-            .limit(1)
-        )
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_experiment_record(row)
+    latest = (
+        select(ExperimentDefinition)
+        .where(ExperimentDefinition.experiment_definition_id == experiment_definition_id)
+        .order_by(ExperimentDefinition.version.desc())
+        .limit(1)
+    )
+
+    def function(i: int) -> ExperimentDefinitionRecord | None:
+        with _jobs_module.sync_session_maker() as session:
+            latest_row = session.execute(latest).scalar_one_or_none()
+            if latest_row is None or latest_row.is_deleted:
+                return None
+            if version is None or version == latest_row.version:
+                return _to_experiment_record(latest_row)
+            pinned = session.execute(
+                select(ExperimentDefinition).where(
+                    ExperimentDefinition.experiment_definition_id == experiment_definition_id,
+                    ExperimentDefinition.version == version,
+                )
+            ).scalar_one_or_none()
+            return None if pinned is None else _to_experiment_record(pinned)
+
+    return dbRetry(function)
 
 
 def list_experiment_definitions(
@@ -216,7 +222,7 @@ def list_experiment_definitions(
                 ExperimentDefinition.experiment_definition_id,
                 func.max(ExperimentDefinition.version).label("max_version"),
                 func.min(ExperimentDefinition.created_at).label("first_created_at"),
-            ).where(ExperimentDefinition.is_deleted.is_(False))
+            )
             if experiment_definition_id is not None:
                 # Safe and cheap to filter here: experiment_definition_id is the GROUP BY key
                 # itself, so restricting rows before grouping cannot change
@@ -239,6 +245,15 @@ def list_experiment_definitions(
                 )
 
             query = select(ExperimentDefinition, subq.c.first_created_at).join(subq, join_condition)
+            if version is None:
+                query = query.where(ExperimentDefinition.is_deleted.is_(False))
+            else:
+                # A pinned older version is visible only while the entity's latest version is not a tombstone.
+                latest = aliased(ExperimentDefinition)
+                query = query.join(
+                    latest,
+                    (latest.experiment_definition_id == subq.c.experiment_definition_id) & (latest.version == subq.c.max_version),
+                ).where(latest.is_deleted.is_(False))
             if experiment_type is not None:
                 query = query.where(ExperimentDefinition.experiment_type == experiment_type)
             if not auth_context.has_admin():
@@ -270,14 +285,17 @@ def count_experiment_definitions(
                     ExperimentDefinition.experiment_definition_id,
                     func.max(ExperimentDefinition.version).label("max_version"),
                 )
-                .where(ExperimentDefinition.is_deleted.is_(False))
                 .group_by(ExperimentDefinition.experiment_definition_id)
                 .subquery()
             )
-            inner = select(ExperimentDefinition.experiment_definition_id).join(
-                subq,
-                (ExperimentDefinition.experiment_definition_id == subq.c.experiment_definition_id)
-                & (ExperimentDefinition.version == subq.c.max_version),
+            inner = (
+                select(ExperimentDefinition.experiment_definition_id)
+                .join(
+                    subq,
+                    (ExperimentDefinition.experiment_definition_id == subq.c.experiment_definition_id)
+                    & (ExperimentDefinition.version == subq.c.max_version),
+                )
+                .where(ExperimentDefinition.is_deleted.is_(False))
             )
             if experiment_type is not None:
                 inner = inner.where(ExperimentDefinition.experiment_type == experiment_type)
@@ -290,16 +308,49 @@ def count_experiment_definitions(
     return dbRetry(function)
 
 
-def soft_delete_experiment_definition(experiment_id: ExperimentDefinitionId, *, auth_context: AuthContext) -> None:
-    """Mark all versions of an ExperimentDefinition as deleted.
+def soft_delete_experiment_definition(experiment_id: ExperimentDefinitionId, *, expected_version: int, auth_context: AuthContext) -> None:
+    """Soft-delete an ExperimentDefinition by appending a copy of its latest version with ``version + 1`` and ``is_deleted=True``.
 
-    Raises ``ExperimentNotFound`` if the experiment does not exist, and
-    ``ExperimentAccessDenied`` if the actor is not the owner or an admin.
+    Check and insert happen in a single transaction. Raises ``ExperimentNotFound`` if the experiment
+    does not exist or is already deleted, ``ExperimentAccessDenied`` if the actor is not the owner or
+    an admin, and ``ExperimentVersionConflict`` if ``expected_version`` does not match the current latest version.
     """
-    existing = get_experiment_definition(experiment_id)
-    if existing is None:
-        raise ExperimentNotFound(f"No ExperimentDefinition with id={experiment_id!r}.")
-    if not auth_context.allowed(existing.created_by):
-        raise ExperimentAccessDenied(f"User {auth_context.user_id!r} is not allowed to delete ExperimentDefinition {experiment_id!r}.")
-    stmt = update(ExperimentDefinition).where(ExperimentDefinition.experiment_definition_id == experiment_id).values(is_deleted=True)
-    executeAndCommit(stmt, _jobs_module.sync_session_maker)
+    ref_time = current_time("dbref")
+
+    def function(i: int) -> None:
+        with _jobs_module.sync_session_maker() as session:
+            latest = session.execute(
+                select(ExperimentDefinition)
+                .where(ExperimentDefinition.experiment_definition_id == experiment_id)
+                .order_by(ExperimentDefinition.version.desc())
+                .limit(1)
+            ).scalar_one_or_none()
+            if latest is None or latest.is_deleted:
+                raise ExperimentNotFound(f"No ExperimentDefinition with id={experiment_id!r}.")
+            if latest.version != expected_version:
+                raise ExperimentVersionConflict(
+                    f"Version conflict for ExperimentDefinition {experiment_id!r}: expected version {expected_version}, current is {latest.version}."
+                )
+            if not auth_context.allowed(cast(str, latest.created_by)):
+                raise ExperimentAccessDenied(
+                    f"User {auth_context.user_id!r} is not allowed to delete ExperimentDefinition {experiment_id!r}."
+                )
+            session.add(
+                ExperimentDefinition(
+                    experiment_definition_id=latest.experiment_definition_id,
+                    version=cast(int, latest.version) + 1,
+                    created_by=latest.created_by,
+                    created_at=ref_time,
+                    display_name=latest.display_name,
+                    display_description=latest.display_description,
+                    tags=latest.tags,
+                    blueprint_id=latest.blueprint_id,
+                    blueprint_version=latest.blueprint_version,
+                    experiment_type=latest.experiment_type,
+                    experiment_definition=latest.experiment_definition,
+                    is_deleted=True,
+                )
+            )
+            session.commit()
+
+    dbRetry(function)

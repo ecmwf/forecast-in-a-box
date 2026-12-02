@@ -24,7 +24,7 @@ import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.experiment import db as experiment_db
 from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentNext
-from forecastbox.utility.db import addAndCommit, dbRetry, executeAndCommit, querySingle
+from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
 from forecastbox.utility.time import current_time
 
 
@@ -48,32 +48,34 @@ def _to_experiment_next_record(row: ExperimentNext) -> ExperimentNextRecord:
 def upsert_experiment_next(*, experiment_id: ExperimentDefinitionId, scheduled_at: dt.datetime) -> None:
     """Insert or update the next scheduled run time for an experiment."""
     ref_time = current_time("dbref")
-    existing = querySingle(
-        select(ExperimentNext).where(ExperimentNext.experiment_id == experiment_id),
-        _jobs_module.sync_session_maker,
-    )
-    if existing:
-        stmt = (
-            update(ExperimentNext)
-            .where(ExperimentNext.experiment_id == experiment_id)
-            .values(scheduled_at=scheduled_at, updated_at=ref_time)
-        )
-        executeAndCommit(stmt, _jobs_module.sync_session_maker)
-    else:
-        entity = ExperimentNext(
-            experiment_next_id=str(uuid.uuid4()),
-            experiment_id=experiment_id,
-            scheduled_at=scheduled_at,
-            updated_at=ref_time,
-        )
-        addAndCommit(entity, _jobs_module.sync_session_maker)
+
+    def function(i: int) -> None:
+        with _jobs_module.sync_session_maker() as session:
+            existing = session.execute(select(ExperimentNext).where(ExperimentNext.experiment_id == experiment_id)).first()
+            if existing:
+                session.execute(
+                    update(ExperimentNext)
+                    .where(ExperimentNext.experiment_id == experiment_id)
+                    .values(scheduled_at=scheduled_at, updated_at=ref_time)
+                )
+            else:
+                session.add(
+                    ExperimentNext(
+                        experiment_next_id=str(uuid.uuid4()),
+                        experiment_id=experiment_id,
+                        scheduled_at=scheduled_at,
+                        updated_at=ref_time,
+                    )
+                )
+            session.commit()
+
+    dbRetry(function)
 
 
 def get_experiment_next(experiment_id: ExperimentDefinitionId) -> ExperimentNextRecord | None:
     """Return the next scheduled run entry for an experiment."""
     query = select(ExperimentNext).where(ExperimentNext.experiment_id == experiment_id)
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_experiment_next_record(row)
+    return querySingle(query, _jobs_module.sync_session_maker, _to_experiment_next_record)
 
 
 def delete_experiment_next(experiment_id: ExperimentDefinitionId) -> None:
@@ -98,7 +100,6 @@ def get_schedulable_experiments(now: dt.datetime) -> list[tuple[ExperimentNextRe
                     ExperimentDefinition.experiment_definition_id,
                     func.max(ExperimentDefinition.version).label("max_version"),
                 )
-                .where(ExperimentDefinition.is_deleted.is_(False))
                 .group_by(ExperimentDefinition.experiment_definition_id)
                 .subquery()
             )
@@ -111,7 +112,7 @@ def get_schedulable_experiments(now: dt.datetime) -> list[tuple[ExperimentNextRe
                     (ExperimentDefinition.experiment_definition_id == subq.c.experiment_definition_id)
                     & (ExperimentDefinition.version == subq.c.max_version),
                 )
-                .where(ExperimentDefinition.experiment_type == "cron_schedule")
+                .where(ExperimentDefinition.experiment_type == "cron_schedule", ExperimentDefinition.is_deleted.is_(False))
             )
             result = session.execute(query)
             return [(_to_experiment_next_record(row[0]), experiment_db._to_experiment_record(row[1])) for row in result.all()]

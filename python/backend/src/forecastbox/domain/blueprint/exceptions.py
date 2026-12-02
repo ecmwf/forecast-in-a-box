@@ -24,3 +24,7 @@ class BlueprintAccessDenied(Exception):
 
 class BlueprintVersionConflict(Exception):
     """Raised when the provided version does not match the current version in the database."""
+
+
+class InvalidTypeName(Exception):
+    """Raised when a configuration option type name is not a valid Fable type expression."""

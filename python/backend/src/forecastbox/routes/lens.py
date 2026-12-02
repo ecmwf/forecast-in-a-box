@@ -32,7 +32,17 @@ from forecastbox.domain.auth.users import get_auth_context
 from forecastbox.domain.lens import metadata_db
 from forecastbox.domain.lens import proxy as lens_proxy
 from forecastbox.domain.lens.core import PREFIX
-from forecastbox.domain.lens.exceptions import LensFailure, LensPathNotFound, LensStarting, NoLensFound, UnproxyableLens
+from forecastbox.domain.lens.exceptions import (
+    LensFailure,
+    LensManagerBusy,
+    LensPathNotFound,
+    LensStartFailed,
+    LensStarting,
+    LensTimeout,
+    LensUnreachable,
+    NoLensFound,
+    UnproxyableLens,
+)
 from forecastbox.domain.lens.manager import (
     LensInstanceDetail,
     LensInstanceId,
@@ -124,7 +134,9 @@ async def start_skinny_wms_endpoint(local_path: str, auth_context: AuthContext =
         raise HTTPException(status_code=400, detail="Provided path does not exist")
     except NoFreePortsException:
         raise HTTPException(status_code=503, detail="No free ports available for a new lens instance")
-    except TimeoutError:
+    except LensStartFailed as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except LensManagerBusy:
         raise HTTPException(status_code=503, detail="Lens manager is busy")
 
 
@@ -146,7 +158,7 @@ async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext 
         await execution_manager.awaitable_submit(ConcurrentPools.General, TaskName("lens.stop"), partial(stop_instance, lens_instance_id))
     except NoLensFound:
         raise HTTPException(status_code=404, detail=f"Lens instance {lens_instance_id!r} not found")
-    except TimeoutError:
+    except LensManagerBusy:
         raise HTTPException(status_code=503, detail="Lens manager is busy")
     return "ok"
 
@@ -184,6 +196,10 @@ async def proxy_lens(
         raise HTTPException(status_code=503, detail=str(e))
     except LensFailure as e:
         raise HTTPException(status_code=500, detail=str(e))
+    except LensUnreachable as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    except LensTimeout as e:
+        raise HTTPException(status_code=504, detail=str(e))
 
 
 @router.get("/supported")

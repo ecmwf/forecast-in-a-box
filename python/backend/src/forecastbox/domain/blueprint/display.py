@@ -19,6 +19,7 @@ from fiab_core.types import ArtifactType, ParameterType
 from fiab_core.types.parser import parse
 
 from forecastbox.domain.artifact.manager import ArtifactManager
+from forecastbox.domain.blueprint.exceptions import InvalidTypeName
 from forecastbox.utility.metkit import get_paramdb
 from forecastbox.utility.pydantic import FiabBaseModel
 
@@ -65,12 +66,15 @@ def configOption2display(elements: list[ResolvableValue]) -> list[str | None]:
 
     For each element, the ``typeName`` is parsed as a Fable type expression. Artifact and
     parameter types are resolved into a display string, or None if resolution fails. Any
-    other valid type resolves to None. Raises ValueError if a ``typeName`` is not a valid
+    other valid type resolves to None. Raises InvalidTypeName if a ``typeName`` is not a valid
     Fable type expression.
     """
     results: list[str | None] = []
     for element in elements:
-        fable_type = parse(element.typeName)
+        try:
+            fable_type = parse(element.typeName)
+        except ValueError as e:
+            raise InvalidTypeName(f"invalid type name {element.typeName!r}: {e}") from e
         if isinstance(fable_type, ArtifactType):
             results.append(_resolve_artifact_display(element.value))
         elif isinstance(fable_type, ParameterType):

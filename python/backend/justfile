@@ -12,6 +12,10 @@ test:
 dev:
     just -f ../../justfile dev
 
+# Runs the service scenarios from tests/service with the standalone runner against a freshly started backend, eg `just test-service -k platform_status --workers 2`.
+test-service *args:
+    uv run python -m tests.runner {{args}}
+
 perfScripts := "../fiab-core/scripts"
 perfArtifacts := "../../install/artifacts.json"
 

@@ -76,6 +76,7 @@ jobs:
           # NOTE cannot be merged with above, pylock must be alone
           uv pip install "fiab-core==${TAG_FIABCORE}" "fiab-plugin-test==${TAG_FIABCORE}" ./dist/*whl
           just test
+          just --justfile tests/external/justfile test
           source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
           popd
 

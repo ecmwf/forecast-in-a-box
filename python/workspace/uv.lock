@@ -17,6 +17,13 @@ required-markers = [
     "platform_python_implementation == 'CPython'",
 ]
 
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P1D"
+
+[options.exclude-newer-package]
+fiab-core = false
+
 [[package]]
 name = "adjusttext"
 version = "1.3.0"

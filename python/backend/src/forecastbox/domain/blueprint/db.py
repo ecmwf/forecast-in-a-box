@@ -20,7 +20,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.exceptions import BlueprintAccessDenied, BlueprintNotFound, BlueprintVersionConflict
@@ -28,7 +29,7 @@ from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.plugin.compatibility import get_fiabcore_version
 from forecastbox.schemata.blueprint import Blueprint, BlueprintSource
 from forecastbox.utility.auth import AuthContext
-from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
+from forecastbox.utility.db import dbRetry
 from forecastbox.utility.time import current_time
 
 
@@ -111,24 +112,15 @@ def upsert_blueprint(
                     raise BlueprintVersionConflict(
                         f"Version conflict for Blueprint {effective_blueprint_id!r}: expected version {expected_version}, current is {max_version}."
                     )
-                # Ownership check on the latest (non-deleted) version.
-                owner_query = (
-                    select(Blueprint.created_by)
-                    .where(
-                        Blueprint.blueprint_id == effective_blueprint_id,
-                        Blueprint.is_deleted.is_(False),
+                latest = session.execute(
+                    select(Blueprint).where(Blueprint.blueprint_id == effective_blueprint_id, Blueprint.version == max_version)
+                ).scalar_one()
+                if latest.is_deleted:
+                    raise BlueprintNotFound(f"Blueprint {effective_blueprint_id!r} has been deleted; cannot add a new version.")
+                if not auth_context.allowed(cast(str, latest.created_by)):
+                    raise BlueprintAccessDenied(
+                        f"User {auth_context.user_id!r} is not allowed to modify Blueprint {effective_blueprint_id!r}."
                     )
-                    .order_by(Blueprint.version.desc())
-                    .limit(1)
-                )
-                owner_result = session.execute(owner_query)
-                row = owner_result.first()
-                if row is not None:
-                    owner: str = row[0]
-                    if not auth_context.allowed(owner):
-                        raise BlueprintAccessDenied(
-                            f"User {auth_context.user_id!r} is not allowed to modify Blueprint {effective_blueprint_id!r}."
-                        )
 
             new_version = (max_version or 0) + 1
             session.add(
@@ -165,24 +157,21 @@ def get_blueprint(blueprint_id: BlueprintId, version: int | None = None) -> Blue
     ``blueprint_id`` set) instead, which applies the same ownership scoping as
     the list endpoint.
     """
-    if version is not None:
-        query = select(Blueprint).where(
-            Blueprint.blueprint_id == blueprint_id,
-            Blueprint.version == version,
-            Blueprint.is_deleted.is_(False),
-        )
-    else:
-        query = (
-            select(Blueprint)
-            .where(
-                Blueprint.blueprint_id == blueprint_id,
-                Blueprint.is_deleted.is_(False),
-            )
-            .order_by(Blueprint.version.desc())
-            .limit(1)
-        )
-    row = querySingle(query, _jobs_module.sync_session_maker)
-    return None if row is None else _to_blueprint_record(row)
+    latest = select(Blueprint).where(Blueprint.blueprint_id == blueprint_id).order_by(Blueprint.version.desc()).limit(1)
+
+    def function(i: int) -> BlueprintRecord | None:
+        with _jobs_module.sync_session_maker() as session:
+            latest_row = session.execute(latest).scalar_one_or_none()
+            if latest_row is None or latest_row.is_deleted:
+                return None
+            if version is None or version == latest_row.version:
+                return _to_blueprint_record(latest_row)
+            pinned = session.execute(
+                select(Blueprint).where(Blueprint.blueprint_id == blueprint_id, Blueprint.version == version)
+            ).scalar_one_or_none()
+            return None if pinned is None else _to_blueprint_record(pinned)
+
+    return dbRetry(function)
 
 
 def list_blueprints(
@@ -195,7 +184,7 @@ def list_blueprints(
     blueprint_id: BlueprintId | None = None,
     version: int | None = None,
 ) -> Iterable[BlueprintLatest]:
-    """Return the latest (or a pinned) non-deleted version of every Blueprint visible to the caller, with optional paging.
+    """Return the latest (or a pinned) version of every non-deleted Blueprint visible to the caller, with optional paging.
 
     Admins and passthrough callers (``auth_context.has_admin()``) see all blueprints.
     Authenticated non-admin users see only their own blueprints and plugin templates.
@@ -223,7 +212,7 @@ def list_blueprints(
                 Blueprint.blueprint_id,
                 func.max(Blueprint.version).label("max_version"),
                 func.min(Blueprint.created_at).label("first_created_at"),
-            ).where(Blueprint.is_deleted.is_(False))
+            )
             if blueprint_id is not None:
                 # Safe and cheap to filter here: blueprint_id is the GROUP BY key itself, so
                 # restricting rows before grouping cannot change max_version/first_created_at
@@ -246,6 +235,14 @@ def list_blueprints(
                 join_condition = join_condition & (Blueprint.version == subq.c.max_version)
 
             query = select(Blueprint, subq.c.first_created_at).join(subq, join_condition)
+            if version is None:
+                query = query.where(Blueprint.is_deleted.is_(False))
+            else:
+                # A pinned older version is visible only while the entity's latest version is not a tombstone.
+                latest = aliased(Blueprint)
+                query = query.join(latest, (latest.blueprint_id == subq.c.blueprint_id) & (latest.version == subq.c.max_version)).where(
+                    latest.is_deleted.is_(False)
+                )
             if not auth_context.has_admin():
                 query = query.where(
                     or_(
@@ -304,7 +301,18 @@ def count_blueprints(*, auth_context: AuthContext, created_by: str | None = None
 
     def function(i: int) -> int:
         with _jobs_module.sync_session_maker() as session:
-            query = select(func.count(func.distinct(Blueprint.blueprint_id))).where(Blueprint.is_deleted.is_(False))
+            latest_version = (
+                select(Blueprint.blueprint_id, func.max(Blueprint.version).label("max_version")).group_by(Blueprint.blueprint_id).subquery()
+            )
+            query = (
+                select(func.count())
+                .select_from(Blueprint)
+                .join(
+                    latest_version,
+                    (Blueprint.blueprint_id == latest_version.c.blueprint_id) & (Blueprint.version == latest_version.c.max_version),
+                )
+                .where(Blueprint.is_deleted.is_(False))
+            )
             if not auth_context.has_admin():
                 query = query.where(
                     or_(
@@ -330,78 +338,125 @@ def find_plugin_template_id(*, created_by: str, display_name: str) -> BlueprintI
     fresh one.
     """
     query = (
-        select(Blueprint.blueprint_id)
+        select(Blueprint)
         .where(
             Blueprint.source == "plugin_template",
             Blueprint.created_by == created_by,
             Blueprint.display_name == display_name,
-            Blueprint.is_deleted.is_(False),
         )
-        .order_by(Blueprint.version.desc())
-        .limit(1)
+        .order_by(Blueprint.created_at.desc(), Blueprint.version.desc())
     )
 
     def function(i: int) -> BlueprintId | None:
         with _jobs_module.sync_session_maker() as session:
-            result = session.execute(query)
-            row = result.first()
-            return BlueprintId(str(row[0])) if row is not None else None
+            for row in session.execute(query).scalars():
+                if _is_latest_live(session, row):
+                    return BlueprintId(str(row.blueprint_id))
+            return None
 
     return dbRetry(function)
 
 
 def soft_delete_blueprint(blueprint_id: BlueprintId, *, expected_version: int, auth_context: AuthContext) -> None:
-    """Mark all versions of a Blueprint as deleted.
+    """Soft-delete a Blueprint by appending a copy of its latest version with ``version + 1`` and ``is_deleted=True``.
+
+    Check and insert happen in a single transaction.
 
     Raises ``BlueprintNotFound`` if the blueprint does not exist,
     ``BlueprintAccessDenied`` if the actor is not the owner or an admin, and
     ``BlueprintVersionConflict`` if ``expected_version`` does not match the
     current latest version.
     """
-    existing = get_blueprint(blueprint_id)
-    if existing is None:
-        raise BlueprintNotFound(f"No Blueprint with id={blueprint_id!r}.")
-    if existing.version != expected_version:
-        raise BlueprintVersionConflict(
-            f"Version conflict for Blueprint {blueprint_id!r}: expected version {expected_version}, current is {existing.version}."
-        )
-    if not auth_context.allowed(existing.created_by):
-        raise BlueprintAccessDenied(f"User {auth_context.user_id!r} is not allowed to delete Blueprint {blueprint_id!r}.")
-    stmt = update(Blueprint).where(Blueprint.blueprint_id == blueprint_id).values(is_deleted=True)
-    executeAndCommit(stmt, _jobs_module.sync_session_maker)
+    ref_time = current_time("dbref")
+
+    def function(i: int) -> None:
+        with _jobs_module.sync_session_maker() as session:
+            latest = session.execute(
+                select(Blueprint).where(Blueprint.blueprint_id == blueprint_id).order_by(Blueprint.version.desc()).limit(1)
+            ).scalar_one_or_none()
+            if latest is None or latest.is_deleted:
+                raise BlueprintNotFound(f"No Blueprint with id={blueprint_id!r}.")
+            if latest.version != expected_version:
+                raise BlueprintVersionConflict(
+                    f"Version conflict for Blueprint {blueprint_id!r}: expected version {expected_version}, current is {latest.version}."
+                )
+            if not auth_context.allowed(cast(str, latest.created_by)):
+                raise BlueprintAccessDenied(f"User {auth_context.user_id!r} is not allowed to delete Blueprint {blueprint_id!r}.")
+            session.add(_tombstone_of(latest, ref_time))
+            session.commit()
+
+    dbRetry(function)
+
+
+def _tombstone_of(row: Blueprint, ref_time: dt.datetime) -> Blueprint:
+    """Return a new row that copies ``row`` with ``version + 1`` and ``is_deleted=True``."""
+    return Blueprint(
+        blueprint_id=row.blueprint_id,
+        version=cast(int, row.version) + 1,
+        created_by=row.created_by,
+        created_at=ref_time,
+        source=row.source,
+        parent_id=row.parent_id,
+        display_name=row.display_name,
+        display_description=row.display_description,
+        tags=row.tags,
+        builder=row.builder,
+        fiabcore_major=row.fiabcore_major,
+        is_deleted=True,
+    )
+
+
+def _is_latest_live(session: Session, row: Blueprint) -> bool:
+    """Return whether ``row`` is the latest version of its entity and is not a tombstone."""
+    max_version = session.execute(select(func.max(Blueprint.version)).where(Blueprint.blueprint_id == row.blueprint_id)).scalar()
+    return cast(int, row.version) == max_version and not cast(bool, row.is_deleted)
+
+
+def _soft_delete_latest_matching(*conditions: Any) -> None:
+    """Append a tombstone version to every live Blueprint whose latest version satisfies ``conditions``, in one transaction."""
+    ref_time = current_time("dbref")
+
+    def function(i: int) -> None:
+        with _jobs_module.sync_session_maker() as session:
+            latest_version = (
+                select(Blueprint.blueprint_id, func.max(Blueprint.version).label("max_version")).group_by(Blueprint.blueprint_id).subquery()
+            )
+            query = (
+                select(Blueprint)
+                .join(
+                    latest_version,
+                    (Blueprint.blueprint_id == latest_version.c.blueprint_id) & (Blueprint.version == latest_version.c.max_version),
+                )
+                .where(Blueprint.is_deleted.is_(False), *conditions)
+            )
+            for row in session.execute(query).scalars().all():
+                session.add(_tombstone_of(row, ref_time))
+            session.commit()
+
+    dbRetry(function)
 
 
 def soft_delete_plugin_template(*, created_by: str, display_name: str) -> None:
-    """Mark all ``plugin_template`` rows owned by a plugin with a given display name as deleted.
+    """Append a deleted version to every live ``plugin_template`` Blueprint owned by a plugin with a given display name.
 
-    Performs a bulk update keyed on ``(created_by, display_name)`` without
+    Performs one transaction keyed on ``(created_by, display_name)`` of the latest versions, without
     version or auth checks because the calling plugin owns these rows.
     """
-    stmt = (
-        update(Blueprint)
-        .where(
-            Blueprint.source == "plugin_template",
-            Blueprint.created_by == created_by,
-            Blueprint.display_name == display_name,
-        )
-        .values(is_deleted=True)
+    _soft_delete_latest_matching(
+        Blueprint.source == "plugin_template",
+        Blueprint.created_by == created_by,
+        Blueprint.display_name == display_name,
     )
-    executeAndCommit(stmt, _jobs_module.sync_session_maker)
 
 
 def soft_delete_all_plugin_templates(*, created_by: str) -> None:
-    """Mark all ``plugin_template`` rows owned by a plugin as deleted, regardless of display name.
+    """Append a deleted version to every live ``plugin_template`` Blueprint owned by a plugin, regardless of display name.
 
     Used when a plugin is disabled to remove all its blueprint templates at once.
-    Performs a bulk update without version or auth checks because the calling plugin
+    Performs one transaction without version or auth checks because the calling plugin
     owns these rows.
     """
-    stmt = (
-        update(Blueprint)
-        .where(
-            Blueprint.source == "plugin_template",
-            Blueprint.created_by == created_by,
-        )
-        .values(is_deleted=True)
+    _soft_delete_latest_matching(
+        Blueprint.source == "plugin_template",
+        Blueprint.created_by == created_by,
     )
-    executeAndCommit(stmt, _jobs_module.sync_session_maker)

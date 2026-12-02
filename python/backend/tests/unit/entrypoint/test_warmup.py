@@ -24,7 +24,7 @@ import pytest
 from fiab_core.fable import PluginCompositeId, PluginId, PluginStoreId
 
 import forecastbox.entrypoint.warmup as warmup_module
-from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken
+from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken, PluginStoreNotFound
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.utility.config import DefaultPluginSettings
 from forecastbox.utility.packages import PackagesError
@@ -115,7 +115,7 @@ def test_preparation_precedes_installation(warmup_mocks: dict[str, MagicMock]) -
 
 def test_unknown_to_store_falls_back_to_db(warmup_mocks: dict[str, MagicMock]) -> None:
     parent = warmup_mocks["parent"]
-    parent.resolve_plugin_from_store.side_effect = ValueError("plugin with id alpha not known to store store")
+    parent.resolve_plugin_from_store.side_effect = PluginStoreNotFound("plugin with id alpha not known to store store")
     db_state = MagicMock()
     db_state.to_settings.return_value = _SETTINGS
     with (
@@ -128,7 +128,7 @@ def test_unknown_to_store_falls_back_to_db(warmup_mocks: dict[str, MagicMock]) -
 
 def test_unknown_plugin_fails(warmup_mocks: dict[str, MagicMock]) -> None:
     parent = warmup_mocks["parent"]
-    parent.resolve_plugin_from_store.side_effect = ValueError("plugin with id alpha not known to store store")
+    parent.resolve_plugin_from_store.side_effect = PluginStoreNotFound("plugin with id alpha not known to store store")
     with (
         patch.object(warmup_module, "get_plugin_state", return_value=None),
         patch.object(warmup_module.config.external, "default_plugins", [_ALPHA]),

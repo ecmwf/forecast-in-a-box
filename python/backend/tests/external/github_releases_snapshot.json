@@ -1,0 +1,17 @@
+[
+  {
+    "url": "https://api.github.com/repos/ecmwf/forecast-in-a-box/releases/257019467",
+    "html_url": "https://github.com/ecmwf/forecast-in-a-box/releases/tag/v0.3.9",
+    "id": 257019467,
+    "node_id": "RE_kwDOL8XCIs4PUc5L",
+    "tag_name": "v0.3.9",
+    "target_commitish": "main",
+    "name": "v0.3.9",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2025-10-24T14:17:21Z",
+    "published_at": "2025-10-24T14:20:16Z",
+    "assets": [],
+    "body": "Update taglines"
+  }
+]

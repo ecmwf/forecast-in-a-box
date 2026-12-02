@@ -4,13 +4,17 @@
 """
 
 import logging
+import os
 from dataclasses import dataclass
 from multiprocessing import connection
 from multiprocessing.process import BaseProcess
+from pathlib import Path
 
 import psutil
 
+import forecastbox.utility.config as fiab_config
 from forecastbox.utility.concurrency.shutdown import shutdown_correctly
+from forecastbox.utility.fs import path_resolve
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +33,8 @@ class ChildProcessGroup:
 
 
 def previous_cleanup() -> None:
-    """Attempts killing all cascade/fiab procesess. To be executed prior to starting,
+    """Attempts killing all cascade/fiab procesess sharing both the executable and the FIAB_ROOT
+    of this process. Processes whose environment cannot be read are left alone. To be executed prior to starting,
     to deal with leftovers from previous possibly unclean exit. *Not* to be executed
     when we are in service mode, ie, the system automatically started fiab process
     and we are just launching frontend.
@@ -43,10 +48,17 @@ def previous_cleanup() -> None:
     self = psutil.Process()
     executable = self.exe()
 
+    def same_root(p: psutil.Process) -> bool:
+        env_root = p.environ().get("FIAB_ROOT")
+        # NOTE FIAB_ROOT is always expected -- provided by fiab.sh/just dev. Better
+        # to be cautious and fully reject in its absence -- that is just any other
+        # python process launched from same venv, no need to investigate/kill/warn
+        return path_resolve(Path(env_root)) == fiab_config.fiab_home if env_root else False
+
     def filtering(p: psutil.Process) -> bool:
         try:
-            return p.exe() == executable and p.pid != self.pid and p.ppid() != self.pid
-        except (psutil.AccessDenied, psutil.ZombieProcess):
+            return p.exe() == executable and p.pid != self.pid and p.ppid() != self.pid and same_root(p)
+        except (psutil.AccessDenied, psutil.ZombieProcess, psutil.NoSuchProcess):
             return False
 
     processes = [p for p in psutil.process_iter(["pid", "exe", "ppid"]) if filtering(p)]

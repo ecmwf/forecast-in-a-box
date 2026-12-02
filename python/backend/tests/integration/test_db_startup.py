@@ -35,7 +35,7 @@ def test_plugin_install_state_persisted(backend_client: httpx.Client) -> None:
     def verify_ok(data: dict) -> dict | None:
         return data if data.get("plugins") == "ok" else None
 
-    retry_until(do_action, verify_ok, attempts=30, sleep=1.0, error_msg="Plugin loader did not reach 'ok' status")
+    retry_until(do_action, verify_ok, deadline_s=30, error_msg="Plugin loader did not reach 'ok' status")
 
     listing_response = backend_client.get("/plugin/list", timeout=10)
     assert listing_response.is_success

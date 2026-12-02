@@ -28,7 +28,7 @@ from forecastbox.domain.glyphs.resolution import remap_glyph_names
 from forecastbox.domain.plugin.compatibility import get_compatible_versions
 from forecastbox.domain.plugin.db import PluginStateRecord, get_plugin_state, upsert_plugin_state
 from forecastbox.domain.plugin.detail import PluginListing, build_plugin_listing
-from forecastbox.domain.plugin.exceptions import PluginManagerBusy, PluginNotFound
+from forecastbox.domain.plugin.exceptions import PluginManagerBusy, PluginNotFound, PluginStoreNotFound
 from forecastbox.domain.plugin.settings import PluginRefreshStrategy, PluginSettings
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.plugin.store import get_plugins_detail, submit_install_single
@@ -102,9 +102,12 @@ async def update_plugin(
                 detail=f"No compatible versions found for plugin {pluginCompositeId!r}",
             )
         target = Version(versions.versions[0])
-    result = await submit_update_single(pluginCompositeId, install=True, version=target)
-    if result:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=result)
+    try:
+        await submit_update_single(pluginCompositeId, install=True, version=target)
+    except PluginNotFound as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PluginManagerBusy as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
     return Accepted
 
 
@@ -151,15 +154,23 @@ async def get_plugin_versions(pluginCompositeId: Annotated[PluginCompositeId, De
 @router.post("/install")
 async def install_plugin(pluginCompositeId: PluginCompositeId, admin: UserRead | None = Depends(get_admin_user)) -> Response:
     # TODO possibly add optional version parameter
-    result = await submit_install_single(pluginCompositeId)
-    if result:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=result)
+    try:
+        await submit_install_single(pluginCompositeId)
+    except (PluginNotFound, PluginStoreNotFound) as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PluginManagerBusy as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
     return Accepted
 
 
 @router.post("/uninstall")
 async def uninstall_plugin_endpoint(pluginCompositeId: PluginCompositeId, admin: UserRead | None = Depends(get_admin_user)) -> Response:
-    await submit_uninstall_single(pluginCompositeId)
+    try:
+        await submit_uninstall_single(pluginCompositeId)
+    except PluginNotFound as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PluginManagerBusy as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
     return Accepted
 
 
@@ -199,12 +210,15 @@ async def update_plugin_settings_endpoint(
         )
     except PluginNotFound:
         raise HTTPException(status_code=404, detail=f"Plugin {plugin_id_str} not found")
-    if body.isEnabled is False:
-        await submit_unload_single(body.pluginCompositeId)
-        return Accepted
-    result = await submit_update_single(body.pluginCompositeId, install=False, version=None)
-    if result:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=result)
+    try:
+        if body.isEnabled is False:
+            await submit_unload_single(body.pluginCompositeId)
+        else:
+            await submit_update_single(body.pluginCompositeId, install=False, version=None)
+    except PluginNotFound as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PluginManagerBusy as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
     return Accepted
 
 
