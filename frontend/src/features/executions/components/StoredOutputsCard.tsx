@@ -11,7 +11,7 @@
 /**
  * Lists sink outputs written to disk, derived from the run's own outputs:
  * GribSink streams its (run-private, glyph-resolved) output directory as a
- * `GRIB_DIR_MIME` payload. "Visualise" opens the output on /visualise (a
+ * `gribdir` payload. "Visualise" opens the output on /visualise (a
  * lens is started there as needed); the copy action copies the
  * GetCapabilities URL for external WMS clients (QGIS, ArcGIS, …). The lens
  * lifecycle is explicit on the row: a running server shows a Stop control.
@@ -66,9 +66,9 @@ import {
   storedDirQueryOptions,
   useStoredDirPath,
 } from '@/features/executions/outputs/stored-dir'
-import { isGribDirMime } from '@/features/executions/outputs/adapters/grib'
-import { isFetchableMime } from '@/features/executions/outputs/mime'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 import { OutputZipButton } from '@/features/executions/outputs/OutputZipButton'
+import { SkinnyWmsIssueNote } from '@/features/executions/outputs/SkinnyWmsIssueNote'
 import { useExecutionHoverStore } from '@/features/executions/stores/executionHoverStore'
 import { SLOT_B_OFF, entryRef } from '@/features/visualise/entry-ref'
 import {
@@ -127,6 +127,8 @@ interface StoredOutputRow {
   written: number
   /** Backend can zip the folder. */
   fetchable: boolean
+  /** Why the map server shows this output incorrectly. */
+  skinnyWmsIssue?: string
 }
 
 export function StoredOutputsCard({
@@ -148,7 +150,7 @@ export function StoredOutputsCard({
     if (!outputs) return []
     const byBlock = new Map<string, StoredOutputRow>()
     for (const [taskId, meta] of Object.entries(outputs)) {
-      if (!isGribDirMime(meta.mime_type)) continue
+      if (!isGribDirOutput(meta)) continue
       const availability = classifyOutput(
         meta.is_available,
         taskId,
@@ -156,6 +158,7 @@ export function StoredOutputsCard({
       )
       const existing = byBlock.get(meta.original_block)
       if (existing) {
+        existing.skinnyWmsIssue ??= meta.skinnywms_issue ?? undefined
         existing.count += 1
         if (meta.is_available) existing.written += 1
         // Prefer an available marker as the representative payload source.
@@ -181,7 +184,8 @@ export function StoredOutputsCard({
           availability.state === 'lost' ? availability.reason : undefined,
         count: 1,
         written: meta.is_available ? 1 : 0,
-        fetchable: isFetchableMime(meta.mime_type),
+        fetchable: meta.fetchable === true,
+        skinnyWmsIssue: meta.skinnywms_issue ?? undefined,
       })
     }
     return Array.from(byBlock.values())
@@ -499,7 +503,10 @@ function StoredOutputRowItem({
           <Tooltip>
             <TooltipTrigger
               render={
-                <div className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground" />
+                <button
+                  type="button"
+                  className="flex w-fit items-center gap-1.5 text-left text-sm text-muted-foreground"
+                />
               }
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -516,7 +523,10 @@ function StoredOutputRowItem({
           <Tooltip>
             <TooltipTrigger
               render={
-                <div className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground" />
+                <button
+                  type="button"
+                  className="flex w-fit items-center gap-1.5 text-left text-sm text-muted-foreground"
+                />
               }
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -528,6 +538,9 @@ function StoredOutputRowItem({
               </P>
             </TooltipContent>
           </Tooltip>
+        )}
+        {row.skinnyWmsIssue && (
+          <SkinnyWmsIssueNote issue={row.skinnyWmsIssue} />
         )}
         {/* Inline note: disabled buttons can't surface a title/tooltip. */}
         {wmsUnavailable && (

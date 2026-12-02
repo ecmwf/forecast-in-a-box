@@ -11,7 +11,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@tests/utils/render'
 import type { OutputItem } from '@/features/executions/outputs/types'
-import { gribStoredAdapter } from '@/features/executions/outputs/adapters/grib'
+import { GENERIC_ADAPTER } from '@/features/executions/outputs/registry'
 import { Filmstrip } from '@/features/executions/outputs/viewers/Filmstrip'
 
 const items: Array<OutputItem> = ['a', 'b', 'c'].map((taskId) => ({
@@ -30,7 +30,7 @@ describe('Filmstrip', () => {
       <Filmstrip
         items={items}
         activeTaskId="b"
-        adapterFor={() => gribStoredAdapter}
+        adapterFor={() => GENERIC_ADAPTER}
         onSelect={onSelect}
       />,
     )
@@ -52,7 +52,7 @@ describe('Filmstrip', () => {
       <Filmstrip
         items={split}
         activeTaskId="a"
-        adapterFor={() => gribStoredAdapter}
+        adapterFor={() => GENERIC_ADAPTER}
         onSelect={vi.fn()}
         sectionOf={(item) => (item.taskId === 'c' ? 'second' : 'first')}
       />,

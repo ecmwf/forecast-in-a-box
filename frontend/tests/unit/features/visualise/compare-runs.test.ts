@@ -15,7 +15,6 @@ import {
   buildPreviousRunComparison,
   buildRunPairComparison,
 } from '@/features/visualise/compare-runs'
-import { GRIB_DIR_MIME } from '@/features/executions/outputs/adapters/grib'
 
 const run = {
   runId: 'run-3',
@@ -43,15 +42,17 @@ function history(
   }
 }
 
+const GRIB_DIR = { mime_type: 'text/plain', url_dataformat: 'gribdir' } as const
+
 function detail(
-  outputs: Record<string, { block: string; mime?: string }>,
+  outputs: Record<string, { block: string }>,
   lost: Array<string> = [],
 ): JobExecutionDetail {
   return {
     outputs: Object.fromEntries(
       Object.entries(outputs).map(([task, o]) => [
         task,
-        { mime_type: o.mime ?? GRIB_DIR_MIME, original_block: o.block },
+        { ...GRIB_DIR, original_block: o.block },
       ]),
     ),
     lost_task_ids: Object.fromEntries(lost.map((t) => [t, 'gone'])),

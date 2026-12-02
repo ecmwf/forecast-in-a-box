@@ -14,11 +14,12 @@ import type { OutputItem } from '@/features/executions/outputs/types'
 import { OutputCard } from '@/features/executions/outputs/OutputCard'
 import { GENERIC_ADAPTER } from '@/features/executions/outputs/registry'
 
-function zarrItem(mimeType: string): OutputItem {
+function zarrItem(fetchable: boolean): OutputItem {
   return {
     jobId: 'job-1',
     taskId: 'task-zarr',
-    mimeType,
+    mimeType: 'text/plain',
+    fetchable,
     originalBlock: 'zarr_sink',
     blockName: 'Zarr Sink',
     isAvailable: true,
@@ -29,7 +30,7 @@ describe('OutputCard', () => {
   it('offers the zip instead of the path download for a fetchable output', async () => {
     const screen = await renderWithProviders(
       <OutputCard
-        item={zarrItem('text/plain; fiab-format=zarr; fiab-fetchable=1')}
+        item={zarrItem(true)}
         adapter={GENERIC_ADAPTER}
         onOpenViewer={() => {}}
       />,
@@ -45,7 +46,7 @@ describe('OutputCard', () => {
   it('keeps the plain download for other outputs', async () => {
     const screen = await renderWithProviders(
       <OutputCard
-        item={zarrItem('text/plain')}
+        item={zarrItem(false)}
         adapter={GENERIC_ADAPTER}
         onOpenViewer={() => {}}
       />,

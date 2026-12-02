@@ -16,7 +16,7 @@
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { isGribDirMime } from './adapters/grib'
+import { isGribDirOutput } from './grib'
 import type { JobStatus, RunOutputs } from '@/api/types/job.types'
 import { getJobResultHead } from '@/api/endpoints/job'
 import { isTerminalStatus } from '@/api/types/job.types'
@@ -37,7 +37,7 @@ export function gribSinkProgress(
   let written = 0
   let total = 0
   for (const meta of Object.values(outputs ?? {})) {
-    if (!isGribDirMime(meta.mime_type) || meta.original_block !== blockId) {
+    if (!isGribDirOutput(meta) || meta.original_block !== blockId) {
       continue
     }
     total += 1

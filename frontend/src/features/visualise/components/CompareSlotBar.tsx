@@ -19,10 +19,12 @@
 import { ArrowLeftRight, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { entryDetail, entryRef } from '../entry-ref'
+import { useSkinnyWmsIssue } from '../hooks/useSkinnyWmsIssue'
 import { slotCaption } from '../slot-caption'
 import type { TFunction } from 'i18next'
 import type { ComparisonEntry } from '../entry-ref'
 import { Button } from '@/components/ui/button'
+import { SkinnyWmsIssueNote } from '@/features/executions/outputs/SkinnyWmsIssueNote'
 import {
   Select,
   SelectContent,
@@ -168,6 +170,7 @@ function SlotPicker({
   const timeZone = useAppTimeZone()
   const current = entries.find((e) => entryRef(e) === value)
   const caption = current ? slotCaption(current, timeZone) : null
+  const issue = useSkinnyWmsIssue(current)
   return (
     <div className="flex max-w-full min-w-0 items-center gap-1.5 lg:flex-1">
       <span
@@ -265,6 +268,7 @@ function SlotPicker({
           })}
         </SelectContent>
       </Select>
+      {issue && <SkinnyWmsIssueNote issue={issue} compact />}
     </div>
   )
 }

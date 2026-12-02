@@ -342,7 +342,9 @@ describe('RunDetailPage Integration', () => {
       const running = getExecution('job-running-002')
       if (!running) throw new Error('missing seed')
       const marker = {
-        mime_type: 'text/plain; fiab-format=gribdir; fiab-fetchable=1',
+        mime_type: 'text/plain',
+        fetchable: true,
+        url_dataformat: 'gribdir' as const,
         original_block: 'block_sink_1',
         is_available: false,
       }

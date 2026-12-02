@@ -248,9 +248,6 @@
       },
       "pdf": {
         "label": "PDF"
-      },
-      "grib-stored": {
-        "label": "GRIB"
       }
     },
     "lostNotice_one": "{{count}} output was not retained",
@@ -308,6 +305,8 @@
     "sharedFolderHint": "Other runs write here too, so the map viewer can show their fields, and a later run can overwrite these files.",
     "siblingFolder": "Folder shared with another output of this run",
     "siblingFolderHint": "The map server reads every GRIB file in a folder, so Visualise shows both outputs mixed. Give each GRIB sink its own folder to view them separately.",
+    "displayIssue": "Map shows only some of these fields",
+    "displayIssueHint": "The map server keeps one field per parameter, level and time step. Fields that differ only in another dimension, such as the ensemble member, overwrite each other, so the map shows just one of them. The GRIB files themselves are complete.",
     "externalTitle": "Use this WMS in another tool",
     "externalHint": "Copies a standard WMS GetCapabilities URL — paste it into QGIS, ArcGIS, or any other WMS-aware client to inspect the data there. The server keeps running until you stop it.",
     "wmsUnavailable": "The WMS viewer is not available on this server (SkinnyWMS not installed)",

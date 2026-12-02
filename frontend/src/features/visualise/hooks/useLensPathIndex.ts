@@ -28,7 +28,7 @@ import type { JobExecutionDetail } from '@/api/types/job.types'
 import type { OutputAvailability } from '@/features/executions/outputs/availability'
 import { useJobsStatus } from '@/api/hooks/useJobs'
 import { storedDirQueryOptions } from '@/features/executions/outputs/stored-dir'
-import { isGribDirMime } from '@/features/executions/outputs/adapters/grib'
+import { isGribDirOutput } from '@/features/executions/outputs/grib'
 import { classifyOutput } from '@/features/executions/outputs/availability'
 
 /** Most-recent runs scanned for GRIB markers. */
@@ -59,7 +59,7 @@ export function gribMarkerRows(
     if (!run.outputs) continue
     const byBlock = new Map<string, GribMarkerRow>()
     for (const [taskId, meta] of Object.entries(run.outputs)) {
-      if (!isGribDirMime(meta.mime_type)) continue
+      if (!isGribDirOutput(meta)) continue
       const availability = classifyOutput(
         meta.is_available,
         taskId,

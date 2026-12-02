@@ -11,7 +11,6 @@
 import { Eye } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { outputFileName } from './actions/download'
-import { isFetchableMime } from './mime'
 import { OutputZipButton } from './OutputZipButton'
 import type { OutputAdapter, OutputItem } from './types'
 import { useExecutionHoverStore } from '@/features/executions/stores/executionHoverStore'
@@ -146,7 +145,7 @@ export function OutputCard({ item, adapter, onOpenViewer }: OutputCardProps) {
             </Button>
           )
         })}
-        {item.isAvailable && isFetchableMime(item.mimeType) && (
+        {item.isAvailable && item.fetchable && (
           <OutputZipButton
             jobId={item.jobId}
             taskId={item.taskId}

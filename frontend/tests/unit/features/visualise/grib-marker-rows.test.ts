@@ -11,7 +11,6 @@
 import { describe, expect, it } from 'vitest'
 import type { JobExecutionDetail, RunOutputs } from '@/api/types/job.types'
 import { gribMarkerRows } from '@/features/visualise/hooks/useLensPathIndex'
-import { GRIB_DIR_MIME } from '@/features/executions/outputs/adapters/grib'
 
 function run(
   outputs: RunOutputs,
@@ -35,7 +34,8 @@ function run(
 
 function gribMarker(block: string, isAvailable: boolean) {
   return {
-    mime_type: GRIB_DIR_MIME,
+    mime_type: 'text/plain',
+    url_dataformat: 'gribdir' as const,
     original_block: block,
     is_available: isAvailable,
   }

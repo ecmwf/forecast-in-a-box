@@ -19,6 +19,7 @@ import type {
   JobExecutionDetail,
   RunOutputMetadata,
 } from '@/api/types/job.types'
+import { RunOutputMetadataSchema } from '@/api/types/job.types'
 
 const now = new Date()
 const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
@@ -68,7 +69,9 @@ const seedExecutions: Array<JobExecutionDetail> = [
       },
       // GribSink marker: payload is the run-private output directory.
       'task-out-grib': {
-        mime_type: 'text/plain; fiab-format=gribdir; fiab-fetchable=1',
+        mime_type: 'text/plain',
+        fetchable: true,
+        url_dataformat: 'gribdir',
         original_block: 'block_sink_1',
         is_available: true,
       },
@@ -148,6 +151,7 @@ export const secondGribRunExecution: JobExecutionDetail = {
   cascade_job_id: 'cascade-008',
   lost_task_ids: {},
   outputs: {
+    // Stored before #904: the format rides in the mime.
     'task-out-grib-b': {
       mime_type: 'text/plain; fiab-format=gribdir',
       original_block: 'block_sink_1',
@@ -625,16 +629,18 @@ export function createMockSvgBlob(): Blob {
   })
 }
 
-/** Mock blob for a stored mime. Opaque mimes return PNG bytes so the
+/** Mock blob for a stored output. Opaque mimes return PNG bytes so the
  * sniff-promotion path stays exercised; unknown mimes also fall back to PNG.
  * GribSink markers resolve to a per-run directory path. */
-export function mockBlobForMime(
-  mimeType: string,
+export function mockBlobForOutput(
+  output: RunOutputMetadata,
   runId?: string,
   taskId?: string,
 ): Blob {
-  // With or without extra mime parameters.
-  if (mimeType.startsWith('text/plain; fiab-format=gribdir')) {
+  // Seeds may carry the pre-#904 mime.
+  const { mime_type: mimeType, url_dataformat } =
+    RunOutputMetadataSchema.parse(output)
+  if (url_dataformat === 'gribdir') {
     const run = runId ?? 'job-completed-001'
     const taskKey = `${run}~${taskId}`
     const key = taskKey in gribDirOverrides ? taskKey : run

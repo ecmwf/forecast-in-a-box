@@ -11,7 +11,6 @@
 import { Box } from 'lucide-react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { OutputAdapter } from '@/features/executions/outputs/types'
-import { gribStoredAdapter } from '@/features/executions/outputs/adapters/grib'
 import {
   GENERIC_ADAPTER,
   _resetRegistryForTests,
@@ -72,21 +71,11 @@ describe('output adapter registry', () => {
     ).toThrow(/m\/x/)
   })
 
-  it('resolves the GribSink marker mime to the GRIB adapter, not the generic fallback', () => {
-    registerOutputAdapter(gribStoredAdapter)
-    const adapter = resolveAdapter('text/plain; fiab-format=gribdir')
-    expect(adapter.id).toBe('grib-stored')
-    // The streamed payload is a directory path, not GRIB bytes — no actions.
-    expect(adapter.actions).toHaveLength(0)
-  })
-
-  it('ignores extra mime parameters when no exact match exists', () => {
-    registerOutputAdapter(gribStoredAdapter)
-    expect(
-      resolveAdapter('text/plain; fiab-format=gribdir; fiab-fetchable=1').id,
-    ).toBe('grib-stored')
-    expect(
-      resolveAdapter('text/plain; fiab-format=zarr; fiab-fetchable=1'),
-    ).toBe(GENERIC_ADAPTER)
+  it('ignores mime parameters when no exact match exists', () => {
+    registerOutputAdapter(
+      makeAdapter({ id: 'text', mimeTypes: ['text/plain'] }),
+    )
+    expect(resolveAdapter('text/plain; charset=utf-8').id).toBe('text')
+    expect(resolveAdapter('text/csv; charset=utf-8')).toBe(GENERIC_ADAPTER)
   })
 })
