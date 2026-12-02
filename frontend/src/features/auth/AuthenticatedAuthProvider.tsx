@@ -22,8 +22,9 @@
  * - Backend owns authentication logic
  */
 
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AuthContext } from './AuthContext.tsx'
+import type { ReactNode } from 'react'
 import type { AuthContextValue } from './AuthContext.tsx'
 import { createLogger } from '@/lib/logger'
 import { STORAGE_KEYS } from '@/lib/storage-keys'
@@ -33,7 +34,7 @@ import { checkSession, getAuthorizationUrl, logout } from '@/api/endpoints/auth'
 const log = createLogger('AuthenticatedAuthProvider')
 
 interface AuthenticatedAuthProviderProps {
-  children: React.ReactNode
+  children: ReactNode
   loginEndpoint: string
 }
 
