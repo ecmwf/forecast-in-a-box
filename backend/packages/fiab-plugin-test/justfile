@@ -1,6 +1,0 @@
-val:
-    uv run ty check src tests
-    uv run pytest
-
-build:
-    python -m build --installer uv .

@@ -12,7 +12,7 @@ A plugin store is a place the backend can install plugins from. Each store is de
 
 ```toml
 [external.plugin_stores.myStore]
-url = "file://./packages/fiab-plugin-myproduct"
+url = "file://./../fiab-plugin-myproduct"
 method = "localSingle"
 ```
 

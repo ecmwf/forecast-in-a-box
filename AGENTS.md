@@ -2,15 +2,18 @@
 * this is a monorepo with multiple packages, which combine together to form a single installable python wheel, which provides the project as described in [readme](./README.md)
 * the code directories:
   * frontend/ where javascript code is located,
-  * backend/ where code for the python backend is located, and which is the final `forecastbox` package whose wheel includes the frontend
-  * backend/packages/fiab-core -- a dependency of the backend, providing a contract for backend plugins
-  * backend/packages/fiab-plugin-ecmwf -- one particular plugin for the backend, not an install-time dependency but assumed to be installed at runtime
-  * backend/packages/fiab-plugin-test -- a plugin for the backend used purely during integration tests
-  * backend/packages/fiab-mcp-server -- an MCP server for the backend
+  * python/ where the python packages are located, each as a standalone sibling directory:
+    * python/backend/ where code for the python backend is located, and which is the final `forecastbox` package whose wheel includes the frontend
+    * python/fiab-core -- a dependency of the backend, providing a contract for backend plugins
+    * python/fiab-plugin-ecmwf -- one particular plugin for the backend, not an install-time dependency but assumed to be installed at runtime
+    * python/fiab-plugin-test -- a plugin for the backend used purely during integration tests
+    * python/fiab-plugin-demo -- a demo plugin for the backend
+    * python/fiab-mcp-server -- an MCP server for the backend
+    * python/workspace/ -- an editable development and CI metapackage (`package = false`) which depends on all of the above packages and holds the shared venv and `uv.lock`
   * cli/ is a command-line interface for the backend,
 * additionally, there are scripts/ and install/ directories, which facilitate getting the wheel installed and configured correctly on target hosts
 * lastly, docs/ contains documentation -- currently contains all of end-user docs, developer docs, faqs and troubleshootings
-* there is pre-commit configured. Ideally do `uv run prek` before every commit. The `prek` itself is declared as a `dev` dependency in the `backend`s venv managed by `uv`
+* there is pre-commit configured. Ideally do `uv run prek` before every commit. The `prek` itself is declared as a `dev` dependency in the `python/workspace` venv managed by `uv`
 
 # General
 * do not use fancy unicode or emoji characters when writing text/markdown files, commit messages, comments, or docstring
@@ -41,7 +44,7 @@
 * Reusable shell helpers consumed by the workflows are in `scripts/cicd/`; see `scripts/cicd/README.md` for how to extend them
 
 # Backend
-* for development related to backend or backend/packages, consult `backend/development.md`
+* for development related to backend or the python packages, consult `python/backend/development.md`
 
 # Frontend
 * for development related to frontend, consult `frontend/GUIDELINES.md`

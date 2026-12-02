@@ -27,12 +27,12 @@ repos:
   rev: v0.15.4
   hooks:
   - id: ruff-check
-    files: ^backend/
+    files: ^python/
     args:
     - --fix
     - --exit-non-zero-on-fix
   - id: ruff-format
-    files: ^backend/
+    files: ^python/
 ci:
   autoupdate_schedule: monthly
   autoupdate_commit_msg: "chore(deps): pre-commit.ci autoupdate"

@@ -1,3 +1,6 @@
+py_root := "python"
+export UV_PROJECT := env("UV_PROJECT", justfile_directory() / py_root / "workspace")
+
 default:
     @just --list
 
@@ -19,9 +22,9 @@ fiabfrontend:
     git rev-parse HEAD > dist/.git-commit
     popd
 
-    pushd backend
+    pushd {{py_root}}/backend
     rm -rf src/forecastbox/static
-    ln -s ../../../frontend/dist src/forecastbox/static
+    ln -s ../../../../frontend/dist src/forecastbox/static
     popd
 
 fiabwheel:
@@ -29,15 +32,15 @@ fiabwheel:
     set -euo pipefail
     just fiabfrontend
 
-    pushd backend
+    pushd {{py_root}}/backend
     find src/forecastbox/static/ -type f ! -name .git-commit | sed 's/.*/include &/' > MANIFEST.in
     python -m build --installer uv .
     popd
 
 clean:
-	find backend -name '*.egg-info' -exec rm -fr {} +
-	find backend -name '__pycache__' -exec rm -fr {} +
-	find backend -name 'dist' -type d -exec rm -rf {} +
+	find {{py_root}} -name '*.egg-info' -exec rm -fr {} +
+	find {{py_root}} -name '__pycache__' -exec rm -fr {} +
+	find {{py_root}} -name 'dist' -type d -exec rm -rf {} +
 
 val-cicd-scripts:
     bash scripts/cicd/test_scripts.sh
@@ -45,14 +48,15 @@ val-cicd-scripts:
 val:
     #!/usr/bin/env bash
     set -euo pipefail
-    pkgLoc=backend/packages
-    for d in $(ls $pkgLoc) ; do
-        if [[ -f $pkgLoc/$d/justfile ]] ; then
-            just -f $pkgLoc/$d/justfile -d $pkgLoc/$d val
+    uv lock --check --project "$UV_PROJECT"
+    uv lock --check --project {{py_root}}/backend
+    for d in {{py_root}}/fiab-* ; do
+        if [[ -f "$d/justfile" ]] ; then
+            just -f "$d/justfile" -d "$d" val
         fi
     done
-        
-    just -f backend/justfile -d backend val
+
+    just -f {{py_root}}/backend/justfile -d {{py_root}}/backend val
 
 f2:
     echo "f2"
@@ -62,6 +66,7 @@ dev *args:
     set -euo pipefail
 
     args=({{args}})
+    REPO_ROOT="$(pwd)"
     FIAB_FIRSTRUN_MARKER="${FIAB_ROOT:-.fiab}"/firstrun
 
     # NOTE on MacOS, empty array fails to expand in a for-safe way, hence we need
@@ -69,8 +74,8 @@ dev *args:
     for arg in ${args[@]+"${args[@]}"} ; do
         if [ "$arg" == "reinstall" ] ; then
             echo "reinstall! Will drop the db and sync the venv"
-            pushd backend
-            uv sync --extra runtime --all-packages
+            uv sync --project "$UV_PROJECT" --extra runtime
+            pushd {{py_root}}/backend
             rm -rf .fiab/*db
             rm -f $FIAB_FIRSTRUN_MARKER
             popd
@@ -82,8 +87,8 @@ dev *args:
     if [[ ! -e frontend ]] ; then
         # exotic scenario during docker dev
         frontend_build_needed=false
-    elif [[ ! -L backend/src/forecastbox/static ||
-        ! -d backend/src/forecastbox/static ||
+    elif [[ ! -L {{py_root}}/backend/src/forecastbox/static ||
+        ! -d {{py_root}}/backend/src/forecastbox/static ||
         ! -f "$frontend_build_marker" ]] ; then
         frontend_build_needed=true
     else
@@ -108,13 +113,14 @@ dev *args:
         esac
     fi
 
-    pushd backend
+    if [[ ! -d "$UV_PROJECT/.venv" ]] ; then uv sync --project "$UV_PROJECT" --extra runtime ; fi
+
+    pushd {{py_root}}/backend
     if [[ -z "${FIAB_ROOT-}" ]] ; then
         export FIAB_ROOT=.fiab
         if [[ ! -d .fiab ]] ; then mkdir -p .fiab/data_dir ; fi
         echo "1761908420:d0.0.1" > .fiab/pylock.toml.timestamp
     fi
-    if [[ ! -d .venv ]] ; then uv sync --extra runtime --all-packages ; fi
     if [ -f "$FIAB_FIRSTRUN_MARKER" ] ; then
         >&2 echo ".fiab firstrun found, assuming this is not first run"
         export FIAB_FIRSTRUN="false"
@@ -126,7 +132,7 @@ dev *args:
 
     if [[ ! -f "${FIAB_ROOT}/config.toml" ]] ; then
         echo "copying example config"
-        cp ../docs/developer/guidelines/example_dev_config.toml "${FIAB_ROOT}"/config.toml
+        cp ../../docs/developer/guidelines/example_dev_config.toml "${FIAB_ROOT}"/config.toml
     fi
 
     export EARTHKIT_DATA_CACHE_POLICY=${EARTHKIT_DATA_CACHE_POLICY:-"user"}

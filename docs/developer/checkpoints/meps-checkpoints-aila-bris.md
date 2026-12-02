@@ -6,7 +6,7 @@ to plot their output.
 
 Status as of 2026-11-09: both checkpoints run from `opendata:ecmwf:highres` and write correct GRIB
 output, verified with the `checkpointMatrix` largeE2E scenario (see
-[backend/tests/largeE2E/README.md](../../../backend/tests/largeE2E/README.md)). Plotting works through a
+[python/backend/tests/largeE2E/README.md](../../../python/backend/tests/largeE2E/README.md)). Plotting works through a
 workaround in the plot runtime. The changes are to the catalog entries of both checkpoints and to the
 plugin. All the packages they use are released versions, and the catalog entries reference no local
 wheels or GRIB template files. All of this was done on an NVIDIA GB10 host (aarch64, 121 GB of memory
@@ -184,7 +184,7 @@ launch it):
 
 ### 7. Tests
 
-`backend/tests/largeE2E/case_checkpointMatrix.py` lists both checkpoints, and gained a per-checkpoint
+`python/backend/tests/largeE2E/case_checkpointMatrix.py` lists both checkpoints, and gained a per-checkpoint
 `plot` flag, to run a checkpoint without the plot block. `case_sourceMatrix.py` runs the demo
 checkpoints against a list of input sources.
 
@@ -215,7 +215,7 @@ are not available`. Two gaps in earthkit combine:
 
 ### Workaround in the plot runtime
 
-`map_plot` in `backend/packages/fiab-plugin-ecmwf/src/fiab_plugin_ecmwf/plotting/runtime.py` already
+`map_plot` in `python/fiab-plugin-ecmwf/src/fiab_plugin_ecmwf/plotting/runtime.py` already
 rewraps reduced Gaussian sub-area fields (e.g. bris-africa-1.0 output), which earthkit-plots<1.0 cannot
 plot either: `_prepare_fields` turns them into `ArrayField`s carrying explicit latitudes and longitudes
 and no grid definition, which earthkit-plots plots as scattered lat/lon points. Lambert fields are now

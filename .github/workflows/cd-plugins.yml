@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.23" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
       - uses: extractions/setup-just@v3
       - run: |
           # NOTE dont use action checkout, doesnt coop with auth
@@ -54,7 +56,8 @@ jobs:
           TAG_FIABCORE_MAJ=$(majorFromVersion "$TAG_FIABCORE")
           TAG_MAJ=$(majorFromVersion "$TAG")
 
-          cd backend/packages
+          PY_ROOT="python"
+          cd "${PY_ROOT}"
           mkdir packagesDist
 
           pushd fiab-plugin-ecmwf

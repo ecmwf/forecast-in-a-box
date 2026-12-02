@@ -4,7 +4,7 @@
 **/__pycache__
 **/*.py[co]
 **/*.egg-info
-backend/MANIFEST.in
+python/backend/MANIFEST.in
 **/_version.py
 
 # Node

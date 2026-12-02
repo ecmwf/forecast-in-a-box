@@ -12,7 +12,7 @@ Further guidelines for installation, configuration and troubleshooting are provi
 * [Troubleshooting](troubleshooting.md) -- troubleshooting and tuning. Audience: Operator, Plugin/Core Developer
 * [Advanced Installation](installation.md) -- upgrade, reinstall and containerised setup. Audience: Operator, Developer
 * [Frontend Development](../frontend/README.md) -- frontend development. Audience: Developer
-* [Backend Development](../backend/development.md) -- backend and plugins development. Audience: Developer
+* [Backend Development](../python/backend/development.md) -- backend and plugins development. Audience: Developer
 
 
 ## Basic installation (for Forecasters and Plugin Developers)
@@ -74,22 +74,22 @@ Pre-requisites (tools are expected to be found in `$PATH`):
    just dev
    ```
 
-   If the frontend build is missing or out of date, `just dev` asks whether to build it. Answer `y`; pressing Enter skips the build. It also creates `backend/.fiab/`, copies an example `config.toml` into it, and starts the backend with editable installs. Details can be found in [Launching](developer/guidelines/launching.md).
+   If the frontend build is missing or out of date, `just dev` asks whether to build it. Answer `y`; pressing Enter skips the build. It also creates `python/backend/.fiab/`, copies an example `config.toml` into it, and starts the backend with editable installs. Details can be found in [Launching](developer/guidelines/launching.md).
 
-3. To create a new plugin, add its store to `backend/.fiab/config.toml`:
+3. To create a new plugin, add its store to `python/backend/.fiab/config.toml`:
 
    ```toml
    [external.plugin_stores.myStore]
-   url = "file://./packages/fiab-plugin-myproduct"
+   url = "file://./../fiab-plugin-myproduct"
    method = "localSingle"
    ```
 
    Stop the backend and run `just dev` again after saving `config.toml`, then install the plugin from the Plugins screen. Plugin development is covered in [Plugins (Developer)](developer/guidelines/plugins.md).
 
-4. Before committing, run the checks described in [Backend Development](../backend/development.md) and [Frontend Development](../frontend/README.md). In short, for backend changes run at the root:
+4. Before committing, run the checks described in [Backend Development](../python/backend/development.md) and [Frontend Development](../frontend/README.md). In short, for backend changes run at the root:
 ```bash
 just val
-uv run --project backend prek
+uv run --project python/workspace prek
 ```
 For frontend changes run in `frontend/`:
 ```bash
@@ -107,7 +107,7 @@ This drops the local database and recreates the environment.
 | | Forecaster / Plugin Dev | Core Dev |
 |---|---|---|
 | Source | Released wheel from PyPI | Git checkout, editable installs |
-| Configuration | `~/.fiab/config.toml` | `backend/.fiab/config.toml` |
+| Configuration | `~/.fiab/config.toml` | `python/backend/.fiab/config.toml` |
 | Plugins | Installed from the UI | Local store with `file://`, optionally editable |
 | Upgrade | `fiab.sh upgrade` | Pull and restart |
 | Reset | `fiab.sh reinstall` | `just dev reinstall` |

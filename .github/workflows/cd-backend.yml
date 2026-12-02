@@ -35,6 +35,8 @@ jobs:
     steps:
       - uses: extractions/setup-just@v3
       - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.23" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
       - uses: actions/setup-node@v6
         with:
           node-version: 24 # keep in sync with frontend/.node-version
@@ -60,18 +62,20 @@ jobs:
           TAG_MAJ=$(majorFromVersion "$TAG")
 
           # build
+          PY_ROOT="python"
           source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
-          pushd backend && patchFiabCoreDep "$TAG_FIABCORE_MAJ" && patchFallbackVersion "$TAG_MAJ" && git add pyproject.toml && popd
+          uv lock --check --project "${PY_ROOT}/backend"
+          pushd "${PY_ROOT}/backend" && patchFiabCoreDep "$TAG_FIABCORE_MAJ" && patchFallbackVersion "$TAG_MAJ" && git add pyproject.toml && popd
           just fiabwheel
-          pushd backend
-          uv export -o pylock.toml --no-emit-workspace --all-extras --no-dev > /dev/null
-          mv pylock.toml ../install/pylock.toml
+          pushd "${PY_ROOT}/backend"
+          uv export --frozen -o pylock.toml --no-emit-project --no-emit-package fiab-core --all-extras --no-dev > /dev/null
+          mv pylock.toml ../../install/pylock.toml
           source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
           popd
 
           # test
-          pushd backend
-          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh -r ../install/pylock.toml
+          pushd "${PY_ROOT}/backend"
+          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh -r ../../install/pylock.toml
           # NOTE cannot be merged with above, pylock must be alone
           uv pip install "fiab-core==${TAG_FIABCORE}" "fiab-plugin-test==${TAG_FIABCORE}" ./dist/*whl
           just test
@@ -80,7 +84,7 @@ jobs:
           popd
 
           # upload
-          uploadPypi "${{ inputs.testpypi }}" 'backend/dist/*'
+          uploadPypi "${{ inputs.testpypi }}" "${PY_ROOT}/backend/dist/*"
 
           # commit & tag
           git add install/pylock.toml

@@ -7,13 +7,13 @@
 default_plugins = ["localPluginTest:single", "localPluginEcmwf:single"]
 
 [external.plugin_stores.localPluginTest]
-url = "-e file://./packages/fiab-plugin-test"
+url = "-e file://./../fiab-plugin-test"
 method = "localSingle"
 
 [external.plugin_stores.localPluginEcmwf]
-url = "-e file://./packages/fiab-plugin-ecmwf"
+url = "-e file://./../fiab-plugin-ecmwf"
 method = "localSingle"
 
 [external.artifact_stores.ecmwf]
-url = "file://./../install/artifacts.json"
+url = "file://./../../install/artifacts.json"
 method = "file"

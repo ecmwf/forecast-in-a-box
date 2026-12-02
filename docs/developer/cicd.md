@@ -1,6 +1,6 @@
 # CI/CD
 
-Workflows are defined in [`.github/workflows/`](../../.github/workflows/). The `ci` workflow runs on pushes to `main` and pull requests that touch its configured paths (`backend/`, `frontend/`, `cli/`, `.github/`, `scripts/cicd/` or `install/`), and can also be started manually. The `cd-*` and `bigtest` workflows are started by hand, except `cd-docker`, which also runs when a release is published.
+Workflows are defined in [`.github/workflows/`](../../.github/workflows/). The `ci` workflow runs on pushes to `main` and pull requests that touch its configured paths (`install/`, `python/`, `frontend/`, `cli/`, `.github/` or `scripts/cicd/`), and can also be started manually. The `cd-*` and `bigtest` workflows are started by hand, except `cd-docker`, which also runs when a release is published.
 
 ## Workflows
 
@@ -40,8 +40,8 @@ The scripts that the workflows call live in [`scripts/cicd/`](../../scripts/cicd
 
 | Check | Command |
 |---|---|
-| Backend validation | `just val` in `backend/`, or `just val` at the root for all packages. |
+| Backend validation | `just val` in `python/backend/`, or `just val` at the root for all packages. |
 | Frontend checks | `npm run check`, then `npm run test:run`, then `npm run build` in `frontend/`. |
 | CLI | `cargo test` in `cli/`. |
 | CI/CD scripts | `just val-cicd-scripts` at the root. |
-| Pre-commit hooks | `uv run prek` at the backend. |
+| Pre-commit hooks | `uv run --project python/workspace prek` at the root. |
