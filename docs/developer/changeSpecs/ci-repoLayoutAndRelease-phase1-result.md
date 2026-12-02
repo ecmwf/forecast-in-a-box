@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented in PR #926, rebased onto `main` as of #933. Validated locally only (macOS/ARM64, plus a partial Linux/arm64 container replay before the rebase); CI has not run on the PR, see "CI fixes" and "Validation" below. Phase 1 is therefore not concluded: the plan's verification item "full `ci.yml` passes" is open, and `UV_NO_PROJECT=1` is still load-bearing in `scripts/cicd/prepareValVenv.sh` and `prepareBuildVenv.sh` (see follow-up 18).
+Implemented in PR #926, brought up to date with `main` as of #933 by a merge commit. Validated locally only (macOS/ARM64 and Linux/arm64, see "Validation"); CI has not run on the PR, see "CI fixes" and "Validation" below. Phase 1 is therefore not concluded: the plan's verification item "full `ci.yml` passes" is open, and `UV_NO_PROJECT=1` is still load-bearing in `scripts/cicd/prepareValVenv.sh` and `prepareBuildVenv.sh` (see follow-up 18).
 
 Companion to:
 - [ci-repoLayoutAndRelease-design.md](ci-repoLayoutAndRelease-design.md)
@@ -14,8 +14,8 @@ Companion to:
 1. A rename-only commit: `backend/` -> `python/backend/`, `backend/packages/fiab-*` -> `python/fiab-*` (pure `git mv`, no content changes, so rename history is preserved).
 2. Packages made standalone, `python/workspace/` metapackage added.
 3. Path, CI/CD and lock updates for the new layout.
-4. Adaptation of files added on `main` in the meantime (see "Rebase onto main").
-5. Release lock, CI and developer-workflow changes (see "Post-rebase changes").
+4. A merge commit with `main`, plus adaptation of files added on `main` in the meantime (see "Merging main").
+5. Release lock, CI and developer-workflow changes (see "Changes after merging main").
 
 ---
 
@@ -33,7 +33,7 @@ Companion to:
 
 3. **Preserving third-party pins in `python/workspace/uv.lock`:**
    - Generating a fresh `uv.lock` from scratch upgraded `mcp` from `1.30.0` to `2.3.0`, which broke `fiab-mcp-server` type checks.
-   - Seeding `python/workspace/uv.lock` from the previous `backend/uv.lock` before running `uv lock` preserved every existing third-party pin; the only delta is `-ecmwf-opendata`, `+fiab-workspace` (see "Rebase onto main", item 3). The same seeding was repeated against `main`'s lock during the rebase, and used for `python/backend/uv.lock`.
+   - Seeding `python/workspace/uv.lock` from the previous `backend/uv.lock` before running `uv lock` preserved every existing third-party pin; the only delta is `-ecmwf-opendata`, `+fiab-workspace` (see "Merging main", item 3). The same seeding was repeated against `main`'s lock when merging `main`, and used for `python/backend/uv.lock`.
 
 4. **`setuptools_scm` `root` in sibling packages:**
    - `python/backend/pyproject.toml` uses `root = "../.."` (repo git root).
@@ -48,9 +48,9 @@ Companion to:
 
 ---
 
-## Rebase onto main
+## Merging main
 
-The branch was rebuilt on top of `main` rather than rebased commit by commit: the rename commit was redone with `git mv` against current `main`, and the remaining commits were cherry-picked. Points worth knowing for anyone repeating this:
+`main` is merged into the branch with a single merge commit. Its tree was not produced by `git merge`: the rename commit was redone with `git mv` on top of current `main`, the original commits were cherry-picked onto it, and the result was recorded as the merge of the previous branch head and `main`. `git show --remerge-diff <merge commit>` shows how it differs from git's automatic merge, i.e. the conflict resolution. Points worth knowing for anyone repeating this:
 
 1. **Files added upstream under `backend/` do not follow a rename.** `git merge-tree` flagged only 4 of the 25 files `main` had added under `backend/` (those under directories that already existed at the merge base). The other 21 (`tests/runner/`, `tests/external/`, `tests/service/`) would have merged silently onto the old `backend/` path. Redoing the `git mv` on top of `main` avoids that by construction; check with `git ls-files backend` (must be empty).
 2. **`exclude-newer` from #923 is two keys.** All packages carry `exclude-newer = "1 day"`; `backend` and the three plugins also carry `exclude-newer-package = { fiab-core = false }`. uv does not inherit `[tool.uv]` from path dependencies, so both keys were added to `python/workspace/pyproject.toml`. Neither can be hoisted to a root `uv.toml` (project commands do not read an ancestor `uv.toml`) and `exclude-newer-package` has no environment variable equivalent.
@@ -59,7 +59,7 @@ The branch was rebuilt on top of `main` rather than rebased commit by commit: th
 5. `python/backend/tests/runner/supervisor.py` (#933) located `fiab-plugin-test` via `<backend>/packages/`; now `<backend>/../fiab-plugin-test`.
 6. `python/backend/packages/.gitignore` was a leftover with no directory to ignore; removed.
 
-## Post-rebase changes
+## Changes after merging main
 
 ### Release lock provenance (`install/pylock.toml`)
 
@@ -128,7 +128,7 @@ Ordered roughly by priority.
 14. **Leftovers.** `sed`-stripping of `[tool.uv.sources]`/`[tool.uv.workspace]` in `deployment/ewc/Dockerfile` and `DockerfileMARSRocky` is now a no-op; `mkdir packagesDist` in `cd-core.yml`/`cd-plugins.yml` is a stale name; `PY_ROOT="python"` is inline shell (five places in `ci.yml`, `cd-backend.yml`, `cd-core.yml`, `cd-plugins.yml`) instead of an `env:` block; root `just val` globs `python/fiab-*` and would skip a package with another prefix; `prepareValVenv.sh` exports `UV_PROJECT_ENVIRONMENT` pointing at `buildVenv` while using `valVenv`; `deployment/v2/Dockerfile-dev` hardcodes `UV_PROJECT=/home/fiab/python/workspace`.
 15. **Committing PEP 723 script lockfiles** (`uv lock --script`) would make the script checks reproducible; not needed once `UV_FROZEN` no longer leaks.
 16. **Explore a committed direnv `.envrc` for developer experience.** It could export `UV_PROJECT` and `PATH_add python/workspace/.venv/bin`, so plain `uv run`, `pytest`, `ty` and console scripts (such as the `fiab` CLI planned in A2) work in any shell inside the repo without `just`. Opt-in per developer (`direnv allow`); the justfile exports stay as the baseline that works without it. Points to settle: whether to also create the venv on entry (`uv sync` is slow with `--extra runtime`), interaction with the `FIAB_ROOT`/`.fiab` defaults of `just dev`, and keeping it free of anything CI depends on. Activating the venv manually is the no-tool alternative, but does not help bare `uv run`.
-17. **Ignored build artefacts survive branch switches.** Switching from this branch to an older one leaves ignored files (`.venv`, `__pycache__`, `_version.py`, `.fiab`, the `static` symlink) under `python/`, and switching back leaves them under `backend/`. Worth a line in the PR description for other developers, along with `just clean` and removing the leftover (untracked) `backend/` directory after switching to this branch. The same leftovers made `git mv backend python/backend` nest into `python/backend/backend` when redoing the rename in a used checkout, which is why the rebase was done in a fresh worktree.
+17. **Ignored build artefacts survive branch switches.** Switching from this branch to an older one leaves ignored files (`.venv`, `__pycache__`, `_version.py`, `.fiab`, the `static` symlink) under `python/`, and switching back leaves them under `backend/`. Worth a line in the PR description for other developers, along with `just clean` and removing the leftover (untracked) `backend/` directory after switching to this branch. The same leftovers made `git mv backend python/backend` nest into `python/backend/backend` when redoing the rename in a used checkout, which is why the merge was prepared in a fresh worktree.
 18. **CD validation venv vs justfile `UV_PROJECT`.** CD relies on `UV_NO_PROJECT=1` taking precedence over the justfile export. When the plan's next step removes `UV_NO_PROJECT=1` from `scripts/cicd`, CD must set `UV_PROJECT` (or use `--active`) explicitly, otherwise `just test` in CD would sync the workspace venv instead of testing the built wheels.
 19. **Updating the lock files must not rely on developer memory.** Any dependency edit now needs `uv lock` in both `python/workspace` and `python/backend` (seeded consistently, see 5), and `just val` only detects a stale lock after the fact; it does not fix it, and nothing runs it before push. Two locks to remember is worse than the one before this PR. Options to evaluate, possibly combined:
     - a single `just lock` recipe that updates both locks in the right order (workspace first, then backend reusing its pins), so there is one command to remember;
@@ -142,21 +142,33 @@ Ordered roughly by priority.
 23. **Split `python/backend/development.md`** (review comment on `AGENTS.md`): backend-specific rules vs rules for all Python packages, the latter one level up in `python/`.
 24. **Release tags: keep `v`/`c`/`p`** (review comment on the design, answers OQ5): the reviewer expects the per-component tags to remain necessary for standalone version management, which matches the plan's default. Record it as the OQ5 decision.
 25. **Answer the open review threads on #926.** All 13 threads from the approving review are unresolved. Mapping: metapackage dev group / `pymetkit` -> 6; root `.gitignore` entries -> 13; splitting `development.md` -> 23; `cd-backend.yml` export flags -> "Release lock provenance" and 10; dropping `UV_NO_PROJECT=1` -> Status, 18 and 22; `{v,c,p}` tags -> 24; locally runnable CD scripts -> 22; leaked worktree paths and commit hashes -> removed here, rule in 12; keeping the metapackage pyproject in sync -> 6; `mcp` bound -> 7; `setuptools_scm` -> 8; "does this conclude Phase 1" -> Status (no); `python/workspace/` placement -> no action.
+26. **`cd-core` fails at `fiab-core`'s `just val`.** The PEP 723 script checks from #898 call `uv python find --script`, which uv rejects under the `UV_NO_PROJECT=1` set by `prepareValVenv.sh` (`the argument '--script <SCRIPT>' cannot be used with '--no-project'`, on uv 0.12.23 and 0.13.12 alike). Pre-existing on `main`: #898 landed after the last core release (`c7.0.0.0`), so the next core release fails regardless of this PR. Fix either in the justfile (unset `UV_NO_PROJECT` for that call) or by dropping `UV_NO_PROJECT=1` from the CD scripts (18, 22).
 
 ## Validation
 
-### After rebase onto main
+### Final branch state (after merging main)
 
-Fresh worktree, macOS/ARM64, uv 0.12.23, Python 3.13, replaying the `ci.yml` steps as they are after the CI fixes (`--frozen` on sync and prek only):
-- `uv sync --frozen --extra runtime` in `python/workspace`, then `uv run --frozen prek --all-files`: passed.
-- `just val`: passed. Both `uv lock --check` calls pass; `fiab-core` 415 unit tests plus types conformance (83 valid / 57 invalid cases), `fiab-mcp-server`, `fiab-plugin-demo` (21), `fiab-plugin-ecmwf` (766 unit, 310 runtime), `fiab-plugin-test` (27), backend 850 unit and 53 integration tests.
-- `cd-backend` export sequence run locally with `UV_NO_PROJECT=1` and a patched `fiab-core` constraint: lock check passes, frozen export produces the package set described above.
+Run on the final code of the branch (everything up to the follow-ups 20-25 commit; later commits only touch this document), from a fresh checkout, uv 0.12.23.
 
-After the justfile `UV_PROJECT` change (made after the run above): `just val` in `python/fiab-plugin-test` and `python/fiab-mcp-server` invoked from their own directories with `UV_PROJECT` unset passed, `just test-service --help` in `python/backend` resolved, no per-package `.venv` was created, and the root `just val` lock checks passed. The full suite was not re-run.
+macOS/ARM64, the `ci.yml` `macos` job replayed verbatim for each matrix entry (3.11, 3.12, 3.13):
+- `uv sync --frozen --extra runtime --python <v>` and `uv run --frozen prek --all-files` in `python/workspace`, then root `just val`: passed in all three cells, and prek left the tree unmodified. Both `uv lock --check` calls pass; `fiab-core` 415 unit tests plus types conformance (83 valid / 57 invalid cases), `fiab-mcp-server`, `fiab-plugin-demo`, `fiab-plugin-ecmwf`, `fiab-plugin-test`, backend 850 unit and 53 integration tests.
+- Every cell ended up running on Python 3.13, confirming follow-up 2.
+- `just test-service` in `python/backend`: passed (`platform_status` and the health audit).
+- `just dev`: frontend built, backend started, `/api/v1/status` reported all components up and `plugins: ok`, i.e. `localPluginTest`/`localPluginEcmwf` and the artifact catalog loaded via the new relative paths in `example_dev_config.toml`.
+- The `cd-artifacts_update.yml` check command, run from the repo root with the in-tree `fiab-core`: passed.
 
-Not covered: Linux/amd64, Python 3.11/3.12, the frontend and cli jobs, the backend wheel build, a `just test-service` run, and any actual CI run.
+Linux/arm64 (Debian bookworm container, node 24, uv 0.12.23), fresh clone per job:
+- `frontend` and `cicd-scripts` jobs replayed verbatim: passed.
+- `ubuntu` job: `uv sync --frozen --extra runtime` installed cleanly from the committed lock (Python 3.12, with GDAL headers added so `fiona`/`cartopy` could build from sdist; there are no Linux/arm64 wheels for them), prek passed, the `static/index.html` step ran, and `just val` passed the lock checks and the `fiab-core` and `fiab-mcp-server` suites before the container ran out of disk. The rest of `just val` is the same command sequence that passed on macOS.
+- `cd-backend` dry run (the workflow script with clone, upload, commit, tag and push removed): `uv lock --check --project python/backend`, `patchFiabCoreDep`, the frontend and wheel build, and the frozen export passed. The export has the same 140 packages and versions as the committed `install/pylock.toml`, except `dnspython` 2.8.0 -> 2.9.2 and the formatting differences described in "Release lock provenance". The test stage stopped at the `fiona` sdist build (arm64 only, see above).
+- `cd-core` dry run: the `fiab-core` wheel build passed; its `just val` runs in the CD `valVenv` without syncing `python/workspace`, which confirms `UV_NO_PROJECT=1` taking precedence over the justfile `UV_PROJECT` in CD. It then fails at the PEP 723 script checks, see follow-up 26 (pre-existing on `main`).
+- `cd-plugins` dry run: the `fiab-plugin-ecmwf` wheel build passed; the test stage stopped at the `fiona` sdist build (arm64 only).
 
-### Before rebase (on the original base)
+Static checks only: every `COPY` source in `deployment/ewc/Dockerfile`, `DockerfileMARSRocky` and `deployment/v2/Dockerfile-dev` exists (apart from the build output `frontend/dist`); the `bigtest.yml` working directory exists. The release image built by `cd-docker.yml` does not use any file changed here.
+
+Not covered: Linux/amd64 (the platform of the GitHub-hosted `ubuntu` job and the CD workflows), the CD test stages after the build and export, `fiab-plugin-test`/`fiab-plugin-demo` in CD, the `cli` job (no changes under `cli/`), Docker image builds, `bigtest.yml`, and any actual CI run.
+
+### Before merging main (on the original base)
 
 - `uv run --project python/workspace prek --all-files`: passed (YAML, large-files, merge-conflict, `ruff check`, `ruff format`).
 - Workspace `ty check` + unit tests across all 6 packages: passed (`backend`: 849 unit tests; `fiab-plugin-test`: 27 tests; plus `fiab-core`, `fiab-mcp-server`, `fiab-plugin-demo`, `fiab-plugin-ecmwf`).
