@@ -140,7 +140,7 @@ function SubmitRunForm({
     () => fable.environment ?? createDefaultEnvironment(),
   )
   const [error, setError] = useState<string | null>(null)
-  // Send null when empty: a saved empty spec pins cascade_infra to localProcess.
+  // An untouched section saves no environment, so the server's defaults apply.
   const submittedEnvironment = isDefaultEnvironment(environment)
     ? null
     : environment
