@@ -519,14 +519,14 @@ def _build_intrinsic_glyphs(glyph_key: str | None) -> list[IntrinsicGlyphRespons
 
 def _row_to_global_response(row: global_db.GlobalGlyphRecord) -> GlobalGlyphResponse:
     return GlobalGlyphResponse(
-        global_glyph_id=GlobalGlyphId(str(row.global_glyph_id)),  # ty:ignore[invalid-argument-type]
-        key=str(row.key),
-        value=str(row.value),
-        public=bool(row.public),
-        overriddable=bool(row.overriddable) if row.overriddable is not None else None,
-        created_by=str(row.created_by),
-        created_at=str(row.created_at),
-        updated_at=str(row.updated_at),
+        global_glyph_id=row.global_glyph_id,
+        key=row.key,
+        value=row.value,
+        public=row.public,
+        overriddable=row.overriddable,
+        created_by=row.created_by,
+        created_at=value_dt2str(row.created_at),
+        updated_at=value_dt2str(row.updated_at),
     )
 
 

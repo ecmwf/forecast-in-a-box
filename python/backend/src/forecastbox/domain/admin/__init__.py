@@ -26,7 +26,7 @@ import httpx
 from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.utility.config import fiab_home
 from forecastbox.utility.http_pools import HttpProfile, get_async
-from forecastbox.utility.time import current_time
+from forecastbox.utility.time import current_time, from_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ def get_local_release() -> tuple[datetime, Release]:
     dt_str, release_str = parts
 
     try:
-        dt_obj = datetime.fromtimestamp(int(dt_str))
+        dt_obj = from_timestamp(int(dt_str))
     except Exception as e:
         raise LocalReleaseUnavailable(f"Failure to parse datetime. {dt_str[:32]}, {repr(e)}")
     release_obj = Release.from_string(release_str)

@@ -42,7 +42,7 @@ from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.concurrency.synchronization import timed_acquire
 from forecastbox.utility.config import ConcurrentPools
 from forecastbox.utility.pagination import PaginationSpec
-from forecastbox.utility.time import current_time
+from forecastbox.utility.time import current_time, value_dt2str
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +346,7 @@ async def get_next_run(auth_context: AuthContext, experiment_id: ExperimentDefin
     )
     if next_entry is None:
         return "not scheduled currently"
-    return str(next_entry.scheduled_at)
+    return value_dt2str(next_entry.scheduled_at)
 
 
 async def get_schedule_runs(

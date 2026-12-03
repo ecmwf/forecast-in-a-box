@@ -2,7 +2,7 @@ import json
 import re
 import tempfile
 from collections.abc import AsyncGenerator
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -89,7 +89,7 @@ def test_get_local_release(mock_get_lock_timestamp: MagicMock) -> None:
     # Test case: valid timestamp and release string
     mock_get_lock_timestamp.return_value = "1761908420:v0.1.0"
     dt, release = get_local_release()
-    assert dt == datetime.fromtimestamp(int("1761908420"))
+    assert dt == datetime.fromtimestamp(1761908420, UTC)
     assert release == Release(0, 1, 0)
 
     # Test case: empty file (get_lock_timestamp returns empty string)

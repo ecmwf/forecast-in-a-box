@@ -309,8 +309,8 @@ async def list_experiment_runs(
             run_id=RunId(str(ex.run_id)),  # ty:ignore[invalid-argument-type]
             attempt_count=ex.attempt_count,
             status=cast(str, ex.status),
-            created_at=str(ex.created_at),
-            updated_at=str(ex.updated_at),
+            created_at=value_dt2str(ex.created_at),
+            updated_at=value_dt2str(ex.updated_at),
             experiment_context=ex.experiment_context,
         )
         for ex in executions
