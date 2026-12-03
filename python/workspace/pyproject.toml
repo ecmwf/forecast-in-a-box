@@ -6,7 +6,6 @@ requires-python = ">=3.11,<3.15"
 dependencies = [
     "forecast-in-a-box",
     "fiab-core",
-    "fiab-plugin-demo",
     "fiab-plugin-ecmwf",
     "fiab-plugin-test",
 ]
@@ -46,6 +45,5 @@ exclude-newer-package = { fiab-core = false }
 [tool.uv.sources]
 forecast-in-a-box = { path = "../backend", editable = true }
 fiab-core = { path = "../fiab-core", editable = true }
-fiab-plugin-demo = { path = "../fiab-plugin-demo", editable = true }
 fiab-plugin-ecmwf = { path = "../fiab-plugin-ecmwf", editable = true }
 fiab-plugin-test = { path = "../fiab-plugin-test", editable = true }
