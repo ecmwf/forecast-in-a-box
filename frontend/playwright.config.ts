@@ -39,6 +39,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev:mock',
     port,
+    // Own cache: sharing node_modules/.vite with `npm run dev` hits Vite's lock.
+    env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
   },
