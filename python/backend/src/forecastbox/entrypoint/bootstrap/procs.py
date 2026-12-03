@@ -53,7 +53,13 @@ def previous_cleanup() -> None:
         # NOTE FIAB_ROOT is always expected -- provided by fiab.sh/just dev. Better
         # to be cautious and fully reject in its absence -- that is just any other
         # python process launched from same venv, no need to investigate/kill/warn
-        return path_resolve(Path(env_root)) == fiab_config.fiab_home if env_root else False
+        if not env_root:
+            return False
+        # NOTE a relative FIAB_ROOT is relative to the cwd of the other process, not ours
+        root = Path(env_root).expanduser()
+        if not root.is_absolute():
+            root = Path(p.cwd()) / root
+        return path_resolve(root) == fiab_config.fiab_home
 
     def filtering(p: psutil.Process) -> bool:
         try:
