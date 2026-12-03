@@ -68,6 +68,11 @@ jobs:
           pushd "${PY_ROOT}/backend" && patchFiabCoreDep "$TAG_FIABCORE_MAJ" && patchFallbackVersion "$TAG_MAJ" && git add pyproject.toml && popd
           just fiabwheel
           pushd "${PY_ROOT}/backend"
+          # NOTE we want to replace this with something like
+          # uv export -o pylock.toml --no-emit-project --no-dev --no-sources
+          # once we migrate out of the workspace. The --no-sources would drop the fiab-core being local+editable, and include the
+          # pyproject-constraints. *However*, it is exclusive with --frozen, meaning the lock gets mutated, undesirably. So
+          # requires a git restore right after, etc
           uv export --frozen -o pylock.toml --no-emit-project --no-emit-package fiab-core --all-extras --no-dev > /dev/null
           mv pylock.toml ../../install/pylock.toml
           source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
