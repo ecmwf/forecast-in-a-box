@@ -30,9 +30,8 @@ with `strftime`, instead use `utility.time.value_dt2str`, etc."
 * current time / timestamps:
   * `routes/admin.py:89` -- `datetime.now(timezone.utc)` instead of `current_time(...)`,
   * `domain/admin/__init__.py:93` -- `datetime.fromtimestamp(...)` (naive, local tz) instead of
-    `utility.time.from_timestamp`,
-  * `entrypoint/bootstrap/config.py:30` -- `dt.datetime.now().strftime(...)` for the log directory prefix (low
-    priority; a dedicated helper in `utility/time.py` would make it consistent).
+    `utility.time.from_timestamp` -- however, be careful with this one! Consult how scripts/fiab.sh creates this pylock.toml.timestamp file -- these must work together!
+  * `entrypoint/bootstrap/config.py:30` -- `dt.datetime.now().strftime(...)` for the log directory prefix (create a dedicated helper in `utility/time.py` to make it consistent).
 
 ---
 
@@ -165,19 +164,3 @@ contrasts.
   route module docstrings, `domain/blueprint/service.py`, `domain/glyphs/*`, `domain/lens/manager.py`,
   `domain/run/{compile,detail,service}.py`, `schemata/blueprint.py`.
 * trivial bug: `routes/run.py:566` -- `logger.info("will fetch logs for {spec=}")` lacks the `f` prefix.
-
----
-
-## 17. Typing nits
-
-**Guideline**: "use `ty:ignore` comment"; "do not use annotation-as-string unless necessary".
-
-**Breach** (mechanical, low priority):
-* `# type: ignore[...]` is used in ~45 places instead of `ty:ignore` (find with `rg "# type: ignore" backend/src/forecastbox`),
-  heaviest in `domain/auth/db.py`, `domain/run/service.py`, `utility/rsjf/from_pydantic.py`, `routes/admin.py`.
-  Several of them (`domain/auth/db.py`, `routes/admin.py`) disappear with the fix from section 5.
-* `domain/admin/__init__.py:43` -- `-> "Release"` should be `-> Self`.
-* `domain/run/service.py::_poll_and_update_once` -- `getattr(execution, "cascade_proc", None)` on a `RunRecord` that
-  has the field; use the attribute directly.
-* `domain/run/compile.py` imports the private `_fluentName_to_taskId` from `domain/run/detail.py`; make it public or
-  move it.

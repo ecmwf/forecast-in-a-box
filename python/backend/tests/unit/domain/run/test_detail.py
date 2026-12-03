@@ -17,7 +17,6 @@ from fiab_core.fable import BlockInstanceId
 from forecastbox.domain.run.detail import (
     CompilationDetail,
     TaskDetail,
-    _fluentName_to_taskId,
     fluentNode_to_detail,
     retrieve_compilation_detail,
     store_compilation_detail,

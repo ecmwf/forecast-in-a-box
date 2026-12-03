@@ -19,6 +19,7 @@ import logging
 import os
 from datetime import datetime
 from pathlib import Path
+from typing import Self
 
 import httpx
 
@@ -43,7 +44,7 @@ class Release:
     patch: int
 
     @classmethod
-    def from_string(cls, release_string: str) -> "Release":
+    def from_string(cls, release_string: str) -> Self:
         cleaned_string = release_string.lstrip("vd")
         try:
             # NOTE there may be a .devXX suffix etc when doing a local work, but we dont care
