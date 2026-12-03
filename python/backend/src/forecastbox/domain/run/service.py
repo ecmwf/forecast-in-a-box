@@ -338,7 +338,7 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
     # completed → assume all outputs are available while the same gateway process is active;
     # failed → only those with a locally cached value.
     raw_outputs = execution.outputs
-    stored_cascade_proc = getattr(execution, "cascade_proc", None)
+    stored_cascade_proc = execution.cascade_proc
     available_task_ids: list[TaskId] | None
     lost_task_ids: dict[TaskId, str] = {}
     if status == "completed":

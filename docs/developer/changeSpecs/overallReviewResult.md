@@ -12,30 +12,6 @@ Each section below is meant to be a self-contained task. Sections are roughly or
 
 ---
 
-## 10. Datetime handling bypassing `utility.time`
-
-**Guideline**: "prefer existing code in `utility` submodules ... don't manually convert `datetime` objects to string
-with `strftime`, instead use `utility.time.value_dt2str`, etc."
-
-**Breach**:
-* string conversion via `str()`/`isoformat()` instead of `value_dt2str`:
-  * `routes/blueprint.py::_row_to_global_response` -- `created_at=str(row.created_at)`, `updated_at=str(row.updated_at)`
-    (and the redundant `str()`/`bool()` casts on already-typed record fields),
-  * `routes/experiment.py::list_experiment_runs` -- `created_at=str(ex.created_at)`, `updated_at=str(ex.updated_at)`,
-  * `domain/experiment/service.py::get_next_run` -- `return str(next_entry.scheduled_at)`,
-  * `domain/experiment/scheduling/background.py:76` -- `runnable.scheduled_at.isoformat()`.
-  Fix all by utilizing the `value_dt2str`. For the cases where the field is consumed by frontend/clients, this is a safe change.
-  For the cases where the field is consumed by backend itself (notably the `get_next_run`, `experiment_context`, verify that
-  the consumer is safe / fix it accordingly.
-* current time / timestamps:
-  * `routes/admin.py:89` -- `datetime.now(timezone.utc)` instead of `current_time(...)`,
-  * `domain/admin/__init__.py:93` -- `datetime.fromtimestamp(...)` (naive, local tz) instead of
-    `utility.time.from_timestamp`,
-  * `entrypoint/bootstrap/config.py:30` -- `dt.datetime.now().strftime(...)` for the log directory prefix (low
-    priority; a dedicated helper in `utility/time.py` would make it consistent).
-
----
-
 ## 11. Route contracts not materialized as pydantic classes
 
 **Guideline** (`routes/__init__.py`): "the contract is always materialized as a dedicated self-contained pydantic class";
@@ -165,19 +141,3 @@ contrasts.
   route module docstrings, `domain/blueprint/service.py`, `domain/glyphs/*`, `domain/lens/manager.py`,
   `domain/run/{compile,detail,service}.py`, `schemata/blueprint.py`.
 * trivial bug: `routes/run.py:566` -- `logger.info("will fetch logs for {spec=}")` lacks the `f` prefix.
-
----
-
-## 17. Typing nits
-
-**Guideline**: "use `ty:ignore` comment"; "do not use annotation-as-string unless necessary".
-
-**Breach** (mechanical, low priority):
-* `# type: ignore[...]` is used in ~45 places instead of `ty:ignore` (find with `rg "# type: ignore" backend/src/forecastbox`),
-  heaviest in `domain/auth/db.py`, `domain/run/service.py`, `utility/rsjf/from_pydantic.py`, `routes/admin.py`.
-  Several of them (`domain/auth/db.py`, `routes/admin.py`) disappear with the fix from section 5.
-* `domain/admin/__init__.py:43` -- `-> "Release"` should be `-> Self`.
-* `domain/run/service.py::_poll_and_update_once` -- `getattr(execution, "cascade_proc", None)` on a `RunRecord` that
-  has the field; use the attribute directly.
-* `domain/run/compile.py` imports the private `_fluentName_to_taskId` from `domain/run/detail.py`; make it public or
-  move it.

@@ -55,6 +55,7 @@ def test_poll_and_update_requests_detailed_report_and_translates_to_block_ids() 
         error=None,
         progress=None,
         cascade_job_id="job-1",
+        cascade_proc=None,
         outputs=None,
         compiler_runtime_context={},
     )
@@ -100,6 +101,7 @@ def test_poll_and_update_disables_detailed_report_when_cache_misses() -> None:
         error=None,
         progress=None,
         cascade_job_id="job-1",
+        cascade_proc=None,
         outputs=None,
         compiler_runtime_context={},
     )
@@ -142,6 +144,7 @@ def test_poll_and_update_returns_empty_detailed_fields_for_completed_runs() -> N
         error=None,
         progress="100.00",
         cascade_job_id="job-1",
+        cascade_proc=None,
         outputs={"outputs": {"task-a": {"mime_type": "application/json", "original_block": "block-a"}}},
         compiler_runtime_context={},
     )
@@ -166,6 +169,7 @@ async def test_get_run_asks_for_detailed_report_while_list_runs_does_not() -> No
         error=None,
         progress=None,
         cascade_job_id="job-1",
+        cascade_proc=None,
         outputs=None,
         compiler_runtime_context={},
     )

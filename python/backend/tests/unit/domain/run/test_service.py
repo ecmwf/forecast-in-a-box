@@ -19,6 +19,7 @@ def test_get_characteristic_of_output_returns_declared_mime() -> None:
         RunRecord,
         SimpleNamespace(
             run_id="run-1",
+            cascade_proc=None,
             outputs=RunOutputs(
                 outputs={
                     TaskId("task-a"): RunOutputCharacteristic(
@@ -42,6 +43,7 @@ def test_get_characteristic_of_output_rejects_unknown_task() -> None:
         RunRecord,
         SimpleNamespace(
             run_id="run-1",
+            cascade_proc=None,
             outputs=RunOutputs(
                 outputs={
                     TaskId("task-a"): RunOutputCharacteristic(
@@ -78,6 +80,7 @@ def _make_running_execution(outputs: RunOutputs | None) -> SimpleNamespace:
         error=None,
         progress=None,
         cascade_job_id="job-1",
+        cascade_proc=None,
         outputs=outputs.model_dump() if outputs is not None else None,
         compiler_runtime_context={},
     )
@@ -254,6 +257,7 @@ def test_poll_and_update_failed_job_exposes_cached_values_as_available() -> None
             error="evicted from gateway",
             progress=None,
             cascade_job_id="job-1",
+            cascade_proc=None,
             outputs=outputs.model_dump(),
             compiler_runtime_context={},
         ),

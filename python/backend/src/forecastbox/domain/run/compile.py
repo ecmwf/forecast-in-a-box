@@ -31,7 +31,7 @@ from forecastbox.domain.glyphs.intrinsic import AvailableIntrinsicGlyphs, get_va
 from forecastbox.domain.glyphs.resolution import ExtractedGlyphs, extract_glyphs, merge_glyph_values, resolve_configurations
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.run.cascade import ExecutionSpecification, RawCascadeJob, RunOutputCharacteristic, RunOutputs
-from forecastbox.domain.run.detail import CompilationDetail, TaskDetail, _fluentName_to_taskId, fluentNode_to_detail
+from forecastbox.domain.run.detail import CompilationDetail, TaskDetail, fluentName_to_taskId, fluentNode_to_detail
 from forecastbox.domain.run.types import RunId
 from forecastbox.utility.graph import topological_order
 from forecastbox.utility.time import value_dt2str
@@ -192,7 +192,7 @@ def compile_builder(blueprint: BlueprintBuilder, glyph_values: dict[str, str]) -
             block_graph = action_lookup[blockId].graph()
 
             sink_tasks.update(
-                _fluentName_to_taskId(node.name)
+                fluentName_to_taskId(node.name)
                 for node in block_graph.sinks
                 if not node.name.startswith("run_as_earthkit")  # TODO this may not be relevant anymore -- verify on real workflows
             )

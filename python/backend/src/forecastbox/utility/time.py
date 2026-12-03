@@ -43,6 +43,11 @@ def current_time(reason: TimeQueryReason) -> datetime:
     return datetime.now(UTC)
 
 
+def log_directory_timestamp() -> str:
+    """Return the current time formatted as a prefix for log directory names."""
+    return current_time("dbref").strftime("%Y-%m-%dT%H")
+
+
 def get_sleepable_difference(current: datetime, target: datetime) -> float:
     """Return the time in seconds between two datetimes, preserving fractions of a second."""
     return (target - current).total_seconds()

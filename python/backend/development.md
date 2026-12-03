@@ -14,7 +14,7 @@
 # General Code Guidelines
 * always use type annotations -- it is enforced
   * when working with a package with insufficient typing coverage like sqlalchemy, use `ty:ignore` comment
-  * when `ty` is not powerful enough, use `ty:ignore `
+  * when `ty` is not powerful enough, use `ty:ignore`, ideally with narrow spec such as `ty:ignore[invalid-argument-type]`
   * use `typing.cast` when the code logic is implicitly erasing the type information
   * do not use annotation-as-string unless necessary -- that is, prefer `f: TypeExpression` instead of `f: "TypeExpression"`
 * prioritize using pydantic BaseModel or dataclasses.dataclass object for capturing contracts and interfaces

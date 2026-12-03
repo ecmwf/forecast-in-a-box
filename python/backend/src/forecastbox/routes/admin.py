@@ -16,7 +16,6 @@ Contains many varied utility routes related to user management, releases, versio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from functools import partial
 from typing import Literal, TypeVar
 
@@ -43,6 +42,7 @@ from forecastbox.utility.config import (
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.rsjf import ExportedSchemas, FormDefinition, from_pydantic
+from forecastbox.utility.time import current_time
 
 PREFIX = f"{ROUTE_PREFIX}/admin"
 
@@ -104,7 +104,7 @@ async def get_release_status(admin: UserRead | None = Depends(get_admin_user)) -
     except (ReleaseUnavailable, InvalidRelease) as e:
         raise HTTPException(status_code=502, detail=str(e))
 
-    local_release_age_days = (datetime.now(timezone.utc) - local_dt.astimezone(timezone.utc)).days
+    local_release_age_days = (current_time("liveness") - local_dt).days
 
     return GetReleaseStatusResponse(
         local_release=local_release,

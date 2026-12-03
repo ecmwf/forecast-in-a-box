@@ -1,7 +1,6 @@
 """Config related utilities"""
 
 import copy
-import datetime as dt
 import json
 import logging
 import logging.config
@@ -13,6 +12,7 @@ import pydantic
 from cascade.executor.config import logging_config
 
 from forecastbox.utility.config import BACKEND_LOG_DIRECTORY_ENV, FIABConfig
+from forecastbox.utility.time import log_directory_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ def init_logging_base(config: FIABConfig) -> str:
     # persisted
     startup_params = getattr(config.cascade.gateway, "startup_params", None)
     cascade_logging_base = None if startup_params is None else startup_params.cascade_logging_base
-    timestamp = dt.datetime.now().strftime("%Y-%m-%dT%H")
+    timestamp = log_directory_timestamp()
     # NOTE we dont use TemporaryDirectory because we dont want automated cleanup (and
     # older pythons dont support delete=False param)
     if cascade_logging_base is None:

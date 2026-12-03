@@ -20,7 +20,7 @@ from forecastbox.domain.experiment.scheduling.job_utils import experiment2runnab
 from forecastbox.domain.run.service import submit_run_sync
 from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.utility.auth import AuthContext
-from forecastbox.utility.time import current_time, get_sleepable_difference
+from forecastbox.utility.time import current_time, get_sleepable_difference, value_dt2str
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ def schedule_due_experiments(now: dt.datetime, stop_event: threading.Event) -> f
                     experiment_id=experiment_id,
                     experiment_version=exp_def.version,
                     compiler_runtime_context=runnable.compiler_runtime_context,
-                    experiment_context=f"scheduled_at={runnable.scheduled_at.isoformat()}",
+                    experiment_context=f"scheduled_at={value_dt2str(runnable.scheduled_at)}",
                 )
                 if exec_result.t is not None:
                     logger.debug(f"Execution {exec_result.t.run_id} submitted for experiment {experiment_id}")
