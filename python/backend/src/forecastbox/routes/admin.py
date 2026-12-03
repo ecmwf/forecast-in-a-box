@@ -146,7 +146,10 @@ async def get_settings(admin: UserRead | None = Depends(get_admin_user)) -> Expo
     return settings.to_rjsf().export_all()
 
 
-@router.patch("/settings", response_class=HTMLResponse)
+# TODO rework/rethink, this does not play along nicely with the concurrent object modifications etc
+# NOTE it would be tempting to move this to utility/config.py as it is more like domain logic than a plain route,
+# but since the code is currently risky/racey, we prefer to keep it obscured here
+@router.patch("/settings", response_class=HTMLResponse, deprecated=True)
 async def update_settings(settings: ExposedSettings, admin: UserRead | None = Depends(get_admin_user)) -> HTMLResponse:
     """Update settings"""
 

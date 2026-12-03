@@ -50,6 +50,8 @@ Documented here so they are not re-investigated:
   inline (see the review result for the cases that do).
 - **`domain/notification/service.py` holding the event loop** -- explicitly sanctioned by the
   concurrency guideline.
+- **`routes/admin/.py` mutating shared object** -- mutations of the `config` object via this route,
+  while unwelcome, is currently acknowledged, and the corresponding route is marked deprecated
 
 ## Known items tracked elsewhere
 
