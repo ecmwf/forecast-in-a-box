@@ -27,11 +27,19 @@ from pydantic import UUID4
 from forecastbox.domain.admin import Release, get_local_release, get_most_recent_release, get_pylock, mark_release, save_pylock
 from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.domain.auth.db import delete_user_by_id, get_user_by_id, list_users, patch_user_by_id, update_user_by_id
-from forecastbox.domain.auth.users import UserRead, UserUpdate, current_active_user
+from forecastbox.domain.auth.users import UserRead, UserUpdate, get_admin_user
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
 from forecastbox.domain.maintenance.garbage_collector import trigger_cleanup
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
-from forecastbox.utility.config import ROUTE_PREFIX, BackendSettings, CascadeSettings, ConcurrentPools, ExternalServicesSettings, config
+from forecastbox.utility.config import (
+    ROUTE_PREFIX,
+    BackendSettings,
+    CascadeSettings,
+    ConcurrentPools,
+    ExternalServicesSettings,
+    config,
+    update_config_sections,
+)
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.rsjf import ExportedSchemas, FormDefinition, from_pydantic
@@ -39,15 +47,6 @@ from forecastbox.utility.rsjf import ExportedSchemas, FormDefinition, from_pydan
 PREFIX = f"{ROUTE_PREFIX}/admin"
 
 logger = logging.getLogger(__name__)
-
-
-def get_admin_user(user: UserRead | None = Depends(current_active_user)) -> UserRead | None:
-    """Dependency to get the current active user."""
-    if config.auth.passthrough:
-        return user
-    if user is None or not user.is_superuser:
-        raise HTTPException(status_code=403, detail="Not an admin user")
-    return user
 
 
 _T = TypeVar("_T")
@@ -147,20 +146,12 @@ async def get_settings(admin: UserRead | None = Depends(get_admin_user)) -> Expo
 
 
 # TODO rework/rethink, this does not play along nicely with the concurrent object modifications etc
-# NOTE it would be tempting to move this to utility/config.py as it is more like domain logic than a plain route,
-# but since the code is currently risky/racey, we prefer to keep it obscured here
 @router.patch("/settings", response_class=HTMLResponse, deprecated=True)
 async def update_settings(settings: ExposedSettings, admin: UserRead | None = Depends(get_admin_user)) -> HTMLResponse:
     """Update settings"""
 
-    def update(old: FiabBaseModel, new: FiabBaseModel) -> None:
-        for key, val in new.model_dump().items():
-            setattr(old, key, val)
-
     try:
-        update(config.backend, settings.backend)
-        update(config.external, settings.external)
-        update(config.cascade, settings.cascade)
+        update_config_sections(config, settings.backend, settings.external, settings.cascade)
     except Exception as e:
         return HTMLResponse(content=str(e), status_code=500)
 

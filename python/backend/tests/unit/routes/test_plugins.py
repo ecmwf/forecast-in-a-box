@@ -134,16 +134,16 @@ _REMOTE_INFO = PluginRemoteInfo(version="1.2.0")
 
 @pytest.fixture(autouse=True)
 def mock_http_pool() -> Iterator[None]:
-    with patch("forecastbox.routes.plugins.get_async", return_value=MagicMock(spec=httpx.AsyncClient)):
+    with patch("forecastbox.domain.plugin.templates.get_async", return_value=MagicMock(spec=httpx.AsyncClient)):
         yield
 
 
 def _patch_versions(versions: list[str]) -> PatchType:
-    return patch("forecastbox.routes.plugins.get_package_versions_async", new=AsyncMock(return_value=list(versions)))
+    return patch("forecastbox.domain.plugin.templates.get_package_versions_async", new=AsyncMock(return_value=list(versions)))
 
 
 def _patch_store(entry: PluginStoreEntry = _STORE_ENTRY) -> PatchType:
-    return patch("forecastbox.routes.plugins.get_plugins_detail", return_value={_COMPOSITE_ID: (entry, _REMOTE_INFO)})
+    return patch("forecastbox.domain.plugin.templates.get_plugins_detail", return_value={_COMPOSITE_ID: (entry, _REMOTE_INFO)})
 
 
 def _patch_fiabcore(version_str: str = "1.0.0") -> PatchType:
@@ -170,8 +170,8 @@ async def test_versions_returns_empty_when_nothing_compatible() -> None:
 async def test_versions_404_when_plugin_not_in_store_or_db() -> None:
     unknown_id = PluginCompositeId(store=PluginStoreId("unknown"), local=PluginId("unknown"))
     with (
-        patch("forecastbox.routes.plugins.get_plugins_detail", return_value={}),
-        patch("forecastbox.routes.plugins.execution_manager.await_jobs_db", new=AsyncMock(return_value=None)),
+        patch("forecastbox.domain.plugin.templates.get_plugins_detail", return_value={}),
+        patch("forecastbox.domain.plugin.templates.execution_manager.await_jobs_db", new=AsyncMock(return_value=None)),
     ):
         with pytest.raises(HTTPException) as exc_info:
             await get_plugin_versions(unknown_id)
@@ -184,8 +184,8 @@ async def test_versions_falls_back_to_db_when_not_in_store() -> None:
     db_state.to_settings.return_value = PluginSettings(pip_source="fiab-plugin-ecmwf", module_name="fiab_plugin_ecmwf")
     available = ["1.0.0", "1.3.0"]
     with (
-        patch("forecastbox.routes.plugins.get_plugins_detail", return_value={}),
-        patch("forecastbox.routes.plugins.execution_manager.await_jobs_db", new=AsyncMock(return_value=db_state)),
+        patch("forecastbox.domain.plugin.templates.get_plugins_detail", return_value={}),
+        patch("forecastbox.domain.plugin.templates.execution_manager.await_jobs_db", new=AsyncMock(return_value=db_state)),
         _patch_versions(available),
         _patch_fiabcore("1.5.0"),
     ):
@@ -199,8 +199,8 @@ async def test_versions_pip_source_passed_to_get_package_versions_async() -> Non
     with (
         _patch_store(),
         _patch_fiabcore("1.0.0"),
-        patch("forecastbox.routes.plugins.get_async", return_value=client) as mock_get_sync,
-        patch("forecastbox.routes.plugins.get_package_versions_async", new=AsyncMock(return_value=[])) as mock_gpv,
+        patch("forecastbox.domain.plugin.templates.get_async", return_value=client) as mock_get_sync,
+        patch("forecastbox.domain.plugin.templates.get_package_versions_async", new=AsyncMock(return_value=[])) as mock_gpv,
     ):
         await get_plugin_versions(_COMPOSITE_ID)
     mock_get_sync.assert_called_once_with(HttpProfile.Default)
@@ -293,8 +293,8 @@ async def test_template_example_values_returns_examples() -> None:
     plugin = _make_plugin(_TEMPLATE_WITH_EXAMPLES)
     state = _make_plugin_state()
     with (
-        patch("forecastbox.routes.plugins.PluginManager") as mock_pm,
-        patch("forecastbox.routes.plugins.get_plugin_state", new=AsyncMock(return_value=state)),
+        patch("forecastbox.domain.plugin.templates.PluginManager") as mock_pm,
+        patch("forecastbox.domain.plugin.templates.get_plugin_state", new=AsyncMock(return_value=state)),
     ):
         mock_pm.plugins = pmap({_PLUGIN_ID: plugin})
         result = await get_template_example_values(_PLUGIN_ID, "myTemplate")
@@ -307,8 +307,8 @@ async def test_template_example_values_applies_remapping() -> None:
     plugin = _make_plugin(_TEMPLATE_WITH_EXAMPLES)
     state = _make_plugin_state(remapping={"exampleGlyph": "renamedGlyph"})
     with (
-        patch("forecastbox.routes.plugins.PluginManager") as mock_pm,
-        patch("forecastbox.routes.plugins.get_plugin_state", new=AsyncMock(return_value=state)),
+        patch("forecastbox.domain.plugin.templates.PluginManager") as mock_pm,
+        patch("forecastbox.domain.plugin.templates.get_plugin_state", new=AsyncMock(return_value=state)),
     ):
         mock_pm.plugins = pmap({_PLUGIN_ID: plugin})
         result = await get_template_example_values(_PLUGIN_ID, "myTemplate")
@@ -320,7 +320,7 @@ async def test_template_example_values_applies_remapping() -> None:
 
 @pytest.mark.asyncio
 async def test_template_example_values_404_unknown_plugin() -> None:
-    with patch("forecastbox.routes.plugins.PluginManager") as mock_pm:
+    with patch("forecastbox.domain.plugin.templates.PluginManager") as mock_pm:
         mock_pm.plugins = pmap()
         with pytest.raises(HTTPException) as exc_info:
             await get_template_example_values(_PLUGIN_ID, "myTemplate")
@@ -330,7 +330,7 @@ async def test_template_example_values_404_unknown_plugin() -> None:
 @pytest.mark.asyncio
 async def test_template_example_values_404_unknown_display_name() -> None:
     plugin = _make_plugin(_TEMPLATE_WITH_EXAMPLES)
-    with patch("forecastbox.routes.plugins.PluginManager") as mock_pm:
+    with patch("forecastbox.domain.plugin.templates.PluginManager") as mock_pm:
         mock_pm.plugins = pmap({_PLUGIN_ID: plugin})
         with pytest.raises(HTTPException) as exc_info:
             await get_template_example_values(_PLUGIN_ID, "nonExistent")
@@ -342,8 +342,8 @@ async def test_template_example_values_403_excluded() -> None:
     plugin = _make_plugin(_TEMPLATE_WITH_EXAMPLES)
     state = _make_plugin_state(excluded=["myTemplate"])
     with (
-        patch("forecastbox.routes.plugins.PluginManager") as mock_pm,
-        patch("forecastbox.routes.plugins.get_plugin_state", new=AsyncMock(return_value=state)),
+        patch("forecastbox.domain.plugin.templates.PluginManager") as mock_pm,
+        patch("forecastbox.domain.plugin.templates.get_plugin_state", new=AsyncMock(return_value=state)),
     ):
         mock_pm.plugins = pmap({_PLUGIN_ID: plugin})
         with pytest.raises(HTTPException) as exc_info:

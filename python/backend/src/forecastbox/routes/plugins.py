@@ -16,28 +16,30 @@ Contains:
 
 import logging
 from functools import partial
-from typing import Annotated, cast
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from fiab_core.fable import BlockInstanceId, BlueprintTemplateExampleInput, ConfigurationOptionId, PluginCompositeId
 from packaging.version import InvalidVersion, Version
 
-from forecastbox.domain.auth.users import UserRead
-from forecastbox.domain.glyphs.resolution import remap_glyph_names
-from forecastbox.domain.plugin.compatibility import get_compatible_versions
-from forecastbox.domain.plugin.db import PluginStateRecord, get_plugin_state, upsert_plugin_state
+from forecastbox.domain.auth.users import UserRead, get_admin_user
+from forecastbox.domain.plugin.db import upsert_plugin_state
 from forecastbox.domain.plugin.detail import PluginListing, build_plugin_listing
-from forecastbox.domain.plugin.exceptions import PluginManagerBusy, PluginNotFound, PluginStoreNotFound
-from forecastbox.domain.plugin.settings import PluginRefreshStrategy, PluginSettings
-from forecastbox.domain.plugin.state import PluginManager
-from forecastbox.domain.plugin.store import get_plugins_detail, submit_install_single
+from forecastbox.domain.plugin.exceptions import (
+    PluginManagerBusy,
+    PluginNotFound,
+    PluginNotLoaded,
+    PluginStoreNotFound,
+    TemplateExcluded,
+    TemplateNotFound,
+)
+from forecastbox.domain.plugin.settings import PluginRefreshStrategy
+from forecastbox.domain.plugin.store import submit_install_single
 from forecastbox.domain.plugin.submit import submit_uninstall_single, submit_unload_single, submit_update_single
-from forecastbox.routes.admin import get_admin_user
+from forecastbox.domain.plugin.templates import get_template_examples, list_compatible_versions, resolve_plugin_settings
 from forecastbox.utility.concurrency.manager import execution_manager
 from forecastbox.utility.config import ROUTE_PREFIX
-from forecastbox.utility.http_pools import HttpProfile, get_async
-from forecastbox.utility.packages import get_package_versions_async
 from forecastbox.utility.pydantic import FiabBaseModel
 
 logger = logging.getLogger(__name__)
@@ -92,16 +94,16 @@ async def update_plugin(
         except InvalidVersion:
             raise HTTPException(status_code=422, detail=f"Invalid version string: {version!r}")
     else:
-        settings = await _pluginId2settings(pluginCompositeId)
+        settings = await resolve_plugin_settings(pluginCompositeId)
         if settings is None:
             raise HTTPException(status_code=404, detail=f"Plugin {pluginCompositeId!r} not found")
-        versions = await _source2Versions(settings.pip_source)
-        if not versions.versions:
+        versions = await list_compatible_versions(settings.pip_source)
+        if not versions:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"No compatible versions found for plugin {pluginCompositeId!r}",
             )
-        target = Version(versions.versions[0])
+        target = Version(versions[0])
     try:
         await submit_update_single(pluginCompositeId, install=True, version=target)
     except PluginNotFound as e:
@@ -116,27 +118,6 @@ class PluginVersions(FiabBaseModel):
     """Compatible versions, sorted newest first."""
 
 
-async def _pluginId2settings(pluginCompositeId: PluginCompositeId) -> PluginSettings | None:
-    store_detail = get_plugins_detail()
-    if pluginCompositeId in store_detail:
-        store_entry, _ = store_detail[pluginCompositeId]
-        pip_source = store_entry.pip_source
-        return PluginSettings(pip_source=pip_source, module_name=store_entry.module_name)
-    plugin_id_str = PluginCompositeId.to_str(pluginCompositeId)
-    db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_str))
-    if db_state is not None:
-        return db_state.to_settings()
-    return None
-
-
-async def _source2Versions(pipSource: str) -> PluginVersions:
-    client = get_async(HttpProfile.Default)
-    available = await get_package_versions_async(pipSource, client)
-    compatible = get_compatible_versions(pipSource, iter(available))
-    sorted_versions = sorted(compatible, key=lambda v: Version(v), reverse=True)
-    return PluginVersions(versions=sorted_versions)
-
-
 @router.get("/versions")
 async def get_plugin_versions(pluginCompositeId: Annotated[PluginCompositeId, Depends()]) -> PluginVersions:
     """Return available PyPI versions of a plugin that are compatible with the installed ``fiab-core``.
@@ -145,10 +126,10 @@ async def get_plugin_versions(pluginCompositeId: Annotated[PluginCompositeId, De
     on PyPI are considered; locally-installed or git-sourced plugins will
     receive an empty list.
     """
-    settings = await _pluginId2settings(pluginCompositeId)
+    settings = await resolve_plugin_settings(pluginCompositeId)
     if settings is None:
         raise HTTPException(status_code=404, detail=f"Plugin {pluginCompositeId!r} not found")
-    return await _source2Versions(settings.pip_source)
+    return PluginVersions(versions=await list_compatible_versions(settings.pip_source))
 
 
 @router.post("/install")
@@ -236,48 +217,15 @@ async def get_template_example_values(
 ) -> TemplateExampleValuesResponse:
     """Return example_values and example_glyphs for a specific blueprint template from a loaded plugin.
 
-    Applies any stored glyph remapping to both the values and keys of the example data,
-    mirroring the remapping applied during template ingestion.
+    Applies any stored glyph remapping to both the values and keys of the example data.
 
     Returns 404 if the plugin is not loaded or the display name is not found.
     Returns 403 if the template is excluded by admin settings.
     """
-    plugin = PluginManager.plugins.get(pluginCompositeId)
-    if plugin is None:
-        raise HTTPException(status_code=404, detail=f"Plugin {PluginCompositeId.to_str(pluginCompositeId)!r} not loaded")
-
-    template = next((t for t in plugin.blueprint_templates if t.display_name == displayName), None)
-    if template is None:
-        raise HTTPException(
-            status_code=404, detail=f"Template {displayName!r} not found in plugin {PluginCompositeId.to_str(pluginCompositeId)!r}"
-        )
-
-    plugin_id_str = PluginCompositeId.to_str(pluginCompositeId)
-    plugin_state = cast(
-        PluginStateRecord | None,
-        await execution_manager.await_jobs_db(
-            "plugin.state.get",
-            partial(get_plugin_state, plugin_id_str),
-        ),
-    )
-    if plugin_state is None:
-        raise HTTPException(status_code=404, detail=f"Plugin {PluginCompositeId.to_str(pluginCompositeId)!r} not installed")
-    excluded_set = set(plugin_state.excluded_templates)
-    if displayName in excluded_set:
-        raise HTTPException(status_code=403, detail=f"Template {displayName!r} is excluded")
-
-    glyph_remapping = dict(plugin_state.glyph_remapping)
-
-    remapped_example_values: dict[BlockInstanceId, dict[ConfigurationOptionId, BlueprintTemplateExampleInput]] = {
-        BlockInstanceId(block_id): {
-            ConfigurationOptionId(opt_id): inp.model_copy(update={"example_value": remap_glyph_names(inp.example_value, glyph_remapping)})
-            for opt_id, inp in opts.items()
-        }
-        for block_id, opts in template.example_values.items()
-    }
-    remapped_example_glyphs: dict[str, BlueprintTemplateExampleInput] = {
-        glyph_remapping.get(key, key): inp.model_copy(update={"example_value": remap_glyph_names(inp.example_value, glyph_remapping)})
-        for key, inp in template.example_glyphs.items()
-    }
-
-    return TemplateExampleValuesResponse(example_values=remapped_example_values, example_glyphs=remapped_example_glyphs)
+    try:
+        examples = await get_template_examples(pluginCompositeId, displayName)
+    except (PluginNotLoaded, TemplateNotFound) as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except TemplateExcluded as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    return TemplateExampleValuesResponse(example_values=examples.example_values, example_glyphs=examples.example_glyphs)

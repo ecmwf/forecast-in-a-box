@@ -149,3 +149,12 @@ async def get_auth_context(user: UserRead | None = Depends(current_active_user))
         return AuthContext(user_id=PASSTHROUGH_USER_ID, is_admin=True)
     else:
         return AuthContext(user_id=str(user.id), is_admin=user.is_superuser)
+
+
+def get_admin_user(user: UserRead | None = Depends(current_active_user)) -> UserRead | None:
+    """Dependency requiring an admin user; in passthrough deployments any (possibly absent) user is accepted."""
+    if config.auth.passthrough:
+        return user
+    if user is None or not user.is_superuser:
+        raise HTTPException(status_code=403, detail="Not an admin user")
+    return user

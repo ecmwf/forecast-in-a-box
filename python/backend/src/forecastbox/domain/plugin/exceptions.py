@@ -49,3 +49,16 @@ class PluginTemplateIngestFailed(Exception):
 class PluginTemplateHooksNotRegistered(Exception):
     """Raised by domain.plugin.template_hooks when template ingestion/removal is requested before
     the entrypoint registered the template hooks."""
+
+
+class PluginNotLoaded(Exception):
+    """Raised by domain.plugin.templates when template data is requested for a plugin that is not loaded
+    or has no stored state."""
+
+
+class TemplateNotFound(Exception):
+    """Raised by domain.plugin.templates when a loaded plugin has no template with the requested display name."""
+
+
+class TemplateExcluded(Exception):
+    """Raised by domain.plugin.templates when the requested template is excluded by admin settings."""

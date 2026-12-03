@@ -485,6 +485,23 @@ class FIABConfig(BaseSettings):
         return errors
 
 
+def update_config_sections(
+    target: FIABConfig, backend: BackendSettings, external: ExternalServicesSettings, cascade: CascadeSettings
+) -> None:
+    """Overwrite the backend, external and cascade sections of `target` in place with the given values.
+
+    Not atomic and not synchronised with concurrent readers of the config.
+    """
+
+    def update(old: FiabBaseModel, new: FiabBaseModel) -> None:
+        for key, val in new.model_dump().items():
+            setattr(old, key, val)
+
+    update(target.backend, backend)
+    update(target.external, external)
+    update(target.cascade, cascade)
+
+
 def validate_runtime(config: FIABConfig) -> None:
     """Validates that a particular config can be used to execute FIAB in this machine/venv.
     Note this differs from a regular pydantic validation which just checks types etc. For example
