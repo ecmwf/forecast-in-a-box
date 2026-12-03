@@ -12,50 +12,6 @@ Each section below is meant to be a self-contained task. Sections are roughly or
 
 ---
 
-## 8. Runtime mutation of the shared config object
-
-**Guideline**: "All concurrently accessed state is declared as pyrsistent structure, reads are lock-free, and the lock
-only needs to provide for atomic swap after updates."
-
-**Breach**: `routes/admin.py::update_settings` (`PATCH /admin/settings`) mutates the global `config` in place with
-`setattr` on `config.backend`, `config.external`, `config.cascade`, while pool workers and managed threads read the
-same objects concurrently (eg `domain/gateway/service.py::launch_gateway`, `domain/artifact/manager.py`,
-`domain/lens/manager.py`). Additionally, it assigns `new.model_dump()` values, ie nested settings models are replaced by
-plain `dict`s (no `validate_assignment` on `FiabBaseModel`), so subsequent attribute access like
-`config.backend.lens.worker_max_requests` would fail with `AttributeError` after a settings update.
-The `ExposedSettings` defaults are also bound to the `config` sub-objects at import time.
-
-**Fix options**: build a new validated `FIABConfig` (eg `config.model_copy(update=...)` with validation), persist it,
-and either swap a module-level reference atomically, or -- simpler and arguably more honest -- persist only and report
-"restart required", as most of these settings are consumed at startup anyway.
-
----
-
-## 9. Route-level code that belongs elsewhere
-
-**Guideline**: placement rules in "High Level Code Organization and Placement" (domain holds business logic; routes
-declare routes and translate exceptions) and "routes: *all* backend routes are declared here".
-
-**Breach**:
-* `entrypoint/app.py:104-109` declares a route (`/share/{job_id}/{dataset_id}`) outside `routes/`, using path
-  parameters, and linking to `/job/{job_id}/{dataset_id}`, which no longer exists. The frontend does not reference it.
-  Most likely dead -- delete it together with `entrypoint/templates/share.html`, or move to `routes/` without path
-  params.
-* `routes/lens.py:161` (`/proxy/{lens_instance_id}/{upstream_path:path}`) uses path parameters, which
-  `routes/__init__.py` allows only in `routes/admin.py`. For a reverse proxy this is likely unavoidable (relative URLs
-  emitted by the lens must resolve) -- in that case add it as a second documented exception to the
-  `routes/__init__.py` docstring.
-* `routes/plugins.py::get_template_example_values` implements template exclusion and glyph remapping of the example
-  values; `_pluginId2settings` and `_source2Versions` resolve settings and query the package index. These are plugin
-  domain operations (cf. `domain/blueprint/template_ingest.py` which does the same remapping for ingestion) -- move to
-  `domain/plugin/service.py` (or a new `domain/plugin/templates.py`) and keep the route to contract mapping.
-* `routes/admin.py::get_admin_user` is an auth dependency imported by `routes/artifacts.py` and `routes/plugins.py`
-  (route modules importing each other). Move it next to `get_auth_context` in `domain/auth/users.py`.
-* `routes/admin.py::update_settings` contains the config-update logic (see section 8) -- move to `utility/config.py`
-  or `domain/admin`.
-
----
-
 ## 10. Datetime handling bypassing `utility.time`
 
 **Guideline**: "prefer existing code in `utility` submodules ... don't manually convert `datetime` objects to string
@@ -68,8 +24,9 @@ with `strftime`, instead use `utility.time.value_dt2str`, etc."
   * `routes/experiment.py::list_experiment_runs` -- `created_at=str(ex.created_at)`, `updated_at=str(ex.updated_at)`,
   * `domain/experiment/service.py::get_next_run` -- `return str(next_entry.scheduled_at)`,
   * `domain/experiment/scheduling/background.py:76` -- `runnable.scheduled_at.isoformat()`.
-  These produce a different format (space separator, microseconds) than the rest of the API, ie this is a client-visible
-  inconsistency -- coordinate with the frontend.
+  Fix all by utilizing the `value_dt2str`. For the cases where the field is consumed by frontend/clients, this is a safe change.
+  For the cases where the field is consumed by backend itself (notably the `get_next_run`, `experiment_context`, verify that
+  the consumer is safe / fix it accordingly.
 * current time / timestamps:
   * `routes/admin.py:89` -- `datetime.now(timezone.utc)` instead of `current_time(...)`,
   * `domain/admin/__init__.py:93` -- `datetime.fromtimestamp(...)` (naive, local tz) instead of

@@ -23,8 +23,9 @@ Guidelines:
     * `created_at` always refers to the first version of the entity, `updated_at` to the creation time of the referred version (ie, latest if omitted)
 * the second type of Domain Entity backend-managed, and contains eg Run, a reflection of backend's internal computation. As such, it is not versioned but backend internally mutates it, but user cannot create or update or delete. Other backend-managed entity examples are Artifact and Plugin -- those are reflections of persisted state of which plugins are installed and which artifacts are downloaded, and similarly to Runs the operations by the user are not a full CRUD control
 * when adding new Domain Entity, make a decision based on context whether its user-managed or backend-managed, then use existing entities and their routes as templates and follow the same patterns
-* we never use path parameters in routes -- to prevent misrouting, long url trimming and normalization, etc
-  * the *only* exception is the `routes/admin.py`, where the `{user_id}` in routes is an accepted non-domain convention
+* we never use path parameters in routes -- to prevent misrouting, long url trimming and normalization, etc; except *two* exceptions:
+  * `routes/admin.py`, where the `{user_id}` in routes is an accepted non-domain convention
+  * `routes/lens.py`, where the `/proxy` route must accept it to allow actual proxying
 * routes are `async def`; blocking work is submitted to a named `ConcurrentPools` pool via `execution_manager.awaitable_submit` (jobs-DB access via `await_jobs_db`); direct calls are limited to in-memory reads and short lock sections
 * each route module is additionally responsible for converting Exception classes from domain submodules into concrete HttpExceptions + codes
 """

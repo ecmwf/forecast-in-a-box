@@ -21,7 +21,6 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from fastapi.templating import Jinja2Templates
 
 import forecastbox.routes
 from forecastbox.domain.admin import get_local_release
@@ -58,9 +57,6 @@ app = FastAPI(
 )
 
 register_common_exception_handling(app)
-
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
-
 
 # Auto-discover and register all route modules under forecastbox.routes.
 # Each module must expose a module-level `router` (APIRouter) and a `PREFIX` string.
@@ -99,14 +95,6 @@ async def circumvent_auth(request: Request, call_next: Callable[[Request], Await
         return JSONResponse({"is_superuser": True})
     else:
         return await call_next(request)
-
-
-@app.get(ROUTE_PREFIX + "/share/{job_id}/{dataset_id}", response_class=HTMLResponse, tags=["share"], summary="Share Image")
-async def share_image(request: Request, job_id: str, dataset_id: str) -> HTMLResponse:
-    """Endpoint to share an image from a job and dataset ID."""
-    base_url = str(request.base_url).rstrip("/")
-    image_url = f"{base_url}{ROUTE_PREFIX}/job/{job_id}/{dataset_id}"
-    return templates.TemplateResponse(request, "share.html", {"image_url": image_url, "image_name": f"{job_id}_{dataset_id}"})
 
 
 frontend = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
