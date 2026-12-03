@@ -50,13 +50,11 @@ val:
     set -euo pipefail
     uv lock --check --project "$UV_PROJECT"
     uv lock --check --project {{py_root}}/backend
-    for d in {{py_root}}/fiab-* ; do
+    for d in {{py_root}}/* ; do
         if [[ -f "$d/justfile" ]] ; then
             just -f "$d/justfile" -d "$d" val
         fi
     done
-
-    just -f {{py_root}}/backend/justfile -d {{py_root}}/backend val
 
 f2:
     echo "f2"
