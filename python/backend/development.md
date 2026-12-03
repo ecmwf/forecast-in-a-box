@@ -7,9 +7,9 @@
   * keep the pyproject.toml in sync with uv.lock -- when you add a new dependency or update a constraint in pyproject, run `uv lock` in both `python/workspace` and `python/backend` (`just val` checks both)
 * utilize `just` for command running -- `just val` is the "all typechecking and testing". Always run this prior to a commit, as well as utilizing pre-commit with prek
   * during development, utilize granular validation -- first, run type checking, then unit tests for the code you have created or changed, then all integration tests
-  * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related or affecting your current task, ignore it.
-* when you are creating a new package, create it in `python/<package-name>` as a sibling of `python/backend`, initialize it with uv, register it as an editable path source in the `[tool.uv.sources]` table and in the `dependencies` list of `python/workspace/pyproject.toml`, and create there a basic justfile with the `val` recipe and the `export UV_PROJECT` line the other package justfiles have. When filling the `justfile` and the `pyproject.toml`, use the existing packages as templates
-* 
+  * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related or affecting your current task, do not fix it, but instead make a note of it by append to the file `docs/development/vent.md`
+* when you are creating a new package, create it in `python/<package-name>`, initialize it with uv, and create there a basic justfile with the `val` -- similarly to other packages. If it is part of the backend-suite, register it as an editable path source in the `[tool.uv.sources]` table and in the `dependencies` list of `python/workspace/pyproject.toml`,  export `UV_PROJECT` in the justfile to point to the workspace's project.
+* there is a high coupling with the `cascade` module from the `earthkit-workflows` project -- when needing to understand that project, consult its `docs/cascade/architecture.md` file, which you can either find on https://github.com/ecmwf/earthkit-workflows/blob/<tag>/docs/cascade/architecture.md, or if the project is installed editably, in the respective location.
 
 # General Code Guidelines
 * always use type annotations -- it is enforced
