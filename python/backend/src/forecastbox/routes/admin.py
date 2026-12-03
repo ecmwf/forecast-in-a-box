@@ -37,8 +37,8 @@ from forecastbox.utility.config import (
     CascadeSettings,
     ConcurrentPools,
     ExternalServicesSettings,
+    FIABConfig,
     config,
-    update_config_sections,
 )
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.pydantic import FiabBaseModel
@@ -145,13 +145,32 @@ async def get_settings(admin: UserRead | None = Depends(get_admin_user)) -> Expo
     return settings.to_rjsf().export_all()
 
 
+# NOTE it would be tempting to move this to domain/utility.py, but since this is *unsafe*, we prefer
+# to keep it obfuscated here in the route
+def _update_config_sections(
+    target: FIABConfig, backend: BackendSettings, external: ExternalServicesSettings, cascade: CascadeSettings
+) -> None:
+    """Overwrite the backend, external and cascade sections of `target` in place with the given values.
+
+    Not atomic and not synchronised with concurrent readers of the config.
+    """
+
+    def update(old: FiabBaseModel, new: FiabBaseModel) -> None:
+        for key, val in new.model_dump().items():
+            setattr(old, key, val)
+
+    update(target.backend, backend)
+    update(target.external, external)
+    update(target.cascade, cascade)
+
+
 # TODO rework/rethink, this does not play along nicely with the concurrent object modifications etc
 @router.patch("/settings", response_class=HTMLResponse, deprecated=True)
 async def update_settings(settings: ExposedSettings, admin: UserRead | None = Depends(get_admin_user)) -> HTMLResponse:
     """Update settings"""
 
     try:
-        update_config_sections(config, settings.backend, settings.external, settings.cascade)
+        _update_config_sections(config, settings.backend, settings.external, settings.cascade)
     except Exception as e:
         return HTMLResponse(content=str(e), status_code=500)
 

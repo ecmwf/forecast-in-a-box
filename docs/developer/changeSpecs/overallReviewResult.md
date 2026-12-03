@@ -10,21 +10,6 @@ Scope notes:
 Each section below is meant to be a self-contained task. Sections are roughly ordered by priority
 (correctness/security first, mechanical cleanups last). Line numbers are indicative, as of the commit above.
 
-## 9. Route-level code that belongs elsewhere
-
-**Guideline**: placement rules in "High Level Code Organization and Placement" (domain holds business logic; routes
-declare routes and translate exceptions) and "routes: *all* backend routes are declared here".
-
-**Breach**:
-* `routes/plugins.py::get_template_example_values` implements template exclusion and glyph remapping of the example
-  values; `_pluginId2settings` and `_source2Versions` resolve settings and query the package index. These are plugin
-  domain operations (cf. `domain/blueprint/template_ingest.py` which does the same remapping for ingestion) -- move to
-  `domain/plugin/service.py` (or a new `domain/plugin/templates.py`) and keep the route to contract mapping.
-* `routes/admin.py::get_admin_user` is an auth dependency imported by `routes/artifacts.py` and `routes/plugins.py`
-  (route modules importing each other). Move it next to `get_auth_context` in `domain/auth/users.py`.
-* `routes/admin.py::update_settings` contains the config-update logic (see section 8) -- move to `utility/config.py`
-  or `domain/admin`.
-
 ---
 
 ## 10. Datetime handling bypassing `utility.time`
@@ -39,8 +24,9 @@ with `strftime`, instead use `utility.time.value_dt2str`, etc."
   * `routes/experiment.py::list_experiment_runs` -- `created_at=str(ex.created_at)`, `updated_at=str(ex.updated_at)`,
   * `domain/experiment/service.py::get_next_run` -- `return str(next_entry.scheduled_at)`,
   * `domain/experiment/scheduling/background.py:76` -- `runnable.scheduled_at.isoformat()`.
-  These produce a different format (space separator, microseconds) than the rest of the API, ie this is a client-visible
-  inconsistency -- coordinate with the frontend.
+  Fix all by utilizing the `value_dt2str`. For the cases where the field is consumed by frontend/clients, this is a safe change.
+  For the cases where the field is consumed by backend itself (notably the `get_next_run`, `experiment_context`, verify that
+  the consumer is safe / fix it accordingly.
 * current time / timestamps:
   * `routes/admin.py:89` -- `datetime.now(timezone.utc)` instead of `current_time(...)`,
   * `domain/admin/__init__.py:93` -- `datetime.fromtimestamp(...)` (naive, local tz) instead of
