@@ -108,7 +108,7 @@ Resolution order:
 1. `FIAB_ROOT` environment variable, if set.
 2. `~/.fiab`.
 
-Code is kept **strictly outside** `FIAB_ROOT` in containers (for example `/opt/fiab/.venv`) and dev (`python/.venv`), so mounting either a single volume at `FIAB_ROOT` (e.g. `-v fiab:/var/lib/fiab`) or separate volumes onto subdirectories inside `FIAB_ROOT` (e.g. `-v nfs:/var/lib/fiab/share/artifacts:ro`, `-v nvme:/var/lib/fiab/cache`) works without ever shadowing the application venv. On standalone workstations, `FIAB_INSTALL_DIR` is independently overridable (and may default to `$FIAB_ROOT/app` or an XDG location once decided).
+Code is kept **strictly outside** `FIAB_ROOT` in containers (for example `/opt/fiab/.venv`) and dev (`python/backend/.venv`), so mounting either a single volume at `FIAB_ROOT` (e.g. `-v fiab:/var/lib/fiab`) or separate volumes onto subdirectories inside `FIAB_ROOT` (e.g. `-v nfs:/var/lib/fiab/share/artifacts:ro`, `-v nvme:/var/lib/fiab/cache`) works without ever shadowing the application venv. On standalone workstations, `FIAB_INSTALL_DIR` is independently overridable (and may default to `$FIAB_ROOT/app` or an XDG location once decided).
 
 ### Optional coexistence with legacy flat `~/.fiab` (removable)
 
@@ -120,7 +120,7 @@ If in-place coexistence with existing `scripts/fiab.sh` installations is desired
 
 | Class | Contents | Properties | Default when unconfigured |
 |---|---|---|---|
-| **Code** | Application venv (and future plugin generations) | Rebuildable from lock; replaced, never migrated | **Never** inside `FIAB_ROOT` in Docker/dev (`/opt/fiab/.venv` in Docker, `python/.venv` in dev, `FIAB_INSTALL_DIR` in standalone) |
+| **Code** | Application venv (and future plugin generations) | Rebuildable from lock; replaced, never migrated | **Never** inside `FIAB_ROOT` in Docker/dev (`/opt/fiab/.venv` in Docker, `python/backend/.venv` in dev, `FIAB_INSTALL_DIR` in standalone) |
 | **Config** | User `config.toml` | Small, declarative; may be mounted read-only | `FIAB_ROOT/config` |
 | **State** | `user.db`, `job.db`, desired plugin list | Small, mutable, schema-bearing; needs reliable persistent storage | `FIAB_ROOT/state` |
 | **Bulk data: Model artifacts** | Model weights, checkpoints | Large, immutable; shareable read-only across users and side-by-side versions | `FIAB_ROOT/share/artifacts` |

@@ -37,7 +37,7 @@ The repository is structured as a single `uv` workspace rooted at `backend/`, wi
 ## Goals
 
 - **G1** A repository layout that cleanly supports all three modes at once:
-  1. workspace unit tests with editable installs of all components;
+  1. cross-package unit tests with editable installs of the in-tree `fiab-core`;
   2. production-like backend execution;
   3. isolated testing and building of every package without `UV_NO_PROJECT=1` workarounds.
 - **G2** Atomic, reliable CD workflows (`cd-major` and `cd-minor-{component}`) that never leave the repository in a broken state.
@@ -73,11 +73,11 @@ This is the prerequisite for every subsequent phase because CI/CD complexity ste
 - Move the packages out of `backend/packages/` into standalone sibling packages (for example `backend/`, `fiab-core/`, `fiab-plugin-ecmwf/`, `fiab-plugin-demo/`, `fiab-plugin-test/`, `fiab-mcp-server/`, or grouped under a common `python/` directory).
 - Each package has its own standalone `pyproject.toml` and is **unaware of any `uv` workspace**. It can be built, locked, and unit-tested in isolation without `UV_NO_PROJECT=1`.
 - `frontend/` stays paired with `backend/` because they are versioned and released together.
-- A dedicated **workspace metapackage** (at the repo root or a workspace directory) declares all packages as editable workspace members solely for cross-package development and workspace-wide unit tests.
+- Cross-package development uses editable path sources: packages depending on `fiab-core` point at the in-tree copy via `[tool.uv.sources]`, and each package keeps its own lock and venv. (A dedicated workspace metapackage was used initially and later removed, see [workspaceRemoval-review.md](workspaceRemoval-review.md).)
 
 ### Rollout strategy
 
-- Prototype and validate the new layout in a disposable branch first (verifying editable workspace tests, isolated package builds, and `just dev`).
+- Prototype and validate the new layout in a disposable branch first (verifying editable cross-package tests, isolated package builds, and `just dev`).
 - Because moving package paths invalidates open pull requests, coordinate a short freeze/drain window with the team and land the layout move in a single coordinated PR.
 
 ## Phase 2: Local wheelhouse and pre-release testing
@@ -93,7 +93,7 @@ Depends on Phase 1; provides the wheelhouse tooling consumed by Phase 3 (`just d
 
 Depends on Phase 2; independent of Phases 4 and 5.
 
-- Evaluate replacing editable installs in `just dev` with populating a local wheelhouse and running from installed wheels (while keeping editable workspace installs for unit tests via the Phase 1 metapackage).
+- Evaluate replacing editable installs in `just dev` with populating a local wheelhouse and running from installed wheels (while keeping editable installs for unit tests via the per-package `fiab-core` path sources).
 - **Benefit:** The same wheelhouse tooling serves pre-release testing, `just dev`, and cluster submits (avoiding editable-install divergence on remote workers). Because the backend does not rely on hot reloads or `importlib` reloads, the small startup rebuild cost is acceptable if wheel builds are fast and cached.
 
 ## Phase 4: CD workflow redesign and `fiab-core` locking
