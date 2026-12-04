@@ -46,7 +46,7 @@ def test_admin_flows(backend_client_admin: httpx.Client) -> None:
         )
         token = extract_auth_token_from_response(response)
         assert token is not None, "Login has failed"
-        backend_client_user.cookies.set(**prepare_cookie_with_auth_token(token))  # ty:ignore[invalid-argument-type]
+        backend_client_user.cookies.set(**prepare_cookie_with_auth_token(token))
 
         response = backend_client_user.get("admin/users")
         assert not response.is_success

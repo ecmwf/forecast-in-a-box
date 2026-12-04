@@ -79,7 +79,7 @@ def _global_latlon_message(param_id: int, offset: float) -> bytes:
 @pytest.fixture
 def input_fields() -> ekd.FieldList:
     messages = b"".join(_global_latlon_message(param_id, offset) for param_id, offset in PARAMS)
-    return ekd.from_source("memory", messages)  # type: ignore[unresolved-attribute]
+    return ekd.from_source("memory", messages)  # ty: ignore[invalid-explicit-return]
 
 
 def _assert_values_match_analytic(fields: ekd.FieldList) -> None:

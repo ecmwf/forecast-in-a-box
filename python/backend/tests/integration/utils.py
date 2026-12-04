@@ -2,7 +2,7 @@ import contextlib
 import datetime
 import time
 from collections.abc import Callable, Generator
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar
 
 import httpx
 import websockets.sync.client
@@ -81,7 +81,7 @@ def retry_until(
         result = do_action()
         ok = verify_ok(result)
         if ok is not None:
-            return ok  # ty: ignore
+            return ok
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise AssertionError(f"{error_msg} (deadline {deadline_s}s)")
@@ -161,14 +161,11 @@ def ensure_schedule_run_v2(backend_client: httpx.Client, experiment_id: str, dea
     def verify_ok(data: Any) -> str | None:
         return data["runs"][0]["run_id"] if data["total"] > 0 else None
 
-    return cast(
-        str,
-        retry_until(
-            do_action,
-            verify_ok,
-            deadline_s=deadline_s,
-            error_msg=f"No run appeared for schedule {experiment_id} within {deadline_s}s",
-        ),
+    return retry_until(
+        do_action,
+        verify_ok,
+        deadline_s=deadline_s,
+        error_msg=f"No run appeared for schedule {experiment_id} within {deadline_s}s",
     )
 
 

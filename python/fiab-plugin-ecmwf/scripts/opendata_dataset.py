@@ -39,7 +39,7 @@ top = url.scheme + "://" + url.netloc
 
 
 def crawl(url: str, model: str, datacubes: dict) -> None:
-    from bs4 import BeautifulSoup  # type: ignore
+    from bs4 import BeautifulSoup
 
     r = requests.get(f"{top}{url}")
     r.raise_for_status()
@@ -100,7 +100,7 @@ if __name__ == "__main__":
             final_qcube[k] = sorted(v)
         final_qcube["param"] = sorted(
             [
-                str(paramdb.shortname_to_param_id(shortname, context={k: final_qcube[k] for k in ["class", "stream", "type", "levtype"]}))
+                str(paramdb.shortname_to_param_id(shortname, context={k: final_qcube[k] for k in ["class", "stream", "type", "levtype"]}))  # ty: ignore[invalid-argument-type]
                 for shortname in final_qcube["param"]
             ]
         )

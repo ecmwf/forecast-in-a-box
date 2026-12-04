@@ -107,7 +107,7 @@ class AttentionModifier:
                 raise AttributeError(f"Attribute '{attr}' not found in the model path '{self.processor_model_path}'.")
             model_with_processor = getattr(model_with_processor, attr)
 
-        from hydra.utils import instantiate  # type: ignore
+        from hydra.utils import instantiate
 
         processor_config["num_channels"] = model_with_processor.num_channels
         processor_config["layer_kernels"] = instantiate(processor_config["layer_kernels"])
@@ -148,7 +148,7 @@ def swap_attn_mechanism(
     layer_kernels: dict | None = None,
     instantiation_kwargs: dict | None = None,
 ) -> None:
-    import torch  # type: ignore
+    import torch
     from anemoi.utils.checkpoints import load_metadata, save_metadata
 
     meta, arrays = load_metadata(checkpoint_path, supporting_arrays=True)

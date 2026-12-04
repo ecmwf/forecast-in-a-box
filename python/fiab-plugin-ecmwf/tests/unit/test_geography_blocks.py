@@ -197,7 +197,7 @@ class TestGridOptionEndToEnd:
         output = GeographicalTransform().validate(
             block=_block(self.value_type.validate_convert(raw), "global"),
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
 
         assert isinstance(output, QubedOutput)
@@ -212,7 +212,7 @@ class TestGridOptionEndToEnd:
         output = GeographicalTransform().validate(
             block=block,
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         action = GeographicalTransform().compile(inputs={SOURCE_ID: sample_forecast_source_action}, block=block).get_or_raise()
 
@@ -357,7 +357,7 @@ class TestGeographicalTransformValidate:
         output = GeographicalTransform().validate(
             block=_block(grid, domain),
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         assert isinstance(output, QubedOutput)
         output_axes = axes(output)
@@ -373,7 +373,7 @@ class TestGeographicalTransformValidate:
         output = GeographicalTransform().validate(
             block=_block("O96", []),
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         assert isinstance(output, QubedOutput)
         assert all("[" not in str(value) for value in axes(output)["domain"])
@@ -383,13 +383,13 @@ class TestGeographicalTransformValidate:
         once = block.validate(
             block=_block("O96", "global"),
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         assert isinstance(once, QubedOutput)
         twice = block.validate(
             block=_block([0.25, 0.5], BBOX_WSEN),
             inputs={"dataset": once},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         assert isinstance(twice, QubedOutput)
         assert axes(twice)["grid"] == {"0.25/0.5"}
@@ -400,10 +400,10 @@ class TestGeographicalTransformValidate:
         once = block.validate(
             block=_block("O96", "global"),
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         assert isinstance(once, QubedOutput)
-        twice = block.validate(block=_block(None, "global"), inputs={"dataset": once}, restrictions={})  # type: ignore[arg-type]
+        twice = block.validate(block=_block(None, "global"), inputs={"dataset": once}, restrictions={})
         assert isinstance(twice, QubedOutput)
         assert axes(twice)["grid"] == {"O96"}
 
@@ -421,7 +421,7 @@ class TestGeographicalTransformValidate:
         output = GeographicalTransform().validate(
             block=_block("O96", domain),
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[arg-type]
+            restrictions={},
         )
         assert isinstance(output, QubedOutput)
         assert axes(output)["domain"] == {expected_domain}
@@ -429,12 +429,12 @@ class TestGeographicalTransformValidate:
 
     def test_validate_rejects_non_qubed_input(self) -> None:
         with pytest.raises(BlockInstanceConfigurationError, match="Unsupported input type"):
-            GeographicalTransform().validate(block=_block(None, "auto"), inputs={}, restrictions={})  # type: ignore[arg-type]
+            GeographicalTransform().validate(block=_block(None, "auto"), inputs={}, restrictions={})
 
     @pytest.mark.parametrize("grid", [None, "O96"])
     def test_validate_adds_domain_axis_when_missing_from_input(self, grid: str | None) -> None:
         no_domain = QubedOutput(dataqube=Qube.from_datacube({"param": ["167"], "step": [0, 6]}))
-        output = GeographicalTransform().validate(block=_block(grid, "Germany"), inputs={"dataset": no_domain}, restrictions={})  # type: ignore[arg-type]
+        output = GeographicalTransform().validate(block=_block(grid, "Germany"), inputs={"dataset": no_domain}, restrictions={})
         assert isinstance(output, QubedOutput)
         output_axes = axes(output)
         assert output_axes["domain"] == {"Germany"}

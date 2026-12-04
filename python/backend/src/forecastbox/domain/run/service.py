@@ -104,7 +104,7 @@ class ExecuteResult(FiabBaseModel):
     """Attempt number; always 1 on a fresh execution."""
 
 
-def get_characteristic_of_output(execution: RunRecord, dataset_id: DatasetId) -> Either[RunOutputCharacteristic, str]:  # type: ignore[invalid-argument]
+def get_characteristic_of_output(execution: RunRecord, dataset_id: DatasetId) -> Either[RunOutputCharacteristic, str]:  # ty: ignore[invalid-type-arguments]
     """Return the declared characteristic for a run output task."""
     raw_outputs = execution.outputs
     if raw_outputs is None:
@@ -124,12 +124,9 @@ def get_characteristic_of_output(execution: RunRecord, dataset_id: DatasetId) ->
 
 async def get_blueprint_for_execution(blueprint_id: BlueprintId, blueprint_version: int | None) -> BlueprintRecord | None:
     """Retrieve a Blueprint from the jobs store by id and optional version."""
-    return cast(
-        BlueprintRecord | None,
-        await execution_manager.await_jobs_db(
-            "blueprint.get",
-            partial(blueprint_db.get_blueprint, blueprint_id, blueprint_version),
-        ),
+    return await execution_manager.await_jobs_db(
+        "blueprint.get",
+        partial(blueprint_db.get_blueprint, blueprint_id, blueprint_version),
     )
 
 
@@ -141,7 +138,7 @@ def submit_run_sync(
     experiment_version: int | None = None,
     compiler_runtime_context: CompilerRuntimeContext = CompilerRuntimeContext(),
     experiment_context: str | None = None,
-) -> Either[ExecuteResult, str]:  # type: ignore[invalid-argument]
+) -> Either[ExecuteResult, str]:  # ty: ignore[invalid-type-arguments]
     """Always creates a Run linked to the given Blueprint.
 
     Inserts a Run row and enqueues compilation and cascade submission onto
@@ -206,7 +203,7 @@ async def execute(
     experiment_version: int | None = None,
     compiler_runtime_context: CompilerRuntimeContext = CompilerRuntimeContext(),
     experiment_context: str | None = None,
-) -> Either[ExecuteResult, str]:  # type: ignore[invalid-argument]
+) -> Either[ExecuteResult, str]:  # ty: ignore[invalid-type-arguments]
     """Always creates a Run linked to the given Blueprint."""
     return await execution_manager.awaitable_submit(
         ConcurrentPools.General,
@@ -224,26 +221,20 @@ async def execute(
     )
 
 
-async def restart_run(run_id: RunId, auth_context: AuthContext) -> Either[ExecuteResult, str]:  # type: ignore[invalid-argument]
+async def restart_run(run_id: RunId, auth_context: AuthContext) -> Either[ExecuteResult, str]:  # ty: ignore[invalid-type-arguments]
     """Create a new attempt under an existing run_id, re-running its linked Blueprint.
 
     Raises ``RunNotFound`` if the execution does not exist.
     Raises ``RunAccessDenied`` if the actor does not own the execution.
     """
-    existing = cast(
-        RunRecord,
-        await execution_manager.await_jobs_db(
-            "run.get",
-            partial(run_db.get_run, run_id, auth_context=auth_context),
-        ),
+    existing = await execution_manager.await_jobs_db(
+        "run.get",
+        partial(run_db.get_run, run_id, auth_context=auth_context),
     )
 
-    blueprint = cast(
-        BlueprintRecord | None,
-        await execution_manager.await_jobs_db(
-            "blueprint.get",
-            partial(blueprint_db.get_blueprint, existing.blueprint_id, existing.blueprint_version),
-        ),
+    blueprint = await execution_manager.await_jobs_db(
+        "blueprint.get",
+        partial(blueprint_db.get_blueprint, existing.blueprint_id, existing.blueprint_version),
     )
     if blueprint is None:
         return Either.error(f"Blueprint {existing.blueprint_id!r} v{existing.blueprint_version} not found")
@@ -292,11 +283,11 @@ def _fetch_textual_values(job_id: JobId, candidates: dict[TaskId, str]) -> dict[
                 api.ResultRetrievalRequest(job_id=job_id, dataset_id=DatasetId(task=task_id, output="0")),
                 get_gateway_url(),
             )
-            fetch_resp = cast(api.ResultRetrievalResponse, fetch_resp)  # type: ignore[attr-defined]
+            fetch_resp = cast(api.ResultRetrievalResponse, fetch_resp)
             if fetch_resp.error:
                 logger.warning("Failed to fetch value for task %r: %s", task_id, fetch_resp.error)
                 continue
-            decoded = api.decoded_result(fetch_resp, job=None)  # type: ignore[attr-defined]
+            decoded = api.decoded_result(fetch_resp, job=None)  # ty: ignore[invalid-argument-type]
             if isinstance(decoded, bytes):
                 values[task_id] = _decode_textual_output(decoded, mime_type)
         except Exception as e:

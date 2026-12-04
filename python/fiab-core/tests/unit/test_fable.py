@@ -71,7 +71,7 @@ def _make_template(**overrides: object) -> BlueprintTemplate:
         blocks={_BLOCK_ID: _make_block()},
     )
     defaults.update(overrides)
-    return BlueprintTemplate(**defaults)  # type: ignore[arg-type]
+    return BlueprintTemplate(**defaults)  # ty: ignore[invalid-argument-type]
 
 
 def test_blueprint_template_constructs() -> None:
@@ -115,7 +115,7 @@ def test_blueprint_template_round_trips_model_dump() -> None:
 
 def test_blueprint_template_environment_rejects_unknown_field() -> None:
     with pytest.raises(ValidationError):
-        BlueprintTemplateEnvironment(environment_variables={}, unexpected="x")  # type: ignore[call-arg]
+        BlueprintTemplateEnvironment(environment_variables={}, unexpected="x")  # ty: ignore[unknown-argument]
 
 
 # ---------------------------------------------------------------------------

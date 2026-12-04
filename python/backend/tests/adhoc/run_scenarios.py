@@ -61,7 +61,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -185,7 +185,7 @@ def seed_baseline(scratch: Scratch) -> None:
 
 
 @contextlib.contextmanager
-def targeting(scratch: Scratch) -> Iterator[None]:
+def targeting(scratch: Scratch) -> Generator[None, None, None]:
     """Temporarily point ``sys.executable`` at the scratch venv's interpreter, since
     ``install_plugin_compatibly`` always operates on ``sys.executable`` (by design -- see its
     module docstring); and temporarily apply the scratch environment's ``uv`` env vars

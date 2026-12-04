@@ -150,7 +150,7 @@ def test_get_current_cascade_proc_returns_local_pid(monkeypatch: pytest.MonkeyPa
     process = type("Process", (), {"pid": 42, "exitcode": None})()
     connection = gateway_service.LocalProcess(
         logs_directory=cast(Any, object()),
-        process=process,
+        process=process,  # ty: ignore[invalid-argument-type]
         gateway_url="tcp://localhost:1234",
     )
     monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", connection)

@@ -66,7 +66,7 @@ for _module_info in pkgutil.iter_modules(forecastbox.routes.__path__):
         app.include_router(_module.router, prefix=_module.PREFIX)
 
 app.add_middleware(
-    CORSMiddleware,  # type: ignore[invalid-argument-type]
+    CORSMiddleware,
     allow_origins=["127.0.0.1"],
     allow_credentials=True,
     allow_methods=["*"],

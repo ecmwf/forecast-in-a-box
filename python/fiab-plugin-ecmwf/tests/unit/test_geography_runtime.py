@@ -56,7 +56,7 @@ class TestBBox:
 
     def test_rejects_wrong_length(self) -> None:
         with pytest.raises(ValueError, match="4 float"):
-            BBox((60.0, -10.0, 35.0), fmt="nwse")  # type: ignore[arg-type]
+            BBox((60.0, -10.0, 35.0), fmt="nwse")
 
 
 class _FakeMir:
@@ -95,7 +95,7 @@ class _FakeMir:
 @pytest.fixture
 def fake_mir(monkeypatch: pytest.MonkeyPatch) -> _FakeMir:
     fake = _FakeMir()
-    monkeypatch.setitem(sys.modules, "mir", fake)  # type: ignore[arg-type]
+    monkeypatch.setitem(sys.modules, "mir", fake)
     return fake
 
 
@@ -183,37 +183,37 @@ class TestMirRegrid:
     def test_empty_fieldlist_is_returned_as_it_is(self, fake_mir: _FakeMir) -> None:
         empty: list[Any] = []
 
-        assert mir_backend.mir_regrid(empty, grid="O48") is empty  # type: ignore[arg-type]
+        assert mir_backend.mir_regrid(empty, grid="O48") is empty  # ty: ignore[invalid-argument-type]
         assert fake_mir.jobs == []
 
     def test_job_gets_grid_spec_edition_packing_and_accuracy(self, fake_mir: _FakeMir, fields: list[_FakeField]) -> None:
-        mir_backend.mir_regrid(fields, grid=[0.25, 0.5])  # type: ignore[arg-type]
+        mir_backend.mir_regrid(fields, grid=[0.25, 0.5])  # ty: ignore[invalid-argument-type]
 
         assert fake_mir.jobs == [{"edition": 2, "packing": "ccsds", "accuracy": 16, "grid": {"grid": [0.25, 0.5]}}]
 
     def test_job_gets_area_only_when_given(self, fake_mir: _FakeMir, fields: list[_FakeField]) -> None:
-        mir_backend.mir_regrid(fields, grid="O48", area=[60.0, -10.0, 35.0, 30.0], packing="simple", accuracy=12)  # type: ignore[arg-type]
+        mir_backend.mir_regrid(fields, grid="O48", area=[60.0, -10.0, 35.0, 30.0], packing="simple", accuracy=12)  # ty: ignore[invalid-argument-type]
 
         assert fake_mir.jobs == [
             {"edition": 2, "packing": "simple", "accuracy": 12, "grid": {"grid": "O48"}, "area": [60.0, -10.0, 35.0, 30.0]},
         ]
 
     def test_one_job_executes_each_field_in_order(self, fake_mir: _FakeMir, fields: list[_FakeField]) -> None:
-        result = mir_backend.mir_regrid(fields, grid="O48")  # type: ignore[arg-type]
+        result = mir_backend.mir_regrid(fields, grid="O48")  # ty: ignore[invalid-argument-type]
 
         assert len(fake_mir.jobs) == 1
         assert [source for source, _ in fake_mir.executions] == [b"first", b"second"]
         assert result == [("regridded", b"regridded")] * 2
 
     def test_area_without_grid_cuts_out_only(self, fake_mir: _FakeMir, fields: list[_FakeField]) -> None:
-        mir_backend.mir_regrid(fields, grid=None, area=[60.0, -10.0, 35.0, 30.0])  # type: ignore[arg-type]
+        mir_backend.mir_regrid(fields, grid=None, area=[60.0, -10.0, 35.0, 30.0])  # ty: ignore[invalid-argument-type]
 
         assert fake_mir.grids == []
         assert fake_mir.jobs == [{"edition": 2, "packing": "ccsds", "accuracy": 16, "area": [60.0, -10.0, 35.0, 30.0]}]
 
     @pytest.mark.parametrize("area", [None, []])
     def test_neither_grid_nor_area_returns_the_fields_unchanged(self, fake_mir: _FakeMir, fields: list[_FakeField], area: Any) -> None:
-        assert mir_backend.mir_regrid(fields, grid=None, area=area) is fields  # type: ignore[arg-type]
+        assert mir_backend.mir_regrid(fields, grid=None, area=area) is fields  # ty: ignore[invalid-argument-type]
         assert fake_mir.jobs == []
         assert fake_mir.executions == []
 
@@ -574,18 +574,18 @@ class TestRegridArguments:
         return recorded
 
     def test_no_domain_passes_no_area(self, calls: list[dict[str, Any]]) -> None:
-        assert regrid("fields", grid="O96") == "regridded"  # type: ignore[arg-type]
+        assert regrid("fields", grid="O96") == "regridded"  # ty: ignore[invalid-argument-type]
 
         assert calls == [{"data": "fields", "grid": "O96", "area": None}]
 
     def test_list_domain_is_reordered_to_nwse(self, calls: list[dict[str, Any]]) -> None:
-        regrid("fields", grid=0.25, domain=[-10.0, 35.0, 30.0, 60.0], fmt_if_list="wsen")  # type: ignore[arg-type]
+        regrid("fields", grid=0.25, domain=[-10.0, 35.0, 30.0, 60.0], fmt_if_list="wsen")  # ty: ignore[invalid-argument-type]
 
         assert calls[0]["grid"] == 0.25
         assert calls[0]["area"] == [60.0, -10.0, 35.0, 30.0]
 
     def test_nwse_list_domain_is_passed_through(self, calls: list[dict[str, Any]]) -> None:
-        regrid("fields", grid=[0.25, 0.5], domain=[60.0, -10.0, 35.0, 30.0], fmt_if_list="nwse")  # type: ignore[arg-type,invalid-argument-type]
+        regrid("fields", grid=[0.25, 0.5], domain=[60.0, -10.0, 35.0, 30.0], fmt_if_list="nwse")  # ty: ignore[invalid-argument-type]
 
         assert calls[0]["area"] == [60.0, -10.0, 35.0, 30.0]
 
@@ -605,13 +605,13 @@ class TestRegridArguments:
     O96_PADDED_AREA = pytest.approx([56.4375, 2.357143, 45.5625, 17.642857])
 
     def test_string_domain_is_resolved_to_padded_bbox(self, calls: list[dict[str, Any]], lookups: list[list[str]]) -> None:
-        regrid("fields", grid="O96", domain="Germany")  # type: ignore[arg-type]
+        regrid("fields", grid="O96", domain="Germany")  # ty: ignore[invalid-argument-type]
 
         assert lookups == [["Germany"]]
         assert calls[0]["area"] == self.O96_PADDED_AREA
 
     def test_named_domain_without_grid_is_padded_by_the_fixed_margin(self, calls: list[dict[str, Any]], lookups: list[list[str]]) -> None:
-        regrid("fields", grid=None, domain="Germany")  # type: ignore[arg-type]
+        regrid("fields", grid=None, domain="Germany")  # ty: ignore[invalid-argument-type]
 
         assert calls[0]["area"] == pytest.approx([55.5, 4.5, 46.5, 15.5])
 
@@ -619,57 +619,57 @@ class TestRegridArguments:
     def test_name_list_is_resolved_with_one_lookup_in_order(
         self, calls: list[dict[str, Any]], lookups: list[list[str]], names: list[str]
     ) -> None:
-        regrid("fields", grid="O96", domain=names)  # type: ignore[arg-type]
+        regrid("fields", grid="O96", domain=names)  # ty: ignore[invalid-argument-type]
 
         assert lookups == [names]
         assert calls[0]["area"] == self.O96_PADDED_AREA
 
     def test_name_list_does_not_need_format(self, calls: list[dict[str, Any]], lookups: list[list[str]]) -> None:
-        regrid("fields", grid="O96", domain=["Germany", "France"], fmt_if_list=None)  # type: ignore[arg-type]
+        regrid("fields", grid="O96", domain=["Germany", "France"], fmt_if_list=None)  # ty: ignore[invalid-argument-type]
 
         assert len(calls) == 1
 
     @pytest.mark.parametrize("domain", [["Germany", 5.0], [60.0, "Germany"], [True, 1.0, 2.0, 3.0]])
     def test_mixed_domain_list_is_rejected(self, calls: list[dict[str, Any]], lookups: list[list[str]], domain: Any) -> None:
         with pytest.raises(TypeError, match="only names or only numbers"):
-            regrid("fields", grid="O96", domain=domain, fmt_if_list="nwse")  # type: ignore[arg-type]
+            regrid("fields", grid="O96", domain=domain, fmt_if_list="nwse")  # ty: ignore[invalid-argument-type]
 
         assert calls == []
         assert lookups == []
 
     def test_number_list_is_not_padded(self, calls: list[dict[str, Any]], lookups: list[list[str]]) -> None:
-        regrid("fields", grid="O96", domain=[55.0, 5.0, 47.0, 15.0], fmt_if_list="nwse")  # type: ignore[arg-type]
+        regrid("fields", grid="O96", domain=[55.0, 5.0, 47.0, 15.0], fmt_if_list="nwse")  # ty: ignore[invalid-argument-type]
 
         assert calls[0]["area"] == [55.0, 5.0, 47.0, 15.0]
 
     def test_number_list_does_not_use_lookup(self, calls: list[dict[str, Any]], lookups: list[list[str]]) -> None:
-        regrid("fields", grid="O96", domain=[60, -10, 35, 30], fmt_if_list="nwse")  # type: ignore[arg-type]
+        regrid("fields", grid="O96", domain=[60, -10, 35, 30], fmt_if_list="nwse")  # ty: ignore[invalid-argument-type]
 
         assert lookups == []
         assert calls[0]["area"] == [60, -10, 35, 30]
 
     @pytest.mark.parametrize("grid", [[0.5, 1.0], 0.25, "N320", None])
     def test_grid_is_passed_unchanged(self, calls: list[dict[str, Any]], grid: Any) -> None:
-        regrid("fields", grid=grid)  # type: ignore[arg-type]
+        regrid("fields", grid=grid)  # ty: ignore[invalid-argument-type]
 
         assert calls[0]["grid"] == grid
 
     @pytest.mark.parametrize("fmt_if_list", [None, "nwse"])
     def test_empty_list_domain_only_regrids(self, calls: list[dict[str, Any]], fmt_if_list: str | None) -> None:
-        regrid("fields", grid=[0.5, 1.0], domain=[], fmt_if_list=fmt_if_list)  # type: ignore[arg-type]
+        regrid("fields", grid=[0.5, 1.0], domain=[], fmt_if_list=fmt_if_list)  # ty: ignore[invalid-argument-type]
 
         assert calls == [{"data": "fields", "grid": [0.5, 1.0], "area": None}]
 
     @pytest.mark.parametrize("domain", [(60.0, -10.0, 35.0, 30.0), 5, {"north": 60.0}])
     def test_unsupported_domain_type_is_rejected(self, calls: list[dict[str, Any]], domain: Any) -> None:
         with pytest.raises(TypeError, match="`domain` must be"):
-            regrid("fields", grid="O96", domain=domain, fmt_if_list="nwse")  # type: ignore[arg-type]
+            regrid("fields", grid="O96", domain=domain, fmt_if_list="nwse")  # ty: ignore[invalid-argument-type]
 
         assert calls == []
 
     def test_list_domain_requires_format(self, calls: list[dict[str, Any]]) -> None:
         with pytest.raises(ValueError, match="fmt_if_list"):
-            regrid("fields", grid="O96", domain=[60.0, -10.0, 35.0, 30.0])  # type: ignore[arg-type,invalid-argument-type]
+            regrid("fields", grid="O96", domain=[60.0, -10.0, 35.0, 30.0])  # ty: ignore[invalid-argument-type]
 
         assert calls == []
 
@@ -680,4 +680,4 @@ class TestRegridArguments:
         monkeypatch.setattr(runtime, "_ensure_mir_installed", _no_mir)
 
         with pytest.raises(RuntimeError, match="mir"):
-            regrid("fields", grid="O96")  # type: ignore[arg-type]
+            regrid("fields", grid="O96")  # ty: ignore[invalid-argument-type]

@@ -94,7 +94,7 @@ class TestQubedOutputExpand:
     def test_expand_integer_dimension_can_be_selected(self) -> None:
         expanded = expand(Qube.from_datacube({"param": ["2t"]}), {"step": [6, 12]})
 
-        selected = expanded.select({"step": 6})
+        selected = expanded.select({"step": 6})  # ty: ignore[invalid-argument-type]
 
         assert axes(selected)["step"] == {6}
         assert axes(selected)["param"] == {"2t"}
@@ -111,7 +111,7 @@ class TestQubedOutputExpand:
         )
         expanded = expand(output, {"step": [6, 12, 18, 24, 30, 36, 42, 48]})
 
-        selected = expanded.select({"step": [6, 12, 30, 24]})
+        selected = expanded.select({"step": [6, 12, 30, 24]})  # ty: ignore[invalid-argument-type]
 
         assert axes(selected)["step"] == {6, 12, 24, 30}
         assert list(selected.leaves(metadata=True))

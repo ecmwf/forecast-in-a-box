@@ -16,7 +16,7 @@ from cascade.low.func import Either
 from earthkit.workflows.fluent import Action
 from earthkit.workflows.metadata import Artifacts, Requirements
 from earthkit.workflows.nodetree import nodetree_arrays, nodetree_dimensions, nodetree_from_dict
-from earthkit.workflows.plugins.anemoi.fluent import Inference, get_initial_conditions  # ty: ignore[unresolved-import]
+from earthkit.workflows.plugins.anemoi.fluent import Inference, get_initial_conditions
 from fiab_core.artifacts import CompositeArtifactId
 from fiab_core.fable import (
     ActionLookup,
@@ -114,7 +114,7 @@ class AnemoiBuilder:
                 node.key = "paramId"
                 node.values = QEnum([int(x) for x in node.values])
 
-        checkpoint_output.walk(_param_to_paramId)
+        checkpoint_output.walk(_param_to_paramId)  # ty: ignore[missing-union-attribute]
 
         return Inference(
             ckpt=self._local_path,
@@ -334,11 +334,11 @@ class AnemoiSource(Source, AnemoiBaseBlock):
 
         return self.get_output_qube(checkpoint, lead_time, self.resolve_ensemble(checkpoint, ensemble_members), base_time=base_time)
 
-    def compile(  # type:ignore[invalid-argument] # semigroup
+    def compile(
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
 
         input_source = block.config_as_str(INPUT_SOURCE)
         builder = AnemoiBuilder(block.config_as_artifactid(CHECKPOINT))
@@ -402,11 +402,11 @@ class AnemoiInputSource(Source, AnemoiBaseBlock):
         self.validate_ensemble(checkpoint, ensemble_members)
         return self.get_input_qube(checkpoint, self.resolve_ensemble(checkpoint, ensemble_members), base_time=base_time)
 
-    def compile(  # type:ignore[invalid-argument] # semigroup
+    def compile(
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
 
         builder = AnemoiBuilder(block.config_as_artifactid(CHECKPOINT))
 
@@ -471,11 +471,11 @@ class AnemoiTransform(Transform, AnemoiBaseBlock):
 
         return self.get_output_qube(checkpoint, lead_time, ensemble_members, base_time=base_time, preserve_members=True)
 
-    def compile(  # type:ignore[invalid-argument] # semigroup
+    def compile(
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["initial conditions"]
 
         builder = AnemoiBuilder(block.config_as_artifactid(CHECKPOINT))

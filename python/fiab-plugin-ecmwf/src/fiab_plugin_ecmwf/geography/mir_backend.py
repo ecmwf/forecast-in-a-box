@@ -29,7 +29,7 @@ def _make_mir_grid(grid: GridSpec) -> Any:
     """Build a `mir.Grid` from a grid name or 'west_east/south_north' string, a [west_east, south_north] pair, a single increment
     used for both directions, or a dictionary of `mir.Grid` keyword arguments."""
     # mir is only present at runtime
-    import mir  # type: ignore[unresolved-import]
+    import mir
 
     if isinstance(grid, str):
         return mir.Grid(grid=grid.upper())
@@ -82,7 +82,7 @@ def mir_regrid(
     )
 
     # mir is only present at runtime
-    import mir  # type: ignore[unresolved-import]
+    import mir
 
     job_args: dict[str, Any] = {"edition": 2, "packing": packing, "accuracy": accuracy}
     if grid is not None:
@@ -90,7 +90,7 @@ def mir_regrid(
     if area:
         job_args["area"] = area
     # NOTE mir-python's Job and PyGrib classes come from a compiled extension without type stubs
-    job = mir.Job(**job_args)  # ty: ignore[unresolved-attribute]
+    job = mir.Job(**job_args)  # ty: ignore[missing-attribute]
 
     out_fields = []
     for field in fields:
@@ -99,8 +99,8 @@ def mir_regrid(
         input_buffer.seek(0)
 
         output_buffer = io.BytesIO()
-        job.execute(mir.PyGribInput(input_buffer), mir.PyGribOutput(output_buffer))  # ty: ignore[unresolved-attribute]
-        out_fields.append(ekd.from_source("memory", output_buffer.getvalue())[0])  # type: ignore[reportAttributeAccessIssue]
+        job.execute(mir.PyGribInput(input_buffer), mir.PyGribOutput(output_buffer))  # ty: ignore[missing-attribute]
+        out_fields.append(ekd.from_source("memory", output_buffer.getvalue())[0])  # ty: ignore[not-subscriptable]
 
         input_buffer.close()
         output_buffer.close()

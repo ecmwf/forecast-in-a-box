@@ -11,5 +11,5 @@ def earthkit_source(name: str, requests: list[dict], **kwargs: Any) -> earthkit.
         name = "ecmwf-open-data"
     fieldlist = earthkit.data.SimpleFieldList()
     for request in requests:
-        fieldlist += earthkit.data.from_source(name, request=request, **kwargs).to_fieldlist()  # type:ignore[unresolved-attribute]
+        fieldlist += earthkit.data.from_source(name, request=request, **kwargs).to_fieldlist()  # ty: ignore[missing-attribute]
     return fieldlist

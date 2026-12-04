@@ -137,7 +137,7 @@ def launch_gateway() -> None:
             process = _get_mp_ctx().Process(
                 target=_local_process_entrypoint,
                 args=(gateway_url, logs_base, max_concurrent_jobs, shared_path),
-            )  # type: ignore[unresolved-attribute] # context
+            )
             process.start()
             logger.debug(f"spawned new gateway process with pid {process.pid}")
             GatewayConnectionManager.gateway_connection = LocalProcess(

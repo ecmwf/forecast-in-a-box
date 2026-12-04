@@ -16,7 +16,7 @@ from fiab_core.types import WrongType
 
 def convert_known_configuration_values(
     block_instance: BlockInstance, block_factory: BlockFactory
-) -> Either[dict[ConfigurationOptionId, Any], list[str]]:  # type:ignore[invalid-type-arguments] # semigroup
+) -> Either[dict[ConfigurationOptionId, Any], list[str]]:  # ty: ignore[invalid-type-arguments] # semigroup
     """Validate and convert known block configuration values against the factory declaration."""
     converted = dict(block_instance.configuration_values)
     errors: list[str] = []

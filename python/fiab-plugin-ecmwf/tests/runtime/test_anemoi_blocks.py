@@ -47,7 +47,7 @@ def _make_block(
         input_ids=input_ids or {},
         configuration_values=_config(config),
     )
-    return BlockInstance.from_block(BlockFactoryId(factory_cls.__name__), base, factory_cls.configuration_options)  # type: ignore[arg-type]
+    return BlockInstance.from_block(BlockFactoryId(factory_cls.__name__), base, factory_cls.configuration_options)
 
 
 def _make_raw_block(
@@ -61,7 +61,7 @@ def _make_raw_block(
         input_ids=input_ids or {},
         configuration_values=_config(config),
     )
-    return BlockInstance.from_block(BlockFactoryId(factory_cls.__name__), base, factory_cls.configuration_options)  # type: ignore[arg-type]
+    return BlockInstance.from_block(BlockFactoryId(factory_cls.__name__), base, factory_cls.configuration_options)
 
 
 def _set_ensemble_model(monkeypatch: pytest.MonkeyPatch, value: bool | None) -> None:
@@ -86,9 +86,9 @@ def ensemble_model(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _with_members(output: QubedOutput, members: list[int]) -> QubedOutput:
     """Replace the `number` axis of an output (if any) by the given members"""
-    if contains(output, "number"):  # type: ignore[arg-type]
-        output = collapse(output, "number")  # type: ignore[assignment]
-    return expand(output, {ENSEMBLE: members})  # type: ignore[return-value]
+    if contains(output, "number"):
+        output = collapse(output, "number")
+    return expand(output, {ENSEMBLE: members})
 
 
 # ---------------------------------------------------------------------------
@@ -153,17 +153,17 @@ def anemoi_transform_configuration(dummy_checkpoint: CompositeArtifactId) -> Blo
 
 @pytest.fixture
 def anemoi_source_output(anemoi_source_configuration: BlockInstance) -> QubedOutput:
-    return AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})  # type: ignore[return-value]
+    return AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})  # ty: ignore[invalid-explicit-return]
 
 
 @pytest.fixture
 def anemoi_source_ensemble_output(anemoi_source_ensemble_configuration: BlockInstance) -> QubedOutput:
-    return AnemoiSource().validate(block=anemoi_source_ensemble_configuration, inputs={}, restrictions={})  # type: ignore[return-value]
+    return AnemoiSource().validate(block=anemoi_source_ensemble_configuration, inputs={}, restrictions={})  # ty: ignore[invalid-explicit-return]
 
 
 @pytest.fixture
 def anemoi_input_source_output(anemoi_input_source_configuration: BlockInstance) -> QubedOutput:
-    return AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})  # type: ignore[return-value]
+    return AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})  # ty: ignore[invalid-explicit-return]
 
 
 class TestCheckpointArtifact:
@@ -183,17 +183,17 @@ class TestCheckpointArtifact:
 
 @pytest.fixture
 def anemoi_source_action(anemoi_source_configuration: BlockInstance) -> fluent.Action:
-    return AnemoiSource().compile(inputs={}, block=anemoi_source_configuration).get_or_raise()  # type: ignore[return-value]
+    return AnemoiSource().compile(inputs={}, block=anemoi_source_configuration).get_or_raise()
 
 
 @pytest.fixture
 def anemoi_source_ensemble_action(anemoi_source_ensemble_configuration: BlockInstance) -> fluent.Action:
-    return AnemoiSource().compile(inputs={}, block=anemoi_source_ensemble_configuration).get_or_raise()  # type: ignore[return-value]
+    return AnemoiSource().compile(inputs={}, block=anemoi_source_ensemble_configuration).get_or_raise()
 
 
 @pytest.fixture
 def anemoi_input_source_action(anemoi_input_source_configuration: BlockInstance) -> fluent.Action:
-    return AnemoiInputSource().compile(inputs={}, block=anemoi_input_source_configuration).get_or_raise()  # type: ignore[return-value]
+    return AnemoiInputSource().compile(inputs={}, block=anemoi_input_source_configuration).get_or_raise()
 
 
 # ===================================================================
@@ -211,7 +211,7 @@ class TestAnemoiSourceValidate:
 
     def test_non_ensemble_model_has_no_number_axis(self, non_ensemble_model: None, anemoi_source_configuration: BlockInstance) -> None:
         output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
-        assert not contains(output, "number")  # type: ignore[arg-type]
+        assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
 
     def test_deterministic_has_param_axis(self, anemoi_source_output: QubedOutput) -> None:
         assert contains(anemoi_source_output, "param")
@@ -325,9 +325,9 @@ class TestAnemoiSourceValidate:
             config["number"] = number
         output = AnemoiSource().validate(block=_make_block(AnemoiSource, config), inputs={}, restrictions={})
         if model == "ensemble_model":
-            assert axes(output)["number"] == {0}  # type: ignore[arg-type]
+            assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
         else:
-            assert not contains(output, "number")  # type: ignore[arg-type]
+            assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
 
     def test_invalid_number_not_a_digit(self, dummy_checkpoint: CompositeArtifactId) -> None:
         block = _make_raw_block(
@@ -350,13 +350,13 @@ class TestAnemoiSourceValidate:
             {"checkpoint": dummy_checkpoint, "lead_time": 24, "base_time": datetime(2024, 1, 1), "number": members},
         )
         output = AnemoiSource().validate(block=block, inputs={}, restrictions={})
-        assert set(axes(output)["number"]) == set(members)  # type: ignore[arg-type]
+        assert set(axes(output)["number"]) == set(members)  # ty: ignore[invalid-argument-type]
 
     def test_ensemble_model_without_members_runs_control_member(
         self, ensemble_model: None, anemoi_source_configuration: BlockInstance
     ) -> None:
         output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
-        assert axes(output)["number"] == {0}  # type: ignore[arg-type]
+        assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("model", ["non_ensemble_model", "unknown_model"])
     def test_deterministic_model_has_dates_but_no_number_axis(
@@ -365,11 +365,11 @@ class TestAnemoiSourceValidate:
         """Non-ensemble and unknown models run deterministically: no `number` axis, but date and time are still added"""
         request.getfixturevalue(model)
         output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
-        assert not contains(output, "number")  # type: ignore[arg-type]
-        assert axes(output)["date"] == {"20240101"}  # type: ignore[arg-type]
-        assert axes(output)["time"] == {"0000"}  # type: ignore[arg-type]
-        assert contains(output, "param")  # type: ignore[arg-type]
-        assert contains(output, "step")  # type: ignore[arg-type]
+        assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
+        assert axes(output)["date"] == {"20240101"}  # ty: ignore[invalid-argument-type]
+        assert axes(output)["time"] == {"0000"}  # ty: ignore[invalid-argument-type]
+        assert contains(output, "param")  # ty: ignore[invalid-argument-type]
+        assert contains(output, "step")  # ty: ignore[invalid-argument-type]
 
     def test_unset_number_defaults_to_control_member(self, ensemble_model: None, dummy_checkpoint: CompositeArtifactId) -> None:
         """With no `number` set by the user the option default ("none") applies, so an ensemble model runs the control member 0"""
@@ -380,7 +380,7 @@ class TestAnemoiSourceValidate:
             {"checkpoint": dummy_checkpoint, "lead_time": 24, "base_time": datetime(2024, 1, 1), "number": default},
         )
         output = AnemoiSource().validate(block=block, inputs={}, restrictions={})
-        assert axes(output)["number"] == {0}  # type: ignore[arg-type]
+        assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
 
     def test_builder_from_input_defaults_to_control_member(
         self, monkeypatch: pytest.MonkeyPatch, ensemble_model: None, dummy_checkpoint: CompositeArtifactId
@@ -442,7 +442,7 @@ class TestAnemoiSourceValidate:
 
     def test_non_ensemble_model_accepts_no_members(self, non_ensemble_model: None, anemoi_source_configuration: BlockInstance) -> None:
         output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
-        assert not contains(output, "number")  # type: ignore[arg-type]
+        assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("members", [[0], [1], [2], [1, 2], [5, 1], [0, 1]])
     def test_non_ensemble_model_rejects_any_members(
@@ -457,7 +457,7 @@ class TestAnemoiSourceValidate:
 
     def test_unknown_model_accepts_no_members(self, unknown_model: None, anemoi_source_configuration: BlockInstance) -> None:
         output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
-        assert not contains(output, "number")  # type: ignore[arg-type]
+        assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("members", [[0], [1], [2], [1, 2], [5, 1], [0, 1]])
     def test_unknown_model_rejects_any_members(
@@ -508,7 +508,7 @@ class TestAnemoiSourceValidate:
             {"checkpoint": dummy_checkpoint, "lead_time": 24, "base_time": datetime(2024, 1, 1), "number": "none"},
         )
         output = AnemoiSource().validate(block=block, inputs={}, restrictions={})
-        assert axes(output)["number"] == {0}  # type: ignore[arg-type]
+        assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("model", ["non_ensemble_model", "unknown_model"])
     def test_compile_passes_no_members_for_deterministic_models(
@@ -564,13 +564,13 @@ class TestAnemoiSourceIntersect:
     """Sources always reject intersection - they are roots."""
 
     def test_rejects_qubed_output(self, anemoi_source_output: QubedOutput) -> None:
-        assert not AnemoiSource().intersect(other=anemoi_source_output)  # type: ignore[arg-type]
+        assert not AnemoiSource().intersect(other=anemoi_source_output)
 
     def test_rejects_empty_qubed_output(self) -> None:
-        assert not AnemoiSource().intersect(other=QubedOutput())  # type: ignore[arg-type]
+        assert not AnemoiSource().intersect(other=QubedOutput())
 
     def test_rejects_mock(self) -> None:
-        assert not AnemoiSource().intersect(other=MagicMock())  # type: ignore[arg-type]
+        assert not AnemoiSource().intersect(other=MagicMock())
 
 
 class TestAnemoiSourceCompile:
@@ -595,9 +595,9 @@ class TestAnemoiSourceCompileWithoutMembers:
         """No members requested: an ensemble model advertises and runs member 0"""
         output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
         action = AnemoiSource().compile(inputs={}, block=anemoi_source_configuration).get_or_raise()
-        assert axes(output)["number"] == {0}  # type: ignore[arg-type]
-        action_datacubes = nodetree.datacubes(action.nodes)  # type: ignore[union-attr]
-        for index, cube in enumerate(datacubes(output)):  # type: ignore[arg-type]
+        assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
+        action_datacubes = nodetree.datacubes(action.nodes)
+        for index, cube in enumerate(datacubes(output)):  # ty: ignore[invalid-argument-type]
             assert set(cube.keys()) == set(x for x in action_datacubes[index] if x != "dataset")
             assert all(cube[dim] == action_datacubes[index][dim] for dim in cube)
 
@@ -624,7 +624,7 @@ class TestEnsembleMembersConsistent:
         output = AnemoiSource().validate(block=block, inputs={}, restrictions={})
         AnemoiSource().compile(inputs={}, block=block)
 
-        advertised = sorted(axes(output)["number"])  # type: ignore[arg-type]
+        advertised = sorted(axes(output)["number"])  # ty: ignore[invalid-argument-type]
         assert advertised == sorted(members)
         passed = from_input.call_args.kwargs["ensemble"]
         assert passed == members
@@ -643,7 +643,7 @@ class TestEnsembleMembersConsistent:
         output = AnemoiInputSource().validate(block=block, inputs={}, restrictions={})
         AnemoiInputSource().compile(inputs={}, block=block)
 
-        advertised = sorted(axes(output)["number"])  # type: ignore[arg-type]
+        advertised = sorted(axes(output)["number"])  # ty: ignore[invalid-argument-type]
         assert advertised == sorted(members)
         passed = get_initial_conditions.call_args.kwargs["ensemble"]
         assert passed == members
@@ -701,13 +701,13 @@ class TestAnemoiInputSourceValidate:
             {"checkpoint": dummy_checkpoint, "input_source": "opendata", "base_time": datetime(2024, 1, 1), "number": members},
         )
         output = AnemoiInputSource().validate(block=block, inputs={}, restrictions={})
-        assert set(axes(output)["number"]) == set(members)  # type: ignore[arg-type]
+        assert set(axes(output)["number"]) == set(members)  # ty: ignore[invalid-argument-type]
 
     def test_ensemble_model_without_members_runs_control_member(
         self, ensemble_model: None, anemoi_input_source_configuration: BlockInstance
     ) -> None:
         output = AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})
-        assert axes(output)["number"] == {0}  # type: ignore[arg-type]
+        assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("members", [[0], [1], [2], [1, 2], [0, 1]])
     def test_non_ensemble_model_rejects_any_members(
@@ -726,9 +726,9 @@ class TestAnemoiInputSourceValidate:
     ) -> None:
         request.getfixturevalue(model)
         output = AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})
-        assert not contains(output, "number")  # type: ignore[arg-type]
-        assert axes(output)["date"] == {"20240101"}  # type: ignore[arg-type]
-        assert axes(output)["time"] == {"0000"}  # type: ignore[arg-type]
+        assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
+        assert axes(output)["date"] == {"20240101"}  # ty: ignore[invalid-argument-type]
+        assert axes(output)["time"] == {"0000"}  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("members", [[0], [1], [1, 2], [0, 1]])
     def test_unknown_model_rejects_any_members(
@@ -767,10 +767,10 @@ class TestAnemoiInputSourceIntersect:
     """Sources always reject intersection - they are roots."""
 
     def test_rejects_qubed_output(self, anemoi_input_source_output: QubedOutput) -> None:
-        assert not AnemoiInputSource().intersect(other=anemoi_input_source_output)  # type: ignore[arg-type]
+        assert not AnemoiInputSource().intersect(other=anemoi_input_source_output)
 
     def test_rejects_empty_qubed_output(self) -> None:
-        assert not AnemoiInputSource().intersect(other=QubedOutput())  # type: ignore[arg-type]
+        assert not AnemoiInputSource().intersect(other=QubedOutput())
 
 
 # ===================================================================
@@ -812,7 +812,7 @@ class TestAnemoiTransformValidate:
             inputs={"initial conditions": input_with_number},
             restrictions={},
         )
-        assert axes(output)["number"] == {1, 2, 3}  # type: ignore[arg-type]
+        assert axes(output)["number"] == {1, 2, 3}  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("model", ["ensemble_model", "non_ensemble_model", "unknown_model"])
     @pytest.mark.parametrize("members", [[0], [3], [0, 3], [2, 3]])
@@ -831,7 +831,7 @@ class TestAnemoiTransformValidate:
             inputs={"initial conditions": _with_members(anemoi_input_source_output, members)},
             restrictions={},
         )
-        assert axes(output)["number"] == set(members)  # type: ignore[arg-type]
+        assert axes(output)["number"] == set(members)  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("model", ["ensemble_model", "non_ensemble_model", "unknown_model"])
     def test_no_number_axis_without_upstream_members(
@@ -844,13 +844,13 @@ class TestAnemoiTransformValidate:
         request.getfixturevalue(model)
         upstream = (
             collapse(anemoi_input_source_output, "number") if contains(anemoi_input_source_output, "number") else anemoi_input_source_output
-        )  # type: ignore[arg-type]
+        )
         output = AnemoiTransform().validate(
             block=anemoi_transform_configuration,
             inputs={"initial conditions": upstream},
             restrictions={},
         )
-        assert not contains(output, "number")  # type: ignore[arg-type]
+        assert not contains(output, "number")  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize("model", ["ensemble_model", "non_ensemble_model", "unknown_model"])
     def test_restricts_only_lead_time(
@@ -873,7 +873,7 @@ class TestAnemoiTransformValidate:
             block=anemoi_transform_configuration,
             inputs={"initial conditions": anemoi_input_source_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert contains(output, "step")
 
     def test_output_has_param_axis(self, anemoi_transform_configuration: BlockInstance, anemoi_input_source_output: QubedOutput) -> None:
@@ -881,7 +881,7 @@ class TestAnemoiTransformValidate:
             block=anemoi_transform_configuration,
             inputs={"initial conditions": anemoi_input_source_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert contains(output, "param")
 
     def test_output_has_basetime(self, anemoi_transform_configuration: BlockInstance, anemoi_input_source_output: QubedOutput) -> None:
@@ -889,7 +889,7 @@ class TestAnemoiTransformValidate:
             block=anemoi_transform_configuration,
             inputs={"initial conditions": anemoi_input_source_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert set(axes(output)["date"]) == {"20240101"}
 
     def test_invalid_lead_time_not_a_digit(self, dummy_checkpoint: CompositeArtifactId, anemoi_input_source_output: QubedOutput) -> None:
@@ -952,17 +952,17 @@ class TestAnemoiTransformValidate:
 
 class TestAnemoiTransformIntersect:
     def test_accepts_output_with_param(self, anemoi_source_output: QubedOutput) -> None:
-        assert AnemoiTransform().intersect(other=anemoi_source_output)  # type: ignore[arg-type]
+        assert AnemoiTransform().intersect(other=anemoi_source_output)
 
     def test_rejects_output_without_param(self, anemoi_source_output: QubedOutput) -> None:
         no_param = collapse(anemoi_source_output, "param")
-        assert not AnemoiTransform().intersect(other=no_param)  # type: ignore[arg-type]
+        assert not AnemoiTransform().intersect(other=no_param)
 
     def test_rejects_empty_qubed_output(self) -> None:
-        assert not AnemoiTransform().intersect(other=QubedOutput())  # type: ignore[arg-type]
+        assert not AnemoiTransform().intersect(other=QubedOutput())
 
     def test_rejects_non_qubed_output(self) -> None:
-        assert not AnemoiTransform().intersect(other=MagicMock())  # type: ignore[arg-type]
+        assert not AnemoiTransform().intersect(other=MagicMock())
 
 
 class TestAnemoiTransformCompile:
@@ -986,7 +986,7 @@ class TestAnemoiTransformCompile:
             AnemoiTransform().compile(inputs={BlockInstanceId("src"): source_action}, block=anemoi_transform_configuration).get_or_raise()
         )
         action_datacubes = nodetree.datacubes(action.nodes)
-        for index, cube in enumerate(datacubes(qubed_output)):
+        for index, cube in enumerate(datacubes(qubed_output)):  # ty: ignore[invalid-argument-type]
             assert set(cube.keys()) == set(x for x in action_datacubes[index] if x != "dataset")
             assert all(cube[dim] == action_datacubes[index][dim] for dim in cube)
 
@@ -1032,12 +1032,12 @@ class TestFlowAnemoiSourceToTransform:
         """Regression: non-ensemble and unknown sources lacked date/time axes, so the transform failed with an IndexError"""
         request.getfixturevalue(model)
         source_output = AnemoiSource().validate(block=anemoi_source_configuration, inputs={}, restrictions={})
-        assert not contains(source_output, "number")  # type: ignore[arg-type]
+        assert not contains(source_output, "number")  # ty: ignore[invalid-argument-type]
         output: QubedOutput = AnemoiTransform().validate(
             block=anemoi_transform_configuration,
-            inputs={"initial conditions": source_output},  # type: ignore[dict-item]
+            inputs={"initial conditions": source_output},  # ty: ignore[invalid-argument-type]
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert not contains(output, "number")
         assert axes(output)["date"] == {"20240101"}
         assert axes(output)["time"] == {"0000"}
@@ -1056,9 +1056,9 @@ class TestFlowAnemoiSourceToTransform:
         source_output = AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})
         output: QubedOutput = AnemoiTransform().validate(
             block=anemoi_transform_configuration,
-            inputs={"initial conditions": source_output},  # type: ignore[dict-item]
+            inputs={"initial conditions": source_output},  # ty: ignore[invalid-argument-type]
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert not contains(output, "number")
         assert axes(output)["date"] == {"20240101"}
 
@@ -1068,8 +1068,8 @@ class TestFlowAnemoiSourceToTransform:
         """An upstream with neither `number` nor date/time axes validates, with no base time on the output"""
         upstream = collapse(anemoi_input_source_output, ["date", "time"])
         output = AnemoiTransform().validate(block=anemoi_transform_configuration, inputs={"initial conditions": upstream}, restrictions={})
-        assert contains(output, "step")  # type: ignore[arg-type]
-        assert not contains(output, "date")  # type: ignore[arg-type]
+        assert contains(output, "step")  # ty: ignore[invalid-argument-type]
+        assert not contains(output, "date")  # ty: ignore[invalid-argument-type]
 
     def test_source_output_feeds_transform(
         self,
@@ -1095,7 +1095,7 @@ class TestFlowAnemoiSourceToTransform:
             block=anemoi_transform_configuration,
             inputs={"initial conditions": anemoi_source_ensemble_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert contains(output, "number")
         assert set(axes(output)["number"]) == {3}
 
@@ -1116,7 +1116,7 @@ class TestFlowAnemoiInputSourceToTransform:
         assert isinstance(output, QubedOutput)
         assert contains(output, "param")
         assert contains(output, "step")
-        assert not contains(output, "number")  # type: ignore[arg-type]
+        assert not contains(output, "number")
 
     def test_ensemble_input_source_feeds_transform(
         self,
@@ -1129,7 +1129,7 @@ class TestFlowAnemoiInputSourceToTransform:
             inputs={"initial conditions": anemoi_input_source_output},
             restrictions={},
         )
-        assert axes(output)["number"] == {0}  # type: ignore[arg-type]
+        assert axes(output)["number"] == {0}  # ty: ignore[invalid-argument-type]
 
 
 class TestFlowTransformMembersMatchCompile:
@@ -1155,7 +1155,7 @@ class TestFlowTransformMembersMatchCompile:
             AnemoiInputSource,
             {"checkpoint": dummy_checkpoint, "input_source": "opendata", "base_time": datetime(2024, 1, 1), "number": members},
         )
-        source_output: QubedOutput = AnemoiInputSource().validate(block=source_block, inputs={}, restrictions={})  # type: ignore[assignment]
+        source_output: QubedOutput = AnemoiInputSource().validate(block=source_block, inputs={}, restrictions={})  # ty: ignore[invalid-assignment]
         source_action = AnemoiInputSource().compile(inputs={}, block=source_block).get_or_raise()
         assert axes(source_output)["number"] == set(members)
 
@@ -1163,9 +1163,9 @@ class TestFlowTransformMembersMatchCompile:
         request.getfixturevalue(model)
         output: QubedOutput = AnemoiTransform().validate(
             block=anemoi_transform_configuration, inputs={"initial conditions": source_output}, restrictions={}
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         action = (
-            AnemoiTransform().compile(inputs={BlockInstanceId("src"): source_action}, block=anemoi_transform_configuration).get_or_raise()  # type: ignore[arg-type]
+            AnemoiTransform().compile(inputs={BlockInstanceId("src"): source_action}, block=anemoi_transform_configuration).get_or_raise()
         )
 
         assert axes(output)["number"] == set(members)
@@ -1185,13 +1185,13 @@ class TestFlowTransformMembersMatchCompile:
     ) -> None:
         """A deterministic upstream has no `number` axis: advertised has none, the compiled action has none"""
         request.getfixturevalue(model)
-        source_output: QubedOutput = AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})  # type: ignore[assignment]
+        source_output: QubedOutput = AnemoiInputSource().validate(block=anemoi_input_source_configuration, inputs={}, restrictions={})  # ty: ignore[invalid-assignment]
         source_action = AnemoiInputSource().compile(inputs={}, block=anemoi_input_source_configuration).get_or_raise()
         output: QubedOutput = AnemoiTransform().validate(
             block=anemoi_transform_configuration, inputs={"initial conditions": source_output}, restrictions={}
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         action = (
-            AnemoiTransform().compile(inputs={BlockInstanceId("src"): source_action}, block=anemoi_transform_configuration).get_or_raise()  # type: ignore[arg-type]
+            AnemoiTransform().compile(inputs={BlockInstanceId("src"): source_action}, block=anemoi_transform_configuration).get_or_raise()
         )
 
         assert not contains(output, "number")
@@ -1213,7 +1213,7 @@ class TestFlowChainedTransforms:
             block=anemoi_transform_configuration,
             inputs={"initial conditions": anemoi_input_source_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
 
         second_config = _make_block(
             AnemoiTransform,
@@ -1224,7 +1224,7 @@ class TestFlowChainedTransforms:
             block=second_config,
             inputs={"initial conditions": first_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
 
         assert isinstance(second_output, QubedOutput)
         assert contains(second_output, "param")
@@ -1243,7 +1243,7 @@ class TestFlowChainedTransforms:
             block=anemoi_transform_configuration,
             inputs={"initial conditions": input_with_number},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
         assert contains(first_output, "number")
 
         second_config = _make_block(
@@ -1255,7 +1255,7 @@ class TestFlowChainedTransforms:
             block=second_config,
             inputs={"initial conditions": first_output},
             restrictions={},
-        )  # type: ignore[assignment]
+        )  # ty: ignore[invalid-assignment]
 
         assert contains(second_output, "number")
         assert set(axes(second_output)["number"]) == {1, 2}

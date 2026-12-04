@@ -51,9 +51,9 @@ def _make_template(name: str) -> BlueprintTemplate:
 def _make_plugin(*template_names: str) -> Plugin:
     return Plugin(
         catalogue=BlockFactoryCatalogue(factories={}),
-        validator=lambda factory_id, inst, inputs: (_ for _ in ()).throw(NotImplementedError),  # type: ignore[return-value]
+        validator=lambda factory_id, inst, inputs: (_ for _ in ()).throw(NotImplementedError),
         expander=lambda output: [],
-        compiler=lambda lookup, factory_id, inst: (_ for _ in ()).throw(NotImplementedError),  # type: ignore[return-value]
+        compiler=lambda lookup, factory_id, inst: (_ for _ in ()).throw(NotImplementedError),
         blueprint_templates=tuple(_make_template(n) for n in template_names),
     )
 

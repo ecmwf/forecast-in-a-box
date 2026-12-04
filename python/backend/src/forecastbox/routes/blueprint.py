@@ -339,11 +339,8 @@ async def list_blueprints(
     - ``source``: restrict to blueprints with this source (``plugin_template``,
       ``user_defined``, or ``oneoff_execution``).  Returns 422 for unknown values.
     """
-    total = cast(
-        int,
-        await execution_manager.await_jobs_db(
-            "blueprint.count", partial(db.count_blueprints, auth_context=auth_context, created_by=filters.created_by, source=filters.source)
-        ),
+    total = await execution_manager.await_jobs_db(
+        "blueprint.count", partial(db.count_blueprints, auth_context=auth_context, created_by=filters.created_by, source=filters.source)
     )
     start = pagination.start()
     page_defs = cast(
@@ -369,7 +366,7 @@ async def list_blueprints(
         _maybe_append_coreversion_mismatch(tags, defn.fiabcore_major, current_fiabcore_major)
         items.append(
             BlueprintDetail(
-                blueprint_id=BlueprintId(str(defn.blueprint_id)),  # ty:ignore[invalid-argument-type]
+                blueprint_id=BlueprintId(str(defn.blueprint_id)),
                 version=defn.version,
                 display_name=defn.display_name,
                 display_description=defn.display_description,
@@ -556,8 +553,8 @@ async def list_available_glyphs(
     global_items: list[GlobalGlyphResponse] = []
     global_total = 0
     if want_global:
-        global_total = cast(
-            int, await execution_manager.await_jobs_db("glyph.count", partial(global_db.count_global_glyphs, auth_context, key=glyph_key))
+        global_total = await execution_manager.await_jobs_db(
+            "glyph.count", partial(global_db.count_global_glyphs, auth_context, key=glyph_key)
         )
         if remainder.current_page_remaining > 0:
             rows = cast(
@@ -625,12 +622,9 @@ async def post_global_glyph(
             status_code=403,
             detail="Only admins may create or update public global glyphs.",
         )
-    row = cast(
-        global_db.GlobalGlyphRecord,
-        await execution_manager.await_jobs_db(
-            "glyph.upsert",
-            partial(global_db.upsert_global_glyph, request.key, request.value, request.public, request.overriddable, auth_context),
-        ),
+    row = await execution_manager.await_jobs_db(
+        "glyph.upsert",
+        partial(global_db.upsert_global_glyph, request.key, request.value, request.public, request.overriddable, auth_context),
     )
     return _row_to_global_response(row)
 
@@ -645,11 +639,8 @@ async def delete_global_glyph(
     Returns 404 if the glyph does not exist or is not visible to the caller.
     Returns 403 if the caller is not the owner and is not an admin.
     """
-    row = cast(
-        global_db.GlobalGlyphRecord | None,
-        await execution_manager.await_jobs_db(
-            "glyph.delete", partial(global_db.delete_global_glyph, request.global_glyph_id, auth_context)
-        ),
+    row = await execution_manager.await_jobs_db(
+        "glyph.delete", partial(global_db.delete_global_glyph, request.global_glyph_id, auth_context)
     )
     if row is None:
         raise HTTPException(status_code=404, detail=f"GlobalGlyph {request.global_glyph_id!r} not found or not accessible.")

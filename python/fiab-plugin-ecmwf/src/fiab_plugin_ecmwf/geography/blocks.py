@@ -141,7 +141,7 @@ class GeographicalTransform(Transform):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
 
         grid = block.config_as_grid(GRID)

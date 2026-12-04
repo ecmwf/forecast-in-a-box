@@ -70,7 +70,7 @@ def _latlon_boxes_for_name(identifier: str) -> list[LatLonBox]:
     # NOTE: These Domain classes will be migrated to earthkit-geo soon (tm)
     # NOTE: Update to .plots.geography.* if upgrading to earthkit-plots > 1.0
     try:
-        from earthkit.plots.geo.domains import Domain  # type: ignore[unresolved-import]
+        from earthkit.plots.geo.domains import Domain
     except ImportError as e:
         raise RuntimeError("Cannot import `earthkit-plots") from e
 
@@ -94,9 +94,9 @@ def _tight_boxes_for_name(identifier: str) -> list[LatLonBox]:
     """Get the boxes of a named domain from the `earthkit-plots` presets and Natural Earth shapes, or none if the domain has no
     plain latitude and longitude extent."""
     # these are internals of earthkit-plots that may be unavailable or change, so they are imported apart from Domain
-    from earthkit.plots.ancillary import load  # type: ignore[unresolved-import]
-    from earthkit.plots.geo.domains import format_name  # type: ignore[unresolved-import]
-    from earthkit.plots.geo.natural_earth import NaturalEarthDomain  # type: ignore[unresolved-import]
+    from earthkit.plots.ancillary import load
+    from earthkit.plots.geo.domains import format_name
+    from earthkit.plots.geo.natural_earth import NaturalEarthDomain
 
     canonical = format_name(identifier)
     presets = load("domains", data_type="geo")["domains"]
@@ -144,7 +144,7 @@ def _numeric_increments(grid: object) -> tuple[float, float] | None:
 def _classical_row_points(number: int) -> Sequence[int]:
     """Return the points of each latitude row of the classical reduced Gaussian grid N<number>, from the north pole to the south pole."""
     # mir is an optional runtime dependency, so it is imported when the row counts are needed
-    import mir  # type: ignore[unresolved-import]
+    import mir
 
     grid = mir.Grid(f"N{number}")
     catalog = grid.catalog
@@ -197,7 +197,7 @@ def pad_named_box(box: LatLonBox, grid: object) -> LatLonBox:
 
 def _ensure_mir_installed() -> None:
     try:
-        import mir  # type: ignore[unresolved-import]
+        import mir
     except ImportError as e:
         raise RuntimeError("Cannot import `mir`") from e
 

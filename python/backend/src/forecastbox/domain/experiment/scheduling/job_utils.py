@@ -39,7 +39,7 @@ class RunnableExperiment:
     compiler_runtime_context: CompilerRuntimeContext
 
 
-def experiment2runnable(experiment_id: ExperimentDefinitionId, exec_time: dt.datetime) -> Either[RunnableExperiment, str]:  # type: ignore[invalid-argument]
+def experiment2runnable(experiment_id: ExperimentDefinitionId, exec_time: dt.datetime) -> Either[RunnableExperiment, str]:  # ty: ignore[invalid-type-arguments]
     """Convert an ExperimentDefinition into a RunnableExperiment for the given execution time.
 
     Loads the linked Blueprint and builds a CompilerRuntimeContext for the run.

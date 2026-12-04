@@ -412,7 +412,7 @@ def test_submit_run_sync_marks_failed_when_submission_rejected() -> None:
 
 def test_fetch_textual_values_returns_only_decoded(caplog: pytest.LogCaptureFixture) -> None:
     def _fake(request: object, url: str) -> object:
-        if request.dataset_id.task == "bad":  # type: ignore[attr-defined]
+        if request.dataset_id.task == "bad":  # ty: ignore[missing-attribute]
             raise TimeoutError("down")
         return SimpleNamespace(error=None)
 
@@ -440,7 +440,7 @@ async def test_run_route_polls_as_single_general_pool_task(monkeypatch: pytest.M
         return "detail"
 
     monkeypatch.setattr(execution_manager, "awaitable_submit", _recording)
-    assert await run_route._poll_run(cast(RunRecord, _make_running_execution(None))) == "detail"  # type: ignore[comparison-overlap]
+    assert await run_route._poll_run(cast(RunRecord, _make_running_execution(None))) == "detail"
     assert calls == [(ConcurrentPools.General, "run.poll")]
 
 

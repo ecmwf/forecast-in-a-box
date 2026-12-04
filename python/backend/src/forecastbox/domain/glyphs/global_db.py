@@ -62,7 +62,7 @@ def _to_global_glyph_record(row: GlobalGlyph) -> GlobalGlyphRecord:
     )
 
 
-def _visibility_filter(query: Select, auth_context: AuthContext) -> Select:  # type: ignore[type-arg]
+def _visibility_filter(query: Select, auth_context: AuthContext) -> Select:
     """Restrict a query to rows the caller is allowed to see.
 
     Admins and passthrough callers see every glyph. Non-admins see their own

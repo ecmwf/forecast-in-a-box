@@ -10,7 +10,7 @@ val:
     check() {
         # first argument is the script defining the environment, the rest are the paths to check
         uv sync -q --script "$1"
-        uv run ty check --python "$(uv python find --script "$1")" --extra-search-path src "${@:2}"
+        uv run ty check --python "$(uv python find --script "$1")" --extra-search-path src --extra-search-path scripts "${@:2}"
     }
     for script in scripts/*.py ; do
         check "$script" "$script"

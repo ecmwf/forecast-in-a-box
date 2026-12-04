@@ -53,7 +53,7 @@ def _request_template_ingest(plugin_id: PluginCompositeId) -> str | None:
     return None
 
 
-def _load_single(plugin: PluginSettings) -> Either[Plugin, str]:  # type: ignore[invalid-argument]
+def _load_single(plugin: PluginSettings) -> Either[Plugin, str]:  # ty: ignore[invalid-type-arguments]
     """Attempts to import the module and retrieve the `plugin` attribute, oversee the pydantic
     validation, and return the valid object
 
@@ -199,7 +199,7 @@ def load_plugins() -> None:
         else:
             # TODO if a load/install fails, we want a notification as well
             logger.debug(f"plugin {pluginKey} loaded with success: False")
-            errors[pluginKey] = PluginErrors([PluginError(source="load", severity="error", detail=plugin_result.e)])  # type: ignore[arg-type]
+            errors[pluginKey] = PluginErrors([PluginError(source="load", severity="error", detail=plugin_result.e)])  # ty: ignore[invalid-argument-type]
 
     # Publish all loaded plugins before running template ingestion so that
     # validate_expand_sync can resolve factory references during validation.
@@ -258,7 +258,7 @@ def update_single(pluginId: PluginCompositeId, pluginSettings: PluginSettings, i
         new_errs: PluginErrors = PluginErrors([version_mismatch_err]) if version_mismatch_err is not None else PluginErrors([])
     else:
         # TODO if a load/install fails, we want a notification as well
-        load_err = PluginError(source="load", severity="error", detail=result.e)  # type: ignore[arg-type]
+        load_err = PluginError(source="load", severity="error", detail=result.e)  # ty: ignore[invalid-argument-type]
         new_errs = PluginErrors([load_err, version_mismatch_err] if version_mismatch_err is not None else [load_err])
     if not publish_single_snapshot(pluginId, result.t, new_errs):
         raise ValueError("failed to acquire the shared lock")

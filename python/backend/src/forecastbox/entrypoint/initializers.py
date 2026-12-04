@@ -98,7 +98,7 @@ async def start_db_schema() -> None:
         if hasattr(module, "create_db_and_tables"):
             pending_create_db_and_tables.append(module.create_db_and_tables)
     for create_db_and_tables in pending_create_db_and_tables:
-        result = create_db_and_tables()  # type: ignore[call-non-callable] # NOTE no module protocol
+        result = create_db_and_tables()
         if inspect.isawaitable(result):
             result = await result
         if result is not None:

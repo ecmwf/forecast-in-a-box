@@ -312,12 +312,9 @@ async def list_lens_metadata(
     responsible for merging these as needed.
     """
     _validate_lens_id(filters.lens_id)
-    total = cast(
-        int,
-        await execution_manager.await_jobs_db(
-            "lens_metadata.count",
-            partial(metadata_db.count_lens_metadata, filters.lens_id, auth_context, lens_metadata_id=filters.lens_metadata_id),
-        ),
+    total = await execution_manager.await_jobs_db(
+        "lens_metadata.count",
+        partial(metadata_db.count_lens_metadata, filters.lens_id, auth_context, lens_metadata_id=filters.lens_metadata_id),
     )
     rows = cast(
         list[metadata_db.LensMetadataRecord],
@@ -361,18 +358,15 @@ async def post_lens_metadata(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"metadata_content exceeds the maximum allowed size of {MAX_LENS_METADATA_CONTENT_BYTES} bytes.",
         )
-    row = cast(
-        metadata_db.LensMetadataRecord,
-        await execution_manager.await_jobs_db(
-            "lens_metadata.upsert",
-            partial(
-                metadata_db.upsert_lens_metadata,
-                request.lens_id,
-                request.lens_metadata_id,
-                request.metadata_content,
-                request.public,
-                auth_context,
-            ),
+    row = await execution_manager.await_jobs_db(
+        "lens_metadata.upsert",
+        partial(
+            metadata_db.upsert_lens_metadata,
+            request.lens_id,
+            request.lens_metadata_id,
+            request.metadata_content,
+            request.public,
+            auth_context,
         ),
     )
     return _row_to_metadata_response(row)
@@ -389,11 +383,8 @@ async def delete_lens_metadata(
     404 if the caller has no such row.
     """
     _validate_lens_id(request.lens_id)
-    row = cast(
-        metadata_db.LensMetadataRecord | None,
-        await execution_manager.await_jobs_db(
-            "lens_metadata.delete", partial(metadata_db.delete_lens_metadata, request.lens_id, request.lens_metadata_id, auth_context)
-        ),
+    row = await execution_manager.await_jobs_db(
+        "lens_metadata.delete", partial(metadata_db.delete_lens_metadata, request.lens_id, request.lens_metadata_id, auth_context)
     )
     if row is None:
         raise HTTPException(status_code=404, detail=f"LensMetadata {request.lens_metadata_id!r} not found for lens {request.lens_id!r}.")

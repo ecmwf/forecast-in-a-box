@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Iterable, Literal, get_args
 
-import fiab_core  # to satisfy the type checker for artifacts annotation
+import fiab_core.artifacts  # to satisfy the type checker for artifacts annotation
 from fiab_core.metkit import MetkitParamResolver
 from fiab_core.types.dt_util import parse_timedelta
 from fiab_core.types.exceptions import NotNoneInput, NotStringInput, WrongType

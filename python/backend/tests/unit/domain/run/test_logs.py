@@ -62,7 +62,7 @@ async def test_get_run_logs_archive_pools(monkeypatch: pytest.MonkeyPatch) -> No
     with patch.object(logs, "asdict", return_value={"a": 1}):
         assert await logs.get_run_logs_archive(run) == b"zip"  # ty: ignore[invalid-argument-type]
     assert calls == [(ConcurrentPools.General, "run.logs.gateway-state"), (ConcurrentPools.Io, "run.logs.build-archive")]
-    logs.build_logs_archive.assert_called_once_with("j1", orjson.dumps({"a": 1}), {"x": 1})  # ty: ignore[unresolved-attribute]
+    logs.build_logs_archive.assert_called_once_with("j1", orjson.dumps({"a": 1}), {"x": 1})  # ty: ignore[missing-attribute]
 
 
 def test_build_output_archive_directory(tmp_path: Path) -> None:

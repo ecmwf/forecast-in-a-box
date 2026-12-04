@@ -235,11 +235,8 @@ async def _resolve_run_record(
 ) -> db.RunRecord:
     """Fetch a Run. Raises HTTP 404 if not found or access denied."""
     try:
-        execution = cast(
-            db.RunRecord,
-            await execution_manager.await_jobs_db(
-                "run.get", partial(db.get_run, execution_spec.run_id, execution_spec.attempt_count, auth_context=auth_context)
-            ),
+        execution = await execution_manager.await_jobs_db(
+            "run.get", partial(db.get_run, execution_spec.run_id, execution_spec.attempt_count, auth_context=auth_context)
         )
     except RunNotFound:
         raise HTTPException(status_code=404, detail=f"Run {execution_spec.run_id!r} not found.")
@@ -313,7 +310,7 @@ async def list_runs(
 
     Admins see all executions; regular users see only their own.
     """
-    total = cast(int, await execution_manager.await_jobs_db("run.count", partial(db.count_runs, auth_context=auth_context)))
+    total = await execution_manager.await_jobs_db("run.count", partial(db.count_runs, auth_context=auth_context))
     start = pagination.start()
     total_pages = pagination.total_pages(total)
     if start >= total and total > 0:
@@ -343,11 +340,8 @@ async def get_run(
     auth_context: AuthContext = Depends(get_auth_context),
 ) -> RunDetailResponse:
     try:
-        execution = cast(
-            db.RunRecord,
-            await execution_manager.await_jobs_db(
-                "run.get", partial(db.get_run, spec.run_id, spec.attempt_count, auth_context=auth_context)
-            ),
+        execution = await execution_manager.await_jobs_db(
+            "run.get", partial(db.get_run, spec.run_id, spec.attempt_count, auth_context=auth_context)
         )
         domain_detail = await _poll_run(execution, detailed_report=True)
     except RunNotFound:
@@ -380,7 +374,7 @@ async def get_compilation_detail(
         raise HTTPException(status_code=500, detail=f"Compilation detail for run {spec.run_id!r} is corrupted.")
     task_detail = detail.task_detail
     if block_id is not None:
-        filter_block = BlockInstanceId(block_id)  # ty: ignore[invalid-argument-type]
+        filter_block = BlockInstanceId(block_id)
         task_detail = {k: v for k, v in task_detail.items() if v.block == filter_block}
     tasks = [
         CompilationDetailTask(
@@ -444,11 +438,8 @@ async def stop_run(
     Returns 409 for a run in a status that does not allow stopping.
     """
     try:
-        run_record = cast(
-            db.RunRecord,
-            await execution_manager.await_jobs_db(
-                "run.stop", partial(stop.stop_run, request.run_id, request.attempt_count, auth_context=auth_context)
-            ),
+        run_record = await execution_manager.await_jobs_db(
+            "run.stop", partial(stop.stop_run, request.run_id, request.attempt_count, auth_context=auth_context)
         )
     except RunNotFound:
         raise HTTPException(status_code=404, detail=f"Run {request.run_id!r} not found.")
@@ -476,9 +467,7 @@ async def restart_run(
     Returns 409 if it does not match.
     """
     try:
-        current = cast(
-            db.RunRecord, await execution_manager.await_jobs_db("run.get", partial(db.get_run, request.run_id, auth_context=auth_context))
-        )
+        current = await execution_manager.await_jobs_db("run.get", partial(db.get_run, request.run_id, auth_context=auth_context))
     except RunNotFound:
         raise HTTPException(status_code=404, detail=f"Run {request.run_id!r} not found.")
     except RunAccessDenied:

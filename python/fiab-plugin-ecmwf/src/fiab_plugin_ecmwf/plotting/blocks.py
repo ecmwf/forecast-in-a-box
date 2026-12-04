@@ -101,12 +101,12 @@ def _set_plot_builder_metadata(action: Action, title: str) -> None:
     Dimension kvs hold the raw coordinate values, the display name uses param shortnames.
     """
     for _, narray in nodetree_arrays(action.nodes):
-        it = np.nditer(narray, flags=["multi_index", "refs_ok"])  # type: ignore[call-overload]
+        it = np.nditer(narray, flags=["multi_index", "refs_ok"])
         for node in it:
             kvs = [
                 (str(dim), _coord_value_str(narray.coords[dim].values[idx])) for dim, idx in zip(narray.dims, it.multi_index, strict=True)
             ]
-            builder = node[()].metadata.builder  # type: ignore[index]
+            builder = node[()].metadata.builder  # ty: ignore[invalid-argument-type]
             builder.display_name = f"{title} ({', '.join(f'{k}={_display_value(k, v)}' for k, v in kvs)})" if kvs else title
             builder.dimension_kvs = kvs
 
@@ -194,7 +194,7 @@ class MapPlotSink(Sink):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         params = block.config_as_list(PARAM, str, allow_empty=False)
         groupby = block.config_as_str(GROUPBY)

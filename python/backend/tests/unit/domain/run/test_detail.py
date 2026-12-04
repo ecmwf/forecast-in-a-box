@@ -60,7 +60,7 @@ def _make_node(name: str, parent_names: list[str]) -> SimpleNamespace:
 def test_fluentNode_to_detail_source_node() -> None:
     """A source node has no inputs, so parents should be empty."""
     node = _make_node("source_42:abc123", [])
-    task_id, detail = fluentNode_to_detail(node, BlockInstanceId("my_block"))  # type: ignore[arg-type]
+    task_id, detail = fluentNode_to_detail(node, BlockInstanceId("my_block"))  # ty: ignore[invalid-argument-type]
     assert task_id == TaskId("source_42:abc123")
     assert detail.block == BlockInstanceId("my_block")
     assert detail.display_name == "source_42:abc123"
@@ -70,7 +70,7 @@ def test_fluentNode_to_detail_source_node() -> None:
 def test_fluentNode_to_detail_sink_node_with_parent() -> None:
     """A sink node has one input whose parent name becomes its parent task_id."""
     node = _make_node("sink_file:def456", ["source_42:abc123"])
-    task_id, detail = fluentNode_to_detail(node, BlockInstanceId("sink_block"))  # type: ignore[arg-type]
+    task_id, detail = fluentNode_to_detail(node, BlockInstanceId("sink_block"))  # ty: ignore[invalid-argument-type]
     assert task_id == TaskId("sink_file:def456")
     assert detail.block == BlockInstanceId("sink_block")
     assert detail.display_name == "sink_file:def456"
@@ -80,7 +80,7 @@ def test_fluentNode_to_detail_sink_node_with_parent() -> None:
 def test_fluentNode_to_detail_multiple_parents() -> None:
     """A node with multiple inputs gets all parent task_ids."""
     node = _make_node("join_node:ghi789", ["left:aaa", "right:bbb"])
-    _, detail = fluentNode_to_detail(node, BlockInstanceId("join_block"))  # type: ignore[arg-type]
+    _, detail = fluentNode_to_detail(node, BlockInstanceId("join_block"))  # ty: ignore[invalid-argument-type]
     assert len(detail.parents) == 2
     assert TaskId("left:aaa") in detail.parents
     assert TaskId("right:bbb") in detail.parents

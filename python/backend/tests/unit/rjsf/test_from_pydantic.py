@@ -122,7 +122,7 @@ class TestPrimitiveConversions:
         assert result.uischema.widget == "date"
 
     def test_from_literal_primitive_strings(self) -> None:
-        field = FieldInfo(annotation=Literal["option1", "option2", "option3"])
+        field = FieldInfo(annotation=Literal["option1", "option2", "option3"])  # ty: ignore[invalid-argument-type]
         result = _from_literal_primative(field)
 
         assert isinstance(result, FieldWithUI)
@@ -132,13 +132,13 @@ class TestPrimitiveConversions:
         assert result.uischema.widget == "select"
 
     def test_from_literal_primitive_invalid_type(self) -> None:
-        field = FieldInfo(annotation=Literal[1, 2, 3])
+        field = FieldInfo(annotation=Literal[1, 2, 3])  # ty: ignore[invalid-argument-type]
 
         with pytest.raises(TypeError, match="Only Literal\\[str, ...\\] is supported"):
             _from_literal_primative(field)
 
     def test_from_literal_primitive_single_value(self) -> None:
-        field = FieldInfo(annotation=Literal["only_one"])
+        field = FieldInfo(annotation=Literal["only_one"])  # ty: ignore[invalid-argument-type]
         result = _from_literal_primative(field)
 
         assert isinstance(result, FieldWithUI)
