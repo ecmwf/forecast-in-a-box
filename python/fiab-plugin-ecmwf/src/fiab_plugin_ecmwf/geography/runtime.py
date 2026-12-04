@@ -144,7 +144,7 @@ def _numeric_increments(grid: object) -> tuple[float, float] | None:
 def _classical_row_points(number: int) -> Sequence[int]:
     """Return the points of each latitude row of the classical reduced Gaussian grid N<number>, from the north pole to the south pole."""
     # mir is an optional runtime dependency, so it is imported when the row counts are needed
-    import mir  # ty: ignore[import-not-found]
+    import mir
 
     grid = mir.Grid(f"N{number}")
     catalog = grid.catalog
@@ -197,7 +197,7 @@ def pad_named_box(box: LatLonBox, grid: object) -> LatLonBox:
 
 def _ensure_mir_installed() -> None:
     try:
-        import mir  # ty: ignore[import-not-found]
+        import mir
     except ImportError as e:
         raise RuntimeError("Cannot import `mir`") from e
 

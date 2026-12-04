@@ -3,7 +3,7 @@ export UV_PROJECT := justfile_directory()
 
 val:
     uv lock --check
-    uv run ty check src tests # TODO temporarily disabled, enable after merging the release workflow and fixing types
+    uv run ty check src tests
     just test
 
 test:

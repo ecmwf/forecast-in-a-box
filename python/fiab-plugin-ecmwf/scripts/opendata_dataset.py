@@ -39,7 +39,7 @@ top = url.scheme + "://" + url.netloc
 
 
 def crawl(url: str, model: str, datacubes: dict) -> None:
-    from bs4 import BeautifulSoup  # type: ignore
+    from bs4 import BeautifulSoup
 
     r = requests.get(f"{top}{url}")
     r.raise_for_status()
