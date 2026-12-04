@@ -69,8 +69,8 @@ dev *args:
     for arg in ${args[@]+"${args[@]}"} ; do
         if [ "$arg" == "reinstall" ] ; then
             echo "reinstall! Will drop the db and sync the venv"
-            uv sync --project "$UV_PROJECT" --extra runtime
             pushd {{py_root}}/backend
+            uv sync
             rm -rf .fiab/*db
             rm -f $FIAB_FIRSTRUN_MARKER
             popd
@@ -108,7 +108,7 @@ dev *args:
         esac
     fi
 
-    if [[ ! -d "$UV_PROJECT/.venv" ]] ; then uv sync --project "$UV_PROJECT" --extra runtime ; fi
+    if [[ ! -d "{{py_root}}/backend/.venv" ]] ; then uv sync --project "{{py_root}}/backend" ; fi
 
     pushd {{py_root}}/backend
     if [[ -z "${FIAB_ROOT-}" ]] ; then
