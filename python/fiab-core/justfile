@@ -5,6 +5,13 @@ val:
     uv run ty check src/
     # NOTE each script declares its requirements via PEP 723 inline metadata, and is checked against its own
     # script environment, so that this works independently of the ambient venv
+    # NOTE `uv python find --script` reads the python request from .python-version and ignores UV_PYTHON, whereas
+    # `uv sync --script` honors UV_PYTHON, so we pin the version file for the duration of the checks to keep them consistent
+    if [[ -n "${UV_PYTHON:-}" ]] ; then
+        cp .python-version .python-version.orig
+        trap 'mv .python-version.orig .python-version' EXIT
+        echo "$UV_PYTHON" > .python-version
+    fi
     check() {
         # first argument is the script defining the environment, the rest are the paths to check
         uv sync -q --script "$1"
