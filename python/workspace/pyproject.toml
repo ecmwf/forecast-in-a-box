@@ -25,7 +25,6 @@ dev = [
     "pytest_lazy_fixtures",
     "pymetkit", # due to test-time injection
     "ty==1.0.0",
-    "prek",
     "ruff>=0.15.8",
     "pyinstrument>=5.1.3",
 ]

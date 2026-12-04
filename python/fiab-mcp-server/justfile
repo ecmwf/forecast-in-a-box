@@ -1,6 +1,3 @@
-# NOTE once the root justfile's UV_PROJECT export goes away, remove this hack-unhack
-export UV_PROJECT := justfile_directory()
-
 val:
     uv lock --check
     uv run ty check src/

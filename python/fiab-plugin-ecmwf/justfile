@@ -1,9 +1,9 @@
-# uv runs against the shared python/workspace venv; UV_NO_PROJECT=1, as set by the CD scripts, takes precedence
-export UV_PROJECT := env("UV_PROJECT", justfile_directory() / ".." / "workspace")
-
 val:
     #!/usr/bin/env bash
     set -euo pipefail
+    uv lock --check
+    # NOTE we need to sync because otherwise ty would not see the extra runtime dependencies
+    uv sync --frozen --extra runtime
     uv run ty check src tests
     # NOTE the metadata generator builds fiab-core pydantic models, so it is type-checked to keep the emitted
     # artifacts.json payload in sync with the schema (see fiab_core.artifacts)

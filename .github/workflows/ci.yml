@@ -93,18 +93,15 @@ jobs:
       - uses: extractions/setup-just@v3
       # NOTE if setup uv used, make sure to configure uv cache correctly, to not fill home. But should be already installed and configured
       # - uses: astral-sh/setup-uv@v7
-      - uses: actions/setup-node@v6 # NOTE does not actually work on macos !!!
       - run: |
           set -euo pipefail
-          PY_ROOT="python"
-          pushd "${PY_ROOT}/workspace"
-          uv sync --frozen --extra runtime --python "${{ matrix.python_version }}"
-          uv run --frozen prek --all-files
-          mkdir -p /tmp/tmpFiabHome
-          # TODO utilize a proper static file build, instead of relying on integration tests index.html
-          popd
+          export UV_PYTHON="${{ matrix.python_version }}"
+          uvx prek==0.3.6 --all-files
+          mkdir "python/backend/src/forecastbox/static" && touch "python/backend/src/forecastbox/static/index.html" # TODO replace with proper static file build
 
+          # TODO this does not really cover checking changes in install/*, except for artifacts.json tested by fiab-core -- we want to increase the coverage therin!
           just val
+
   ubuntu:
     name: ubuntu
     needs: changes
@@ -122,17 +119,12 @@ jobs:
       - uses: extractions/setup-just@v3
       - uses: astral-sh/setup-uv@v7
         with:
-          version: "0.12.23" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
-      - uses: actions/setup-node@v6 # TODO do we need the node when we dont build fe?
+          version: "0.13.12" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
       - run: |
           set -euo pipefail
-          PY_ROOT="python"
-          pushd "${PY_ROOT}/workspace"
-          uv sync --frozen --extra runtime --python "${{ matrix.python_version }}"
-          uv run --frozen prek --all-files
-          mkdir -p /tmp/tmpFiabHome
-          mkdir "../backend/src/forecastbox/static" && touch "../backend/src/forecastbox/static/index.html" # TODO replace with proper static file build
-          popd
+          export UV_PYTHON="${{ matrix.python_version }}"
+          uvx prek==0.3.6 --all-files
+          mkdir "python/backend/src/forecastbox/static" && touch "python/backend/src/forecastbox/static/index.html" # TODO replace with proper static file build
 
           # TODO this does not really cover checking changes in install/*, except for artifacts.json tested by fiab-core -- we want to increase the coverage therin!
           just val

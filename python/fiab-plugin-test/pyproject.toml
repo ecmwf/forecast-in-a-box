@@ -23,6 +23,7 @@ dependencies = [
 [dependency-groups]
 dev = [
   "ty==1.0.0",
+  "pytest",
 ]
 
 [tool.setuptools_scm]
@@ -45,3 +46,5 @@ lint.select = ["I", "ANN"]
 exclude-newer = "1 day"
 exclude-newer-package = { fiab-core = false }
 
+[tool.uv.sources]
+fiab-core = { path = "../fiab-core", editable = true }

@@ -1,5 +1,4 @@
 py_root := "python"
-export UV_PROJECT := env("UV_PROJECT", justfile_directory() / py_root / "workspace")
 
 default:
     @just --list
@@ -48,8 +47,6 @@ val-cicd-scripts:
 val:
     #!/usr/bin/env bash
     set -euo pipefail
-    uv lock --check --project "$UV_PROJECT"
-    uv lock --check --project {{py_root}}/backend
     for d in {{py_root}}/* ; do
         if [[ -f "$d/justfile" ]] ; then
             just -f "$d/justfile" -d "$d" val
