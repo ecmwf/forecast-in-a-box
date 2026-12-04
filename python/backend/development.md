@@ -2,13 +2,13 @@
 * tests are separated into `tests/unit` which are quick to run with mocks, and `tests/integration` which are heavyweight multi-process tests
   * when adding new functionality, try to add both unit tests and integration tests
   * there are additionally `tests/largeE2E` -- you are not expected to run or modify these during regular work, those are for releases
-* project is managed by `uv` -- utilize that for running any python-related subcommands like `uv run --project ../workspace pytest` or `uv run --project ../workspace ty`
-  * all packages share the venv of the `python/workspace` metapackage. The `just` recipes set `UV_PROJECT` accordingly; when invoking `uv` directly, pass `--project ../workspace`, otherwise uv builds a separate standalone venv for the package
-  * keep the pyproject.toml in sync with uv.lock -- when you add a new dependency or update a constraint in pyproject, run `uv lock` in both `python/workspace` and `python/backend` (`just val` checks both)
+* project is managed by `uv` -- utilize that for running any python-related subcommands like `uv run pytest` or `uv run ty`
+  * every package has its own venv and `uv.lock`.
+  * keep the pyproject.toml in sync with uv.lock -- when you add a new dependency or update a constraint in pyproject, run `uv lock` in each affected package -- keep in mind `just val` runs `uv lock --check` for every package, so this is enforced
 * utilize `just` for command running -- `just val` is the "all typechecking and testing". Always run this prior to a commit, as well as utilizing pre-commit with prek
   * during development, utilize granular validation -- first, run type checking, then unit tests for the code you have created or changed, then all integration tests
   * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related or affecting your current task, do not fix it, but instead make a note of it by append to the file `docs/development/vent.md`
-* when you are creating a new package, create it in `python/<package-name>`, initialize it with uv, and create there a basic justfile with the `val` -- similarly to other packages. If it is part of the backend-suite, register it as an editable path source in the `[tool.uv.sources]` table and in the `dependencies` list of `python/workspace/pyproject.toml`,  export `UV_PROJECT` in the justfile to point to the workspace's project.
+* when you are creating a new package, create it in `python/<package-name>`, initialize it with uv, and create there a basic justfile with the `val` recipe -- similarly to other packages. If there are any dependencies between this package and others, edit `[tool.uv.sources]` in the respective pyprojects -- we prefer local editable installs for development. Don't forget to update all respective `uv.locks`.
 * there is a high coupling with the `cascade` module from the `earthkit-workflows` project -- when needing to understand that project, consult its `docs/cascade/architecture.md` file, which you can either find on https://github.com/ecmwf/earthkit-workflows/blob/<tag>/docs/cascade/architecture.md, or if the project is installed editably, in the respective location.
 
 # General Code Guidelines

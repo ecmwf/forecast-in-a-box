@@ -89,7 +89,7 @@ Pre-requisites (tools are expected to be found in `$PATH`):
 4. Before committing, run the checks described in [Backend Development](../python/backend/development.md) and [Frontend Development](../frontend/README.md). In short, for backend changes run at the root:
 ```bash
 just val
-uv run --project python/workspace prek
+uvx prek --all-files # or install prek hooks so that this happens automatically
 ```
 For frontend changes run in `frontend/`:
 ```bash
