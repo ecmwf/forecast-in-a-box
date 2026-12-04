@@ -84,7 +84,7 @@ def test_uninstall_deletes_state_after_success() -> None:
     ):
         loading.uninstall_plugin_sync(_ID1)
     delete.assert_called_once()
-    hooks.on_removed.assert_called_once_with(_ID1)  # type: ignore[attr-defined]
+    hooks.on_removed.assert_called_once_with(_ID1)  # ty: ignore[missing-attribute]
 
 
 def _db_state(plugin_id: PluginCompositeId) -> MagicMock:

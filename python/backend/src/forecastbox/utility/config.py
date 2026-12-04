@@ -152,7 +152,7 @@ class AuthSettings(FiabBaseModel):
     """List of allowed domains for user registration. If empty, any domain is allowed."""
 
     @model_validator(mode="after")
-    def pass_to_secret(self) -> Self:  # type: ignore[override]
+    def pass_to_secret(self) -> Self:
         """Convert the jwt_secret to a SecretStr."""
         if isinstance(self.jwt_secret, str):
             self.jwt_secret = SecretStr(self.jwt_secret)

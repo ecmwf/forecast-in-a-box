@@ -48,7 +48,7 @@ if __name__ == "__main__":
     export_recursive(
         config.model_dump(exclude_defaults=True),
         config.model_config["env_nested_delimiter"],  # ty:ignore[invalid-argument-type]
-        config.model_config["env_prefix"],  # ty:ignore[invalid-argument-type]
+        config.model_config["env_prefix"],
     )
     backend = get_context("forkserver").Process(target=launch_backend)
     backend.start()

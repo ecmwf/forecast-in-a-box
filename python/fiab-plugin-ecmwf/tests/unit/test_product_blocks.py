@@ -171,10 +171,10 @@ class TestEnsembleStatistics:
     ) -> None:
         block = EnsembleStatistics()
 
-        assert block.intersect(other=forecast_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=forecast_output)
+        output = block.validate(
             block=ensemble_statistics_configuration,
-            inputs={"dataset": forecast_output},  # type: ignore[dict-item],
+            inputs={"dataset": forecast_output},
             restrictions={},
         )
         assert isinstance(output, QubedOutput)
@@ -209,7 +209,7 @@ class TestEnsembleStatistics:
         identical_qubes: bool,
     ) -> None:
         block = EnsembleStatistics()
-        output = block.validate(block=ensemble_statistics_configuration, inputs={"dataset": forecast_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=ensemble_statistics_configuration, inputs={"dataset": forecast_output}, restrictions={})
         action = block.compile(
             inputs={BlockInstanceId("source_output"): source_action},
             block=ensemble_statistics_configuration,
@@ -219,7 +219,7 @@ class TestEnsembleStatistics:
         for dim, values in expected.items():
             assert set.union(*[set(req[dim]) for req in requests]) == values
         if identical_qubes:
-            for qube in datacubes(output):
+            for qube in datacubes(output):  # ty: ignore[invalid-argument-type]
                 assert qube in requests
 
     def test_expansion(self, ensemble_statistics_output: QubedOutput) -> None:
@@ -240,10 +240,10 @@ class TestPredefinedThresholdProb:
     ) -> None:
         block = PredefinedThresholdProbability()
 
-        assert block.intersect(other=forecast_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=forecast_output)
+        output = block.validate(
             block=predefined_threshold_prob_configuration,
-            inputs={"dataset": forecast_output},  # type: ignore[dict-item],
+            inputs={"dataset": forecast_output},
             restrictions={},
         )
         assert isinstance(output, QubedOutput)
@@ -257,7 +257,7 @@ class TestPredefinedThresholdProb:
         oper_output = cast(QubedOutput, OperationalForecastSource().validate(block=dummy_blockinstance, inputs={}, restrictions={}))
         block = PredefinedThresholdProbability()
 
-        assert block.intersect(other=oper_output)  # type: ignore[arg-type]
+        assert block.intersect(other=oper_output)
 
     def test_validator_adds_parameters_restrictions(
         self, predefined_threshold_prob_configuration: BlockInstance, operational_forecast_source_output: QubedOutput
@@ -299,7 +299,7 @@ class TestPredefinedThresholdProb:
         identical_qubes: bool,
     ) -> None:
         block = PredefinedThresholdProbability()
-        output = block.validate(block=predefined_threshold_prob_configuration, inputs={"dataset": forecast_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=predefined_threshold_prob_configuration, inputs={"dataset": forecast_output}, restrictions={})
         action = block.compile(
             inputs={BlockInstanceId("source_output"): source_action},
             block=predefined_threshold_prob_configuration,
@@ -310,7 +310,7 @@ class TestPredefinedThresholdProb:
         for dim, value in expected.items():
             assert requests[0][dim] == value
         if identical_qubes:
-            for qube in datacubes(output):
+            for qube in datacubes(output):  # ty: ignore[invalid-argument-type]
                 assert qube in requests
 
     def test_expansion(self, threshold_probability_output: QubedOutput) -> None:
@@ -332,10 +332,10 @@ class TestCustomThresholdProb:
     def test_from_forecast_source(self, forecast_output: QubedOutput, custom_threshold_prob_configuration: BlockInstance) -> None:
         block = CustomThresholdProbability()
 
-        assert block.intersect(other=forecast_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=forecast_output)
+        output = block.validate(
             block=custom_threshold_prob_configuration,
-            inputs={"dataset": forecast_output},  # type: ignore[dict-item],
+            inputs={"dataset": forecast_output},
             restrictions={},
         )
         assert isinstance(output, QubedOutput)
@@ -372,7 +372,7 @@ class TestCustomThresholdProb:
         identical_qubes: bool,
     ) -> None:
         block = CustomThresholdProbability()
-        output = block.validate(block=custom_threshold_prob_configuration, inputs={"dataset": forecast_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=custom_threshold_prob_configuration, inputs={"dataset": forecast_output}, restrictions={})
         action = block.compile(
             inputs={BlockInstanceId("source_output"): source_action},
             block=custom_threshold_prob_configuration,
@@ -385,7 +385,7 @@ class TestCustomThresholdProb:
             assert request[TYPE] == ["ep"]
             assert set.isdisjoint(set(request[PARAM]), expected_params) is False
         if identical_qubes:
-            for qube in datacubes(output):
+            for qube in datacubes(output):  # ty: ignore[invalid-argument-type]
                 assert qube in requests
 
     def test_expansion(self, threshold_probability_output: QubedOutput) -> None:
@@ -421,10 +421,10 @@ class TestThermalIndices:
         if len(oper_selection[ENSEMBLE]) == 1:
             source_output = collapse(source_output, ENSEMBLE)
 
-        assert block.intersect(other=source_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=source_output)
+        output = block.validate(
             block=thermal_indices_configuration,
-            inputs={"dataset": source_output},  # type: ignore[dict-item],
+            inputs={"dataset": source_output},
             restrictions={},
         )
         assert isinstance(output, QubedOutput)
@@ -460,7 +460,7 @@ class TestThermalIndices:
         expected: int,
     ) -> None:
         selection = {STEP: [0, 6, 12], ENSEMBLE: oper_selection[ENSEMBLE]}
-        operational_forecast_source_output = select(full_operational_forecast_source_output, selection)
+        operational_forecast_source_output = select(full_operational_forecast_source_output, selection)  # ty: ignore[invalid-argument-type]
         if len(oper_selection[ENSEMBLE]) == 1:
             operational_forecast_source_output = collapse(operational_forecast_source_output, ENSEMBLE)
         operational_forecast_source_action = (
@@ -470,7 +470,7 @@ class TestThermalIndices:
         block = ThermalIndices()
         output = block.validate(
             block=thermal_indices_configuration, inputs={"dataset": operational_forecast_source_output}, restrictions={}
-        )  # type: ignore[dict-item]
+        )
 
         if len(oper_selection[ENSEMBLE]) == 1:
             operational_forecast_source_action._squeeze_dimension(ENSEMBLE, drop=True)
@@ -482,7 +482,7 @@ class TestThermalIndices:
         requests = nodetree.datacubes(action.nodes)
         assert len(requests) == expected
         assert all(req[PARAM] == ["260242", "261023"] for req in requests)
-        assert list(datacubes(output)) == requests
+        assert list(datacubes(output)) == requests  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize(
         "ensemble, expected",
@@ -518,7 +518,7 @@ class TestThermalIndices:
         source_output = AnemoiSource().validate(block=block_instance, inputs={}, restrictions={})
 
         block = ThermalIndices()
-        output = block.validate(block=thermal_indices_configuration, inputs={"dataset": source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=thermal_indices_configuration, inputs={"dataset": source_output}, restrictions={})  # ty: ignore[invalid-argument-type]
 
         action = block.compile(
             inputs={BlockInstanceId("source_output"): source_action},
@@ -527,7 +527,7 @@ class TestThermalIndices:
         requests = nodetree.datacubes(action.nodes)
         assert len(requests) == expected
         assert all(req[PARAM] == ["260242", "261023"] for req in requests)
-        for index, cube in enumerate(datacubes(output)):
+        for index, cube in enumerate(datacubes(output)):  # ty: ignore[invalid-argument-type]
             assert all(cube[dim] == requests[index][dim] for dim in cube)
 
     @pytest.mark.parametrize(
@@ -560,17 +560,17 @@ class TestThermalIndices:
 
         config = thermal_indices_configuration.with_configuration_values({PARAM: param_config})
         block = ThermalIndices()
-        output = block.validate(  # type: ignore[assignment]
+        output = block.validate(
             block=config,
-            inputs={"dataset": forecast_output},  # type: ignore[dict-item]
+            inputs={"dataset": forecast_output},
             restrictions={},
         )
-        assert sorted(axes(output)[STEP]) == expected_steps
+        assert sorted(axes(output)[STEP]) == expected_steps  # ty: ignore[invalid-argument-type]
         thermal_action = block.compile(
             inputs={BlockInstanceId("source_output"): forecast_action},
             block=config,
         ).get_or_raise()
-        assert list(datacubes(output)) == nodetree.datacubes(thermal_action.nodes)
+        assert list(datacubes(output)) == nodetree.datacubes(thermal_action.nodes)  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize(
         "outputs, expected, unexpected",
@@ -607,7 +607,7 @@ class TestThermalIndices:
         thermal_indices_configuration: BlockInstance,
     ) -> None:
         selection = {STEP: [0, 6, 12], ENSEMBLE: [0, 1, 2, 4, 5]}
-        operational_forecast_source_output = select(full_operational_forecast_source_output, selection)
+        operational_forecast_source_output = select(full_operational_forecast_source_output, selection)  # ty: ignore[invalid-argument-type]
         restrictions = (
             plugin()
             .validator(
@@ -649,10 +649,10 @@ class TestWindSpeed:
         if len(oper_selection[ENSEMBLE]) == 1:
             source_output = collapse(source_output, ENSEMBLE)
 
-        assert block.intersect(other=source_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=source_output)
+        output = block.validate(
             block=wind_speed_configuration,
-            inputs={"dataset": source_output},  # type: ignore[dict-item],
+            inputs={"dataset": source_output},
             restrictions={},
         )
         assert isinstance(output, QubedOutput)
@@ -688,7 +688,7 @@ class TestWindSpeed:
         expected: int,
     ) -> None:
         selection = {STEP: [0, 6, 12], ENSEMBLE: oper_selection[ENSEMBLE]}
-        operational_forecast_source_output = select(full_operational_forecast_source_output, selection)
+        operational_forecast_source_output = select(full_operational_forecast_source_output, selection)  # ty: ignore[invalid-argument-type]
         if len(oper_selection[ENSEMBLE]) == 1:
             operational_forecast_source_output = collapse(operational_forecast_source_output, ENSEMBLE)
         operational_forecast_source_action = (
@@ -696,7 +696,7 @@ class TestWindSpeed:
         )
 
         block = WindSpeed()
-        output = block.validate(block=wind_speed_configuration, inputs={"dataset": operational_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=wind_speed_configuration, inputs={"dataset": operational_forecast_source_output}, restrictions={})
 
         if len(oper_selection[ENSEMBLE]) == 1:
             operational_forecast_source_action._squeeze_dimension(ENSEMBLE, drop=True)
@@ -708,7 +708,7 @@ class TestWindSpeed:
         requests = nodetree.datacubes(action.nodes)
         assert len(requests) == expected
         assert all(set(req[PARAM]).issubset({"10", "207", "228249"}) for req in requests)
-        assert list(datacubes(output)) == requests
+        assert list(datacubes(output)) == requests  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize(
         "ensemble, expected",
@@ -744,7 +744,7 @@ class TestWindSpeed:
         source_output = AnemoiSource().validate(block=block_instance, inputs={}, restrictions={})
 
         block = WindSpeed()
-        output = block.validate(block=wind_speed_configuration, inputs={"dataset": source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=wind_speed_configuration, inputs={"dataset": source_output}, restrictions={})  # ty: ignore[invalid-argument-type]
 
         action = block.compile(
             inputs={BlockInstanceId("source_output"): source_action},
@@ -753,7 +753,7 @@ class TestWindSpeed:
         requests = nodetree.datacubes(action.nodes)
         assert len(requests) == expected
         assert all(set(req[PARAM]).issubset({"10", "207", "228249"}) for req in requests)
-        for index, cube in enumerate(datacubes(output)):
+        for index, cube in enumerate(datacubes(output)):  # ty: ignore[invalid-argument-type]
             assert all(cube[dim] == requests[index][dim] for dim in cube)
 
 
@@ -770,10 +770,10 @@ class TestQuantiles:
     ) -> None:
         block = Quantiles()
 
-        assert block.intersect(other=forecast_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=forecast_output)
+        output = block.validate(
             block=quantiles_configuration,
-            inputs={"dataset": forecast_output},  # type: ignore[dict-item],
+            inputs={"dataset": forecast_output},
             restrictions={},
         )
         assert isinstance(output, QubedOutput)
@@ -809,7 +809,7 @@ class TestQuantiles:
         identical_qubes: bool,
     ) -> None:
         block = Quantiles()
-        output = block.validate(block=quantiles_configuration, inputs={"dataset": forecast_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=quantiles_configuration, inputs={"dataset": forecast_output}, restrictions={})
         action = block.compile(
             inputs={BlockInstanceId("source_output"): source_action},
             block=quantiles_configuration,
@@ -819,7 +819,7 @@ class TestQuantiles:
         for dim, values in expected.items():
             assert set.union(*[set(req[dim]) for req in requests]) == values
         if identical_qubes:
-            for qube in datacubes(output):
+            for qube in datacubes(output):  # ty: ignore[invalid-argument-type]
                 assert qube in requests
 
     def test_expansion(self, ensemble_statistics_output: QubedOutput) -> None:

@@ -83,7 +83,7 @@ def test_finish_with_error_records_message_and_clears_in_progress() -> None:
 
 def test_publish_bulk_snapshot_replaces_maps_atomically() -> None:
     errs = PluginErrors([])
-    ok = state_module.publish_bulk_snapshot({_PLUGIN_ID: object()}, {_PLUGIN_ID: errs})  # type: ignore[arg-type]
+    ok = state_module.publish_bulk_snapshot({_PLUGIN_ID: object()}, {_PLUGIN_ID: errs})  # ty: ignore[invalid-argument-type]
     assert ok is True
     assert _PLUGIN_ID in PluginManager.plugins
     assert PluginManager.errors[_PLUGIN_ID] == errs
@@ -91,13 +91,13 @@ def test_publish_bulk_snapshot_replaces_maps_atomically() -> None:
 
 def test_publish_single_snapshot_sets_and_clears_errors() -> None:
     plugin = object()
-    state_module.publish_single_snapshot(_PLUGIN_ID, plugin, PluginErrors([]))  # type: ignore[arg-type]
+    state_module.publish_single_snapshot(_PLUGIN_ID, plugin, PluginErrors([]))  # ty: ignore[invalid-argument-type]
     assert PluginManager.plugins[_PLUGIN_ID] is plugin
     assert _PLUGIN_ID not in PluginManager.errors
 
 
 def test_publish_unloaded_removes_plugin_and_errors() -> None:
-    state_module.publish_bulk_snapshot({_PLUGIN_ID: object()}, {_PLUGIN_ID: PluginErrors([])})  # type: ignore[arg-type]
+    state_module.publish_bulk_snapshot({_PLUGIN_ID: object()}, {_PLUGIN_ID: PluginErrors([])})  # ty: ignore[invalid-argument-type]
     ok = state_module.publish_unloaded(_PLUGIN_ID)
     assert ok is True
     assert _PLUGIN_ID not in PluginManager.plugins

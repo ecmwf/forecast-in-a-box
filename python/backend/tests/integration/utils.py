@@ -81,7 +81,7 @@ def retry_until(
         result = do_action()
         ok = verify_ok(result)
         if ok is not None:
-            return ok  # ty: ignore
+            return ok
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise AssertionError(f"{error_msg} (deadline {deadline_s}s)")

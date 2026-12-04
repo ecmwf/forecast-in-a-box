@@ -54,7 +54,7 @@ class UserRecord:
 
 def _to_user_record(row: UserTable) -> UserRecord:
     return UserRecord(
-        id=row.id,  # ty:ignore[invalid-argument-type]
+        id=row.id,
         email=row.email,
         is_active=row.is_active,
         is_superuser=row.is_superuser,
@@ -78,7 +78,7 @@ async def get_user_by_id(user_id: UUID4) -> UserRecord | None:
 
     async def func(i: int) -> UserRecord | None:
         async with _user_module.async_session_maker() as session:
-            query = select(UserTable).where(UserTable.id == user_id)  # type: ignore[invalid-argument-type] # NOTE db
+            query = select(UserTable).where(UserTable.id == user_id)  # ty: ignore[invalid-argument-type] # NOTE db
             users = (await session.execute(query)).unique().scalars().all()
             return _to_user_record(users[0]) if users else None
 
@@ -90,7 +90,7 @@ async def delete_user_by_id(user_id: UUID4) -> None:
 
     async def func(i: int) -> None:
         async with _user_module.async_session_maker() as session:
-            stmt = delete(UserTable).where(UserTable.id == user_id)  # type: ignore[invalid-argument-type] # NOTE db
+            stmt = delete(UserTable).where(UserTable.id == user_id)  # ty: ignore[invalid-argument-type] # NOTE db
             _ = await session.execute(stmt)
             await session.commit()
 
@@ -102,10 +102,10 @@ async def update_user_by_id(user_id: UUID4, update_dict: dict) -> UserRecord | N
 
     async def func(i: int) -> UserRecord | None:
         async with _user_module.async_session_maker() as session:
-            stmt = update(UserTable).where(UserTable.id == user_id).values(**update_dict)  # type: ignore[invalid-argument-type] # NOTE db
+            stmt = update(UserTable).where(UserTable.id == user_id).values(**update_dict)  # ty: ignore[invalid-argument-type] # NOTE db
             _ = await session.execute(stmt)
             await session.commit()
-            query = select(UserTable).where(UserTable.id == user_id)  # type: ignore[invalid-argument-type] # NOTE db
+            query = select(UserTable).where(UserTable.id == user_id)  # ty: ignore[invalid-argument-type] # NOTE db
             users = (await session.execute(query)).scalars().all()
             return _to_user_record(users[0]) if users else None
 
@@ -117,7 +117,7 @@ async def patch_user_by_id(user_id: UUID4, update_dict: dict) -> None:
 
     async def func(i: int) -> None:
         async with _user_module.async_session_maker() as session:
-            stmt = update(UserTable).where(UserTable.id == user_id).values(**update_dict)  # type: ignore[invalid-argument-type] # NOTE db
+            stmt = update(UserTable).where(UserTable.id == user_id).values(**update_dict)  # ty: ignore[invalid-argument-type] # NOTE db
             _ = await session.execute(stmt)
             await session.commit()
 

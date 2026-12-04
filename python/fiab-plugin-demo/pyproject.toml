@@ -22,7 +22,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-  "ty==0.0.2",
+  "ty==1.0.0",
   "pytest",
 ]
 

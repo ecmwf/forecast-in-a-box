@@ -32,7 +32,7 @@ optional-dependencies.runtime = [
 
 [dependency-groups]
 dev = [
-  "ty==0.0.2",
+  "ty==1.0.0",
   "pytest_lazy_fixtures",
   "pymetkit", # due to test-time injection
   "ecmwf-opendata", # imported by scripts/opendata_dataset.py

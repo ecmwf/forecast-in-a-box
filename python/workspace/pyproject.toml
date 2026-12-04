@@ -24,7 +24,7 @@ dev = [
     "pytest-mock>=3.15.1",
     "pytest_lazy_fixtures",
     "pymetkit", # due to test-time injection
-    "ty==0.0.2",
+    "ty==1.0.0",
     "prek",
     "ruff>=0.15.8",
     "pyinstrument>=5.1.3",

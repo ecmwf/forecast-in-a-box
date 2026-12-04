@@ -158,7 +158,7 @@ def retrieve_output_bytes(cascade_job_id: str, dataset: DatasetId) -> bytes:
     if response.error:
         raise RunOutputRetrievalFailed(f"Result retrieval failed: {response.error}")
     try:
-        decoded = api.decoded_result(response, job=None)  # type: ignore[attr-defined]
+        decoded = api.decoded_result(response, job=None)  # ty: ignore[invalid-argument-type]
     except Exception as e:
         raise RunOutputRetrievalFailed(f"Result decoding failed: {e}")
     if not isinstance(decoded, bytes):

@@ -42,7 +42,7 @@ class ExtractedGlyphs:
     """Keys from configuration_values that contain at least one glyph reference."""
 
 
-def extract_glyphs(blockInstance: BlockInstance) -> Either[ExtractedGlyphs, list[str]]:  # type: ignore[invalid-argument]
+def extract_glyphs(blockInstance: BlockInstance) -> Either[ExtractedGlyphs, list[str]]:  # ty: ignore[invalid-type-arguments]
     """Extract all ${...} references from the blockInstance's configuration_values.
 
     Returns an ``Either.ok`` with the set of referenced glyph names and the set of
@@ -242,7 +242,7 @@ def remap_glyph_names(value: str, mapping: dict[str, str]) -> str:
     if names_result.e is not None:
         return value
 
-    referenced: set[str] = names_result.t  # type: ignore[assignment]
+    referenced: set[str] = names_result.t  # ty: ignore[invalid-assignment]
     to_rename = {n: mapping[n] for n in referenced if n in mapping}
     if not to_rename:
         return value
@@ -253,7 +253,7 @@ def remap_glyph_names(value: str, mapping: dict[str, str]) -> str:
     names_pattern = "|".join(re.escape(n) for n in sorted_names)
     ident_re = re.compile(rf"\b({names_pattern})\b")
 
-    def _replace_in_expr(m: re.Match) -> str:  # type: ignore[type-arg]
+    def _replace_in_expr(m: re.Match) -> str:
         renamed_body = ident_re.sub(lambda nm: to_rename[nm.group(0)], m.group(1))
         return "${" + renamed_body + "}"
 

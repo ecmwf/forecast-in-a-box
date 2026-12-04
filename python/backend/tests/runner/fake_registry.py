@@ -72,7 +72,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        port = int(self.server.server_address[1])  # ty: ignore[non-subscriptable]
+        port = int(self.server.server_address[1])  # ty: ignore[not-subscriptable]
         if self.path == "/artifacts.json":
             self._send(json.dumps(_catalog(port)).encode("utf-8"), "application/json")
         elif self.path == f"/{BLUEPRINT_ARTIFACT_ID}":

@@ -99,14 +99,14 @@ class EnsembleStatistics(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
             block, {"dataset": QubedOutput(dataqube=from_datacubes(nodetree_datacubes(input_task_action.nodes)))}, {}
         )
         action = action_from_outputs(
-            requests=list(datacubes(output_qube)),
+            requests=list(datacubes(output_qube)),  # ty: ignore[invalid-argument-type]
             pproc_schema=PPROC_SCHEMA,
             forecast=input_task_action.as_action(PProcAction),
         )
@@ -162,14 +162,14 @@ class PredefinedThresholdProbability(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
             block, {"dataset": QubedOutput(dataqube=from_datacubes(nodetree_datacubes(input_task_action.nodes)))}, {}
         )
         action = action_from_outputs(
-            requests=list(datacubes(output_qube)),
+            requests=list(datacubes(output_qube)),  # ty: ignore[invalid-argument-type]
             pproc_schema=PPROC_SCHEMA,
             forecast=input_task_action.as_action(PProcAction),
         )
@@ -226,7 +226,7 @@ class CustomThresholdProbability(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
@@ -240,7 +240,7 @@ class CustomThresholdProbability(Product):
                     COMPARISON: block.config_as_str(COMPARISON),
                     "selection": "custom",
                 }
-                for cube in datacubes(output_qube)
+                for cube in datacubes(output_qube)  # ty: ignore[invalid-argument-type]
             ],
             pproc_schema=PPROC_SCHEMA,
             forecast=input_task_action.as_action(PProcAction),
@@ -302,14 +302,14 @@ class DerivedParameters(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
             block, {"dataset": QubedOutput(dataqube=from_datacubes(nodetree_datacubes(input_task_action.nodes)))}, {}
         )
         action = action_from_outputs(
-            requests=list(datacubes(output_qube)),
+            requests=list(datacubes(output_qube)),  # ty: ignore[invalid-argument-type]
             pproc_schema=PPROC_SCHEMA,
             forecast=input_task_action.as_action(PProcAction),
         )
@@ -408,14 +408,14 @@ class Quantiles(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
             block, {"dataset": QubedOutput(dataqube=from_datacubes(nodetree_datacubes(input_task_action.nodes)))}, {}
         )
         action = action_from_outputs(
-            requests=list(datacubes(output_qube)),
+            requests=list(datacubes(output_qube)),  # ty: ignore[invalid-argument-type]
             pproc_schema=PPROC_SCHEMA,
             forecast=input_task_action.as_action(PProcAction),
         )

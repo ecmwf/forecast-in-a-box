@@ -127,7 +127,7 @@ class CProfileBackend:
         buffer = io.StringIO()
         pstats.Stats(self.profiler, stream=buffer).sort_stats("cumulative").print_stats()
         text.write_text(buffer.getvalue())
-        stats = pstats.Stats(self.profiler).stats  # ty: ignore[unresolved-attribute]
+        stats = pstats.Stats(self.profiler).stats  # ty: ignore[missing-attribute]
         rows: dict[FunctionKey, Row] = {}
         for (file, line, function), (_cc, nc, tt, ct, _callers) in stats.items():
             rows[(function, file, line)] = Row(nc, tt, ct)

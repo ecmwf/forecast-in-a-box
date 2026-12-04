@@ -52,7 +52,7 @@ def launch_all(config: FIABConfig, attempts: int = 20) -> ChildProcessGroup:
         export_recursive(
             config.model_dump(exclude_defaults=True),
             config.model_config["env_nested_delimiter"],  # ty:ignore[invalid-argument-type]
-            config.model_config["env_prefix"],  # ty:ignore[invalid-argument-type]
+            config.model_config["env_prefix"],
         )
         # TODO migrate to cascade_platform -- but we *need* forkserver for linux. Mind service.py here as well
         backend = get_context("forkserver").Process(target=launch_backend)

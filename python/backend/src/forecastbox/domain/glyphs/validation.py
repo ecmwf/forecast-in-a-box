@@ -21,7 +21,7 @@ from forecastbox.domain.glyphs.intrinsic import get_values_and_examples
 from forecastbox.domain.glyphs.jinja_interpolation import is_jinja_reserved_name
 
 
-def validate_glyph(s: str) -> Either[str, str]:  # type: ignore[invalid-argument]
+def validate_glyph(s: str) -> Either[str, str]:  # ty: ignore[invalid-type-arguments]
     """Validate a glyph name against intrinsic glyph names and jinja2 reserved names.
 
     Returns ``Either.ok(s)`` when ``s`` is a valid glyph name, or ``Either.error(reason)``

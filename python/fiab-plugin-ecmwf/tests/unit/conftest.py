@@ -149,7 +149,7 @@ def anemoi_source_ensemble_configuration(ensemble_model: None, dummy_checkpoint:
 
 @pytest.fixture
 def anemoi_source_ensemble_output(anemoi_source_ensemble_configuration: BlockInstance) -> QubedOutput:
-    return AnemoiSource().validate(block=anemoi_source_ensemble_configuration, inputs={}, restrictions={})  # type: ignore[return-value]
+    return AnemoiSource().validate(block=anemoi_source_ensemble_configuration, inputs={}, restrictions={})  # ty: ignore[invalid-explicit-return]
 
 
 @pytest.fixture

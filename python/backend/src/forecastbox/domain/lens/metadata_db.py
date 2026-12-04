@@ -51,7 +51,7 @@ def _to_record(row: LensMetadata) -> LensMetadataRecord:
     )
 
 
-def _visibility_filter(query: Select, auth_context: AuthContext) -> Select:  # type: ignore[type-arg]
+def _visibility_filter(query: Select, auth_context: AuthContext) -> Select:
     """Restrict a query to rows the caller is allowed to see.
 
     Admins see every row. Non-admins see their own rows plus any row that has

@@ -93,7 +93,7 @@ class ZarrSink(Sink):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
 
         temp_dim = nodetree_new_dimension(inputs[input_task].nodes)
@@ -151,7 +151,7 @@ class GribSink(Sink):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         path_dims = self._find_template_values(block.config_as_str(PATH))
         action_dims = nodetree_dimensions(inputs[input_task].nodes)

@@ -108,7 +108,7 @@ def test_try_updatedatetime_package_not_found() -> None:
 
 
 def test_try_updatedatetime_success(tmp_path: pytest.TempPathFactory) -> None:
-    metadata_file = tmp_path / "METADATA"  # type: ignore[operator]
+    metadata_file = tmp_path / "METADATA"  # ty: ignore[unsupported-operator]
     metadata_file.write_text("Metadata-Version: 2.1")
 
     fake_file = MagicMock()
@@ -132,7 +132,7 @@ def test_try_updatedatetime_success_uses_ctime(tmp_path: pytest.TempPathFactory)
     import datetime
     from unittest.mock import patch
 
-    metadata_file = tmp_path / "METADATA"  # type: ignore[operator]
+    metadata_file = tmp_path / "METADATA"  # ty: ignore[unsupported-operator]
     metadata_file.write_text("Metadata-Version: 2.1")
 
     fake_file = MagicMock()
@@ -175,7 +175,7 @@ def test_try_updatedatetime_dist_has_no_files() -> None:
 
 
 def test_try_updatedatetime_stat_raises_returns_unknown(tmp_path: pytest.TempPathFactory) -> None:
-    metadata_file = tmp_path / "METADATA"  # type: ignore[operator]
+    metadata_file = tmp_path / "METADATA"  # ty: ignore[unsupported-operator]
     metadata_file.write_text("Metadata-Version: 2.1")
 
     fake_file = MagicMock()

@@ -161,7 +161,7 @@ def _artifact_with_configuration(dummy_checkpoint: CompositeArtifactId, configur
     mocked_checkpoint = MagicMock()
     mocked_checkpoint.configuration = configuration
     artifact = CheckpointArtifact(dummy_checkpoint)
-    artifact.checkpoint = MagicMock(return_value=mocked_checkpoint)  # type: ignore[method-assign]
+    artifact.checkpoint = MagicMock(return_value=mocked_checkpoint)
     return artifact
 
 

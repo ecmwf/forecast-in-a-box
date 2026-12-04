@@ -156,9 +156,9 @@ class ExperimentRunsResponse(FiabBaseModel):
 def _experiment_to_detail(exp: experiment_db.ExperimentDefinitionRecord, entity_created_at: dt.datetime) -> ExperimentDetail:
     exp_def = cast(dict, exp.experiment_definition) or {}
     return ExperimentDetail(
-        experiment_id=ExperimentDefinitionId(str(exp.experiment_definition_id)),  # ty:ignore[invalid-argument-type]
+        experiment_id=ExperimentDefinitionId(str(exp.experiment_definition_id)),
         experiment_version=exp.version,
-        blueprint_id=BlueprintId(str(exp.blueprint_id)),  # ty:ignore[invalid-argument-type]
+        blueprint_id=BlueprintId(str(exp.blueprint_id)),
         blueprint_version=exp.blueprint_version,
         cron_expr=str(exp_def.get("cron_expr", "")),
         max_acceptable_delay_hours=int(exp_def.get("max_acceptable_delay_hours", 24)),
@@ -306,7 +306,7 @@ async def list_experiment_runs(
         raise HTTPException(status_code=400, detail=str(e))
     runs = [
         ExperimentRunDetail(
-            run_id=RunId(str(ex.run_id)),  # ty:ignore[invalid-argument-type]
+            run_id=RunId(str(ex.run_id)),
             attempt_count=ex.attempt_count,
             status=cast(str, ex.status),
             created_at=value_dt2str(ex.created_at),

@@ -18,7 +18,7 @@ import numpy as np
 from fiab_core.types import UnrestrictedGeoDomainAlias
 
 if TYPE_CHECKING:
-    from earthkit.plots import Figure, Subplot  # type: ignore[unresolved-import]
+    from earthkit.plots import Figure, Subplot
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ def _configure_schema(style_schema: str) -> None:
     - Any other string -- passed directly to ``schema.use()``
     """
     # import inside function justified: earthkit.plots is an optional dependency
-    from earthkit.plots.schemas import schema  # type: ignore[unresolved-import]
+    from earthkit.plots.schemas import schema
 
     if "@" in style_schema:
         schema.use(style_schema.split("@")[0])
@@ -56,8 +56,8 @@ def _configure_schema(style_schema: str) -> None:
 def _style_units(fields: ekd.FieldList) -> str | None:
     """Return the units of the style the active earthkit-plots schema selects for *fields*, or None if unknown."""
     # import inside function justified: earthkit.plots is an optional dependency
-    from earthkit.plots.sources import get_source  # type: ignore[unresolved-import]
-    from earthkit.plots.styles import auto  # type: ignore[unresolved-import]
+    from earthkit.plots.sources import get_source
+    from earthkit.plots.styles import auto
 
     try:
         return getattr(auto.guess_style(get_source(fields)), "units", None)
@@ -79,7 +79,7 @@ def _plot_fields(subplot: "Subplot", fields: ekd.FieldList, **kwargs: Any) -> No
     Wind fields (u/v components) are plotted with ``quiver``; all others use ``quickplot``.
     """
     plot_categories: dict[str, dict] = defaultdict(lambda: defaultdict(list))
-    for index, field in enumerate(fields):  # type: ignore[reportArgumentType]
+    for index, field in enumerate(fields):  # ty: ignore[invalid-argument-type]
         if field.metadata().get("shortName", None) in WIND_SHORTNAMES:
             plot_categories["quiver"][field.metadata().get("levtype", None)].append(field)
             continue
@@ -138,16 +138,14 @@ def _to_latlon_field(field: Any) -> ekd.ArrayField:
         latitudes=latlon["lat"],
         longitudes=np.where(lons > 180, lons - 360, lons),
     )
-    return ekd.ArrayField(field.to_numpy(flatten=True), metadata)
+    return ekd.ArrayField(field.to_numpy(flatten=True), metadata)  # ty: ignore[abstract-class-instantiation]
 
 
 def _prepare_fields(fields: ekd.FieldList) -> ekd.FieldList:
     """Rewrap sub-area reduced Gaussian and Lambert fields as lat/lon fields; other fields are returned unchanged."""
-    if not any(_needs_latlon(field) for field in fields):  # type: ignore[reportGeneralTypeIssues]
+    if not any(_needs_latlon(field) for field in fields):
         return fields
-    return ekd.FieldList.from_fields(
-        [_to_latlon_field(field) if _needs_latlon(field) else field for field in fields]  # type: ignore[reportGeneralTypeIssues]
-    )
+    return ekd.FieldList.from_fields([_to_latlon_field(field) if _needs_latlon(field) else field for field in fields])
 
 
 def _export_figure(figure: "Figure", fmt: str = "png", dpi: int = 100) -> bytes:
@@ -169,9 +167,9 @@ def map_plot(
     Returns image bytes.
     """
     # import inside function justified: earthkit.plots is an optional dependency
-    from earthkit.plots import Figure  # type: ignore[unresolved-import]
-    from earthkit.plots.components import layouts  # type: ignore[unresolved-import]
-    from earthkit.plots.utils import iter_utils  # type: ignore[unresolved-import]
+    from earthkit.plots import Figure
+    from earthkit.plots.components import layouts
+    from earthkit.plots.utils import iter_utils
 
     _configure_schema(style_schema)
 
@@ -195,7 +193,7 @@ def map_plot(
     for group_val, group_fields in grouped_data.items():
         logger.debug("map_plot: plotting group %s (%d fields)", group_val, len(group_fields))
         subplot = figure.add_map(domain=resolved_domain)
-        _plot_fields(subplot, group_fields, quickplot=dict(interpolate=True))  # type: ignore[reportArgumentType]
+        _plot_fields(subplot, group_fields, quickplot=dict(interpolate=True))
         try:
             subplot.title("{variable_name}" + (f" over {domain}" if resolved_domain else "") + " at {time:%H:%M UTC on %-d %B %Y}")
         except Exception as err:

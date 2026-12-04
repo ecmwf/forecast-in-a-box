@@ -97,7 +97,7 @@ class OperationalForecastSource(Source):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         forecast = block.config_as_str(FORECAST)
         fc_preset = FORECAST_DATASETS[forecast]
         fc_qube = fc_preset.as_qube(ens_dim=ENSEMBLE)
@@ -235,7 +235,7 @@ class Select(Transform):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # type:ignore[invalid-argument] # semigroup
+    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
         input_task = block.input_ids["dataset"]
         dimension = self._selected_dimension(block)
         if dimension == PARAM:

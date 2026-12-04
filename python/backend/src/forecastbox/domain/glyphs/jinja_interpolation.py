@@ -158,8 +158,8 @@ def _make_env() -> SandboxedEnvironment:
         if fn.kind == "filter":
             env.filters[fn.name] = fn.implementation
         else:
-            env.globals[fn.name] = fn.implementation
-    env.finalize = _stringify_result  # type: ignore[method-assign]
+            env.globals[fn.name] = fn.implementation  # ty: ignore[invalid-assignment]
+    env.finalize = _stringify_result
     return env
 
 
@@ -203,7 +203,7 @@ def _collect_glyph_names(node: nodes.Node, glyphs: set[str]) -> None:
         _collect_glyph_names(child, glyphs)
 
 
-def extract_glyph_names(raw: str) -> Either[set[str], str]:  # type: ignore[invalid-argument]
+def extract_glyph_names(raw: str) -> Either[set[str], str]:  # ty: ignore[invalid-type-arguments]
     """Extract variable names from ``${...}`` expressions in ``raw`` using the Jinja2 AST.
 
     Returns ``Either.ok(names)`` on success and ``Either.error(message)`` if the template

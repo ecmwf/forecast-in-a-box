@@ -262,7 +262,7 @@ def test_jobs_experiment_definition_soft_delete(mem_session_maker_both: sessionm
 
     assert experiment_db.get_experiment_definition(exp_id) is None
     experiments = list(experiment_db.list_experiment_definitions(auth_context=_admin))
-    assert all(e.experiment_definition_id != exp_id for e in experiments)
+    assert all(e.experiment_definition_id != exp_id for e in experiments)  # ty: ignore[missing-attribute]
 
 
 def test_experiment_create_anon_allowed(mem_session_maker_both: sessionmaker[Session]) -> None:

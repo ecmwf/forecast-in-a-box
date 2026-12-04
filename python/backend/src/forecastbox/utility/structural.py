@@ -38,7 +38,7 @@ def frozendc(cls: type[_T]) -> type[_T]:
     Note: Type checkers may not fully understand this decorator. Don't use it yet.
     We also tried a pyi stub, but `ty` isn't ready.
     """
-    return dataclasses.dataclass(frozen=True, eq=True, slots=True)(cls)  # type: ignore[return-value]
+    return dataclasses.dataclass(frozen=True, eq=True, slots=True)(cls)
 
 
 def deep_union(dict1: dict[str, Any], dict2: dict[str, Any]) -> dict[str, Any]:

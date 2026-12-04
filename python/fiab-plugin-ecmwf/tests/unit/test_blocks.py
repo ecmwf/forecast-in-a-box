@@ -144,8 +144,8 @@ class TestOperationalForecastSource:
     def test_creation(self, dummy_blockinstance_output: QubedOutput, operational_forecast_blockinstance: BlockInstance) -> None:
         block = OperationalForecastSource()
 
-        assert not block.intersect(other=dummy_blockinstance_output)  # type: ignore[arg-type]
-        output = block.validate(block=operational_forecast_blockinstance, inputs={}, restrictions={})  # type: ignore[assignment]
+        assert not block.intersect(other=dummy_blockinstance_output)
+        output = block.validate(block=operational_forecast_blockinstance, inputs={}, restrictions={})
         assert isinstance(output, QubedOutput)
         assert output.dataqube is not None
         assert contains(output, "param")
@@ -202,7 +202,7 @@ class TestOperationalForecastSource:
             OperationalForecastSource.configuration_options,
         )
         with pytest.raises(Exception, match=error):
-            block.validate(block=block_instance, inputs={}, restrictions={})  # type: ignore[assignment]
+            block.validate(block=block_instance, inputs={}, restrictions={})
 
     def test_catalogue_value_types_are_canonical(self) -> None:
         assert (
@@ -221,10 +221,10 @@ class TestZarrSink:
     ) -> None:
         block = ZarrSink()
 
-        assert block.intersect(other=sample_forecast_source_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=sample_forecast_source_output)
+        output = block.validate(
             block=zarr_sink_configuration,
-            inputs={"dataset": sample_forecast_source_output},  # type: ignore[dict-item],
+            inputs={"dataset": sample_forecast_source_output},
             restrictions={},
         )
         assert isinstance(output, RawOutput)
@@ -236,17 +236,17 @@ class TestZarrSink:
         sample_forecast_source_output: QubedOutput,
     ) -> None:
         ensemble_block = EnsembleStatistics()
-        ensemble_output = ensemble_block.validate(  # type: ignore[assignment]
+        ensemble_output = ensemble_block.validate(
             block=ensemble_statistics_configuration,
-            inputs={"dataset": sample_forecast_source_output},  # type: ignore[dict-item],
+            inputs={"dataset": sample_forecast_source_output},
             restrictions={},
         )
         block = ZarrSink()
 
-        assert block.intersect(other=ensemble_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=ensemble_output)  # ty: ignore[invalid-argument-type]
+        output = block.validate(
             block=zarr_sink_configuration,
-            inputs={"dataset": ensemble_output},  # type: ignore[dict-item],
+            inputs={"dataset": ensemble_output},  # ty: ignore[invalid-argument-type],
             restrictions={},
         )
         assert isinstance(output, RawOutput)
@@ -258,7 +258,7 @@ class TestZarrSink:
         zarr_sink_configuration: BlockInstance,
     ) -> None:
         block = ZarrSink()
-        block.validate(block=zarr_sink_configuration, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=zarr_sink_configuration, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(
             inputs={BlockInstanceId("source_output"): sample_forecast_source_action},
             block=zarr_sink_configuration,
@@ -275,8 +275,8 @@ class TestSelect:
         self, select_configuration: BlockInstance, sample_forecast_source_output: QubedOutput
     ) -> None:
         block = _select()
-        assert block.intersect(other=sample_forecast_source_output)  # type: ignore[arg-type]
-        output = block.validate(block=select_configuration, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        assert block.intersect(other=sample_forecast_source_output)
+        output = block.validate(block=select_configuration, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         assert isinstance(output, QubedOutput)
         assert output.dataqube is not None
         assert axes(output)[PARAM] == {"167"}
@@ -286,7 +286,7 @@ class TestSelect:
     ) -> None:
         block = _select()
         config = select_configuration.with_configuration_values(_config({"dimension": "param", "values": ["167", "151"]}))
-        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         assert isinstance(output, QubedOutput)
         assert axes(output)[PARAM] == {"167", "151"}
 
@@ -295,7 +295,7 @@ class TestSelect:
     ) -> None:
         block = _select()
         config = select_configuration.with_configuration_values(_config({"dimension": "step", "values": ["0", "6"]}))
-        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         assert isinstance(output, QubedOutput)
         assert axes(output)[STEP] == {0, 6}
 
@@ -315,7 +315,7 @@ class TestSelect:
         config = select_configuration.with_configuration_values(_config({"dimension": "missing", "values": ["2t"]}))
         restrictions: ConfigurationOptionRestriction = {}
         with pytest.raises(Exception, match="dimension missing is not in the input dimensions"):
-            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)  # type: ignore[dict-item]
+            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)
         assert DIMENSION in restrictions
         assert VALUES not in restrictions
 
@@ -324,7 +324,7 @@ class TestSelect:
         config = select_configuration.with_configuration_values(_config({"dimension": "param", "values": ["missing"]}))
         restrictions: ConfigurationOptionRestriction = {}
         with pytest.raises(Exception, match="values.*are not in dimension param"):
-            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)  # type: ignore[dict-item]
+            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)
         assert DIMENSION in restrictions
         assert VALUES in restrictions
 
@@ -364,7 +364,7 @@ class TestSelect:
         selected_action = MagicMock()
         input_action.select.return_value = selected_action
 
-        result = block.compile(inputs={BlockInstanceId("source_output"): input_action}, block=select_configuration)  # type: ignore[dict-item]
+        result = block.compile(inputs={BlockInstanceId("source_output"): input_action}, block=select_configuration)
         assert result.t is selected_action
         input_action.select.assert_called_once_with({PARAM: ["167"]}, expand=True)
 
@@ -375,7 +375,7 @@ class TestSelect:
         input_action.select.return_value = selected_action
         config = select_configuration.with_configuration_values(_config({"dimension": "step", "values": ["0", "6"]}))
 
-        result = block.compile(inputs={BlockInstanceId("source_output"): input_action}, block=config)  # type: ignore[dict-item]
+        result = block.compile(inputs={BlockInstanceId("source_output"): input_action}, block=config)
         assert result.t is selected_action
         input_action.select.assert_called_once_with({STEP: [0, 6]})
 
@@ -386,7 +386,7 @@ class TestSelect:
         input_action.select.return_value = selected_action
         config = select_configuration.with_configuration_values(_config({"dimension": "type", "values": ["cf"]}))
 
-        result = block.compile(inputs={BlockInstanceId("source_output"): input_action}, block=config)  # type: ignore[dict-item]
+        result = block.compile(inputs={BlockInstanceId("source_output"): input_action}, block=config)
         assert result.t is selected_action
         input_action.select.assert_called_once_with({"type": "cf"})
 
@@ -406,10 +406,10 @@ class TestGribSink:
     ) -> None:
         block = GribSink()
 
-        assert block.intersect(other=sample_forecast_source_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=sample_forecast_source_output)
+        output = block.validate(
             block=grib_sink_configuration,
-            inputs={"dataset": sample_forecast_source_output},  # type: ignore[dict-item],
+            inputs={"dataset": sample_forecast_source_output},
             restrictions={},
         )
         assert isinstance(output, RawOutput)
@@ -422,17 +422,17 @@ class TestGribSink:
         sample_forecast_source_output: QubedOutput,
     ) -> None:
         ensemble_block = EnsembleStatistics()
-        ensemble_output = ensemble_block.validate(  # type: ignore[assignment]
+        ensemble_output = ensemble_block.validate(
             block=ensemble_statistics_configuration,
-            inputs={"dataset": sample_forecast_source_output},  # type: ignore[dict-item],
+            inputs={"dataset": sample_forecast_source_output},
             restrictions={},
         )
         block = GribSink()
 
-        assert block.intersect(other=ensemble_output)  # type: ignore[arg-type]
-        output = block.validate(  # type: ignore[assignment]
+        assert block.intersect(other=ensemble_output)  # ty: ignore[invalid-argument-type]
+        output = block.validate(
             block=grib_sink_configuration,
-            inputs={"dataset": ensemble_output},  # type: ignore[dict-item],
+            inputs={"dataset": ensemble_output},  # ty: ignore[invalid-argument-type],
             restrictions={},
         )
         assert isinstance(output, RawOutput)
@@ -451,7 +451,7 @@ class TestGribSink:
         ],
     )
     def test_skinnywms_issue(self, datacube: dict[str, list[object]], expected: str | None) -> None:
-        assert skinnywms_issue(QubedOutput(dataqube=Qube.from_datacube(datacube))) == expected
+        assert skinnywms_issue(QubedOutput(dataqube=Qube.from_datacube(datacube))) == expected  # ty: ignore[invalid-argument-type]
 
     @pytest.mark.parametrize(
         "filepath",
@@ -476,9 +476,9 @@ class TestGribSink:
             ),
             GribSink.configuration_options,
         )
-        output = block.validate(  # type: ignore[assignment]
+        output = block.validate(
             block=config,
-            inputs={"dataset": sample_forecast_source_output},  # type: ignore[dict-item]
+            inputs={"dataset": sample_forecast_source_output},
             restrictions={},
         )
         assert isinstance(output, RawOutput)
@@ -500,7 +500,7 @@ class TestGribSink:
         with pytest.raises(Exception, match="Invalid filepath: directory path can not contain template values"):
             block.validate(
                 block=config,
-                inputs={"dataset": sample_forecast_source_output},  # type: ignore[dict-item]
+                inputs={"dataset": sample_forecast_source_output},
                 restrictions={},
             )
 
@@ -533,7 +533,7 @@ class TestGribSink:
             ),
             GribSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(inputs={BlockInstanceId("source_output"): sample_forecast_source_action}, block=config).get_or_raise()
         assert action.nodes.dims == dims
 
@@ -541,16 +541,16 @@ class TestGribSink:
 class TestMapPlotSink:
     def test_intersect_from_operational_forecast_source(self, sample_forecast_source_output: QubedOutput) -> None:
         block = MapPlotSink()
-        assert block.intersect(other=sample_forecast_source_output)  # type: ignore[arg-type]
+        assert block.intersect(other=sample_forecast_source_output)
 
     def test_intersect_rejects_empty(self, dummy_blockinstance_output: QubedOutput) -> None:
         block = MapPlotSink()
-        assert not block.intersect(other=dummy_blockinstance_output)  # type: ignore[arg-type]
+        assert not block.intersect(other=dummy_blockinstance_output)
 
     def test_intersect_rejects_no_param(self, sample_forecast_source_output: QubedOutput) -> None:
         block = MapPlotSink()
         collapsed = collapse(sample_forecast_source_output, "param")
-        assert not block.intersect(other=collapsed)  # type: ignore[arg-type]
+        assert not block.intersect(other=collapsed)
 
     def test_validator_adds_parameters_restrictions(
         self, map_plot_sink_configuration: BlockInstance, sample_forecast_source_output: QubedOutput
@@ -580,7 +580,7 @@ class TestMapPlotSink:
         output = block.validate(
             block=map_plot_sink_configuration,
             inputs={"dataset": sample_forecast_source_output},
-            restrictions={},  # type: ignore[dict-item]
+            restrictions={},
         )
         assert isinstance(output, RawOutput)
         assert output.type_fqn == "bytes"
@@ -612,7 +612,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         assert isinstance(output, RawOutput)
         assert output.type_fqn == "bytes"
         assert output.mime_type == expected_mime
@@ -635,7 +635,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        output = block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         assert isinstance(output, RawOutput)
 
     def test_validate_rejects_unknown_param(self, sample_forecast_source_output: QubedOutput) -> None:
@@ -658,7 +658,7 @@ class TestMapPlotSink:
         )
         restrictions: ConfigurationOptionRestriction = {}
         with pytest.raises(Exception, match="nonexistent"):
-            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)  # type: ignore[dict-item]
+            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)
         assert PARAM in restrictions
 
     def test_validate_rejects_partial_unknown_params(self, sample_forecast_source_output: QubedOutput) -> None:
@@ -681,7 +681,7 @@ class TestMapPlotSink:
         )
         restrictions: ConfigurationOptionRestriction = {}
         with pytest.raises(Exception, match="nonexistent"):
-            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)  # type: ignore[dict-item]
+            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions=restrictions)
         assert PARAM in restrictions
 
     def test_validate_from_ensemble_statistics(
@@ -697,8 +697,8 @@ class TestMapPlotSink:
         )
 
         block = MapPlotSink()
-        assert block.intersect(other=ensemble_output)  # type: ignore[arg-type]
-        output = block.validate(block=map_plot_sink_configuration, inputs={"dataset": ensemble_output}, restrictions={})  # type: ignore[dict-item]
+        assert block.intersect(other=ensemble_output)  # ty: ignore[invalid-argument-type]
+        output = block.validate(block=map_plot_sink_configuration, inputs={"dataset": ensemble_output}, restrictions={})  # ty: ignore[invalid-argument-type]
         assert isinstance(output, RawOutput)
 
     @pytest.mark.parametrize("groupby", ["none", "number"])
@@ -720,7 +720,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(inputs={BlockInstanceId("source_output"): sample_forecast_source_action}, block=config).get_or_raise()
         assert action.nodes.dims == {}
 
@@ -743,7 +743,7 @@ class TestMapPlotSink:
             MapPlotSink.configuration_options,
         )
         with pytest.raises(Exception, match="Invalid splitby value: if none is selected, no other dimensions can be present"):
-            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+            block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
 
     @pytest.mark.parametrize(
         "splitby, dims", [[[], {}], [["none"], {}], [["number"], {"number": 5}], [["number", "step"], {"number": 5, "step": 3}]]
@@ -772,7 +772,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(inputs={BlockInstanceId("source_output"): sample_forecast_source_action}, block=config).get_or_raise()
         assert action.nodes.dims == dims
 
@@ -824,7 +824,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(inputs={BlockInstanceId("source_output"): sample_forecast_source_action}, block=config).get_or_raise()
 
         sinks = action.graph().sinks
@@ -860,7 +860,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(inputs={BlockInstanceId("source_output"): sample_forecast_source_action}, block=config).get_or_raise()
         assert self._get_map_plot_domain(action) == [-10, 30, 35, 60]
 
@@ -884,7 +884,7 @@ class TestMapPlotSink:
             ),
             MapPlotSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": sample_forecast_source_output}, restrictions={})
         action = block.compile(inputs={BlockInstanceId("source_output"): sample_forecast_source_action}, block=config).get_or_raise()
         assert self._get_map_plot_domain(action) == ["global"]
 
@@ -905,7 +905,7 @@ class TestMapPlotSink:
             BlockInstanceBase(input_ids={"dataset": BlockInstanceId("source_output")}, configuration_values=_config(values)),
             MapPlotSink.configuration_options,
         )
-        block.validate(block=config, inputs={"dataset": source_output}, restrictions={})  # type: ignore[dict-item]
+        block.validate(block=config, inputs={"dataset": source_output}, restrictions={})
         return block.compile(inputs={BlockInstanceId("source_output"): source_action}, block=config).get_or_raise()
 
     @pytest.mark.parametrize(
@@ -926,8 +926,8 @@ class TestMapPlotSink:
     ) -> None:
         action = self._compile_with_style(style, sample_forecast_source_output, sample_forecast_source_action)
         node = self._get_map_plot_node(action)
-        assert node.payload.static_input_kw["style_schema"] == expected_schema  # type: ignore[attr-defined]
-        environment = set(node.metadata.requirements.environment)  # type: ignore[attr-defined]
+        assert node.payload.static_input_kw["style_schema"] == expected_schema  # ty: ignore[missing-attribute]
+        environment = set(node.metadata.requirements.environment)  # ty: ignore[missing-attribute]
         assert set(PLOT_ENVIRONMENT) <= environment
         extra = sorted(req.split(" @ ")[0] for req in environment - set(PLOT_ENVIRONMENT))
         assert extra == expected_extra_environment

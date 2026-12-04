@@ -57,7 +57,7 @@ def stop_cascade_job(cascade_job_id: str) -> ShutdownResponse:
     # Note that even once the gateway responds fast, the termination itself may fail or take long, so the
     # reconciliation of the `stopping` status in `service.poll_and_update` is to stay.
     response = request_response(request, get_gateway_url(), 15_000)
-    return response  # type: ignore[return-value]
+    return response  # ty: ignore[invalid-explicit-return]
 
 
 def stop_run(run_id: RunId, attempt_count: int, *, auth_context: AuthContext) -> db.RunRecord:

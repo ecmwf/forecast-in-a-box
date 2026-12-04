@@ -369,7 +369,7 @@ async def list_blueprints(
         _maybe_append_coreversion_mismatch(tags, defn.fiabcore_major, current_fiabcore_major)
         items.append(
             BlueprintDetail(
-                blueprint_id=BlueprintId(str(defn.blueprint_id)),  # ty:ignore[invalid-argument-type]
+                blueprint_id=BlueprintId(str(defn.blueprint_id)),
                 version=defn.version,
                 display_name=defn.display_name,
                 display_description=defn.display_description,

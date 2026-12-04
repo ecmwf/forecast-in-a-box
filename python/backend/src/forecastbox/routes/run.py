@@ -380,7 +380,7 @@ async def get_compilation_detail(
         raise HTTPException(status_code=500, detail=f"Compilation detail for run {spec.run_id!r} is corrupted.")
     task_detail = detail.task_detail
     if block_id is not None:
-        filter_block = BlockInstanceId(block_id)  # ty: ignore[invalid-argument-type]
+        filter_block = BlockInstanceId(block_id)
         task_detail = {k: v for k, v in task_detail.items() if v.block == filter_block}
     tasks = [
         CompilationDetailTask(

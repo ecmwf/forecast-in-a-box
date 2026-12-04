@@ -21,7 +21,7 @@ def test_update_enum_within_field_array() -> None:
 
 
 def test_collapse_enums_if_possible_string() -> None:
-    field = FieldWithUI(jsonschema=StringSchema(type="string", title="X", enum=["only"]), uischema=None)  # type: ignore
+    field = FieldWithUI(jsonschema=StringSchema(type="string", title="X", enum=["only"]), uischema=None)
     collapsed = utils.collapse_enums_if_possible(field)
     assert collapsed.jsonschema.default == "only"
     assert isinstance(collapsed.uischema, UIField)
@@ -29,7 +29,7 @@ def test_collapse_enums_if_possible_string() -> None:
 
 
 def test_collapse_enums_if_possible_array() -> None:
-    arr = ArraySchema(type="array", title="Arr", items=StringSchema(type="string", title="Item", enum=["one"]))  # type: ignore
+    arr = ArraySchema(type="array", title="Arr", items=StringSchema(type="string", title="Item", enum=["one"]))
     field = FieldWithUI(jsonschema=arr, uischema=None)
     collapsed = utils.collapse_enums_if_possible(field)
     assert isinstance(collapsed.jsonschema, ArraySchema)
@@ -40,7 +40,7 @@ def test_collapse_enums_if_possible_array() -> None:
 
 def test_collapse_enums_if_possible_noop() -> None:
     # Should not collapse if more than one enum value
-    field = FieldWithUI(jsonschema=StringSchema(type="string", title="X", enum=["a", "b"]), uischema=None)  # type: ignore
+    field = FieldWithUI(jsonschema=StringSchema(type="string", title="X", enum=["a", "b"]), uischema=None)
     result = utils.collapse_enums_if_possible(field)
     assert result is field
     # Should not collapse if no enum

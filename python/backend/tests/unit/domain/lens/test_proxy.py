@@ -225,7 +225,7 @@ class TestForward:
             response = await lens_proxy.forward(iid, "wms", request)
 
         assert response.status_code == 200
-        chunks: list[bytes] = [chunk async for chunk in response.body_iterator]  # type: ignore[misc]
+        chunks: list[bytes] = [chunk async for chunk in response.body_iterator]  # ty: ignore[missing-attribute]
         assert b"".join(chunks) == b"hello world"
         upstream_response.aclose.assert_awaited_once()
 

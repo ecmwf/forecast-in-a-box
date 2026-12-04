@@ -337,7 +337,7 @@ def validate_expand_sync(
         }
         converted_values = convert_known_configuration_values(routable.instance, blockFactory)
         if converted_values.t is None:
-            block_errors[blockId] += converted_values.e
+            block_errors[blockId] += converted_values.e  # ty: ignore[unsupported-operator]
             invalidable.add(blockId)
             continue
         routable.instance.configuration_values = converted_values.t

@@ -34,7 +34,7 @@ extra_output_keys = {"class": "ai", "type": "fc", "stream": "oper"}
 
 @lru_cache(maxsize=None)
 def open_checkpoint(checkpoint_path: str) -> "Checkpoint":  # ty: ignore[unresolved-reference]
-    from anemoi.inference.checkpoint import Checkpoint  # ty: ignore[unresolved-import]
+    from anemoi.inference.checkpoint import Checkpoint
 
     return Checkpoint(checkpoint_path)
 
@@ -174,6 +174,6 @@ def generate_artifact_entry(
 
 
 if __name__ == "__main__":
-    import fire  # ty: ignore[unresolved-import]
+    import fire
 
     fire.Fire(generate_artifact_entry)

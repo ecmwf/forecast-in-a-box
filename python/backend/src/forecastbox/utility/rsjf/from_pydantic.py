@@ -22,7 +22,7 @@ from .uiSchema import UIAdditionalProperties, UIField, UIIntegerField, UIObjectF
 
 def _update_with_extra_json(field: FieldInfo, schema: FieldSchema, ui: UISchema) -> tuple[FieldSchema, UISchema]:
     """Update schema and ui with extra json from field."""
-    if isinstance(field.json_schema_extra, dict) and field.json_schema_extra.get("rjsf") is not None:  # type: ignore # TODO fix type, didnt diagnose
+    if isinstance(field.json_schema_extra, dict) and field.json_schema_extra.get("rjsf") is not None:  # TODO fix type, didnt diagnose
         assert isinstance(field.json_schema_extra["rjsf"], dict), "rjsf extra must be a dict"
         for k, v in field.json_schema_extra["rjsf"].items():
             if hasattr(schema, k):
@@ -44,7 +44,7 @@ def _set_base_field_info(field: FieldInfo, schema: FieldSchema, ui: UISchema) ->
         schema.title = field.title
     if field.description:
         schema.description = field.description
-        ui.description = field.description  # type: ignore[invalid-assignment] # ???
+        ui.description = field.description  # ???
     return schema, ui
 
 
@@ -67,7 +67,9 @@ def _from_literal_primative(field: FieldInfo) -> FieldWithUI:
     if not all(isinstance(arg, str) for arg in literal_args):
         raise TypeError("Only Literal[str, ...] is supported")
 
-    schema, ui = _set_base_field_info(field, StringSchema(type="string", enum=list(literal_args)), UIStringField(widget="select"))  # type: ignore # TODO fix type, didnt diagnose
+    schema, ui = _set_base_field_info(
+        field, StringSchema(type="string", enum=list(literal_args)), UIStringField(widget="select")
+    )  # TODO fix type, didnt diagnose
     schema, ui = _update_with_extra_json(field, schema, ui)
 
     return FieldWithUI(jsonschema=schema, uischema=ui)
