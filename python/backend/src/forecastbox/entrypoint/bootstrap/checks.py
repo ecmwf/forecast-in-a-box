@@ -106,7 +106,9 @@ def install_default_plugins(config: FIABConfig, attempts: int = 20) -> None:
                 while i > 0:
                     try:
                         response = client.post(url, json=pluginId.model_dump())
-                        if response.status_code == 500 and response.text == '{"detail":"plugin operation is not idle"}':
+                        # TODO the matching on status code + text is a bit fragile, but we expect this class of errors
+                        # go away once we move to properly queued plugin installs
+                        if response.status_code in (500, 503) and response.text == '{"detail":"plugin operation is not idle"}':
                             if i > 1:
                                 logger.warning("plugin operation in progress -- sleep for 5 secs, then retry")
                                 time.sleep(5.0)
