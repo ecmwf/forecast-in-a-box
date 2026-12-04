@@ -29,7 +29,7 @@ import os
 import pathlib
 import subprocess
 import tempfile
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Literal
@@ -417,7 +417,7 @@ def extract_editable_local_requirements(snapshot: EnvironmentSnapshot) -> list[s
 
 
 @contextlib.contextmanager
-def temporary_constraints_file(text: str) -> Iterator[str]:
+def temporary_constraints_file(text: str) -> Generator[str, None, None]:
     """Write *text* to a securely-created temporary file and yield its path, removing it on exit
     (success or failure) regardless of how the ``with`` block terminates."""
     fd, path = tempfile.mkstemp(prefix="fiab-plugin-constraints-", suffix=".txt")

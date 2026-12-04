@@ -104,6 +104,7 @@ get_compatible_versions(plugin_settings, available_versions)
 """
 
 import importlib
+import importlib.metadata
 import logging
 import sys
 from collections.abc import Iterator
@@ -157,7 +158,7 @@ def get_fiabcore_version() -> Version:
     if raw == "0.0.0":
         raise ValueError("Wrong fiab-core version -- issue in fallback?")
     else:
-        return Version(raw)  # ty: ignore[invalid-argument-type]
+        return Version(raw)
 
 
 def plugin_default_specifier() -> SpecifierSet:

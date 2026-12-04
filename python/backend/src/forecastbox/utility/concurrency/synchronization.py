@@ -10,13 +10,13 @@
 import logging
 import threading
 from contextlib import contextmanager
-from typing import Iterator
+from typing import Generator
 
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def timed_acquire(lock: threading.Lock, timeout: float) -> Iterator[bool]:
+def timed_acquire(lock: threading.Lock, timeout: float) -> Generator[bool, None, None]:
     result = lock.acquire(timeout=timeout)
     try:
         yield result

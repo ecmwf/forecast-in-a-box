@@ -29,7 +29,7 @@ import pathlib
 import sys
 import zipfile
 from datetime import datetime as _dt
-from typing import Any, cast, get_args
+from typing import Any, get_args
 
 import cloudpickle
 import httpx
@@ -1944,7 +1944,7 @@ def _ensure_run_status(client: httpx.Client, run_id: str, wanted: set[str], dead
     def verify_ok(data: Any) -> str | None:
         return data["status"] if data["status"] in wanted else None
 
-    return cast(str, retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Run {run_id} never reached any of {wanted}"))
+    return retry_until(do_action, verify_ok, deadline_s=deadline_s, error_msg=f"Run {run_id} never reached any of {wanted}")
 
 
 def _create_run(client: httpx.Client, builder: BlueprintBuilder) -> tuple[str, int]:

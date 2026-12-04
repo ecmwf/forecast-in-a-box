@@ -124,12 +124,9 @@ def get_characteristic_of_output(execution: RunRecord, dataset_id: DatasetId) ->
 
 async def get_blueprint_for_execution(blueprint_id: BlueprintId, blueprint_version: int | None) -> BlueprintRecord | None:
     """Retrieve a Blueprint from the jobs store by id and optional version."""
-    return cast(
-        BlueprintRecord | None,
-        await execution_manager.await_jobs_db(
-            "blueprint.get",
-            partial(blueprint_db.get_blueprint, blueprint_id, blueprint_version),
-        ),
+    return await execution_manager.await_jobs_db(
+        "blueprint.get",
+        partial(blueprint_db.get_blueprint, blueprint_id, blueprint_version),
     )
 
 
@@ -230,20 +227,14 @@ async def restart_run(run_id: RunId, auth_context: AuthContext) -> Either[Execut
     Raises ``RunNotFound`` if the execution does not exist.
     Raises ``RunAccessDenied`` if the actor does not own the execution.
     """
-    existing = cast(
-        RunRecord,
-        await execution_manager.await_jobs_db(
-            "run.get",
-            partial(run_db.get_run, run_id, auth_context=auth_context),
-        ),
+    existing = await execution_manager.await_jobs_db(
+        "run.get",
+        partial(run_db.get_run, run_id, auth_context=auth_context),
     )
 
-    blueprint = cast(
-        BlueprintRecord | None,
-        await execution_manager.await_jobs_db(
-            "blueprint.get",
-            partial(blueprint_db.get_blueprint, existing.blueprint_id, existing.blueprint_version),
-        ),
+    blueprint = await execution_manager.await_jobs_db(
+        "blueprint.get",
+        partial(blueprint_db.get_blueprint, existing.blueprint_id, existing.blueprint_version),
     )
     if blueprint is None:
         return Either.error(f"Blueprint {existing.blueprint_id!r} v{existing.blueprint_version} not found")

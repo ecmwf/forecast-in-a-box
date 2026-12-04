@@ -14,7 +14,6 @@ Asynchronous; call from the event loop.
 
 from dataclasses import dataclass
 from functools import partial
-from typing import cast
 
 from fiab_core.fable import BlockInstanceId, BlueprintTemplateExampleInput, ConfigurationOptionId, PluginCompositeId
 from packaging.version import Version
@@ -76,10 +75,7 @@ async def get_template_examples(plugin_id: PluginCompositeId, display_name: str)
     if template is None:
         raise TemplateNotFound(f"Template {display_name!r} not found in plugin {plugin_id_str!r}")
 
-    plugin_state = cast(
-        PluginStateRecord | None,
-        await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_str)),
-    )
+    plugin_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_str))
     if plugin_state is None:
         raise PluginNotLoaded(f"Plugin {plugin_id_str!r} not installed")
     if display_name in set(plugin_state.excluded_templates):

@@ -565,23 +565,20 @@ async def save_builder(
     Raises ``BlueprintNotFound`` or ``BlueprintAccessDenied`` from the db layer.
     """
     source: str = "user_defined" if payload.display_name is not None else "oneoff_execution"
-    saved_blueprint_id, version = cast(
-        tuple[BlueprintId, int],
-        await execution_manager.await_jobs_db(
-            "blueprint.upsert",
-            partial(
-                upsert_blueprint,
-                auth_context=auth_context,
-                blueprint_id=blueprint_id,
-                source=source,
-                created_by=auth_context.user_id,
-                builder=payload.builder.model_dump(mode="json"),
-                display_name=payload.display_name,
-                display_description=payload.display_description,
-                tags=[t.model_dump() for t in payload.tags] if payload.tags else None,
-                parent_id=payload.parent_id,
-                expected_version=expected_version,
-            ),
+    saved_blueprint_id, version = await execution_manager.await_jobs_db(
+        "blueprint.upsert",
+        partial(
+            upsert_blueprint,
+            auth_context=auth_context,
+            blueprint_id=blueprint_id,
+            source=source,
+            created_by=auth_context.user_id,
+            builder=payload.builder.model_dump(mode="json"),
+            display_name=payload.display_name,
+            display_description=payload.display_description,
+            tags=[t.model_dump() for t in payload.tags] if payload.tags else None,
+            parent_id=payload.parent_id,
+            expected_version=expected_version,
         ),
     )
     return BlueprintSaveResult(blueprint_id=saved_blueprint_id, blueprint_version=version)

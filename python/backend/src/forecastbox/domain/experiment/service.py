@@ -24,7 +24,6 @@ import datetime as dt
 import logging
 from collections.abc import Iterable
 from functools import partial
-from typing import cast
 
 import forecastbox.domain.blueprint.db as blueprint_db
 import forecastbox.domain.experiment.db as experiment_db
@@ -88,12 +87,9 @@ async def create_schedule(
     except ValueError as e:
         raise InvalidSchedule(f"Invalid crontab: {cron_expr} => {e}") from e
 
-    job_def = cast(
-        blueprint_db.BlueprintRecord | None,
-        await execution_manager.await_jobs_db(
-            "blueprint.get",
-            partial(blueprint_db.get_blueprint, blueprint_id, blueprint_version),
-        ),
+    job_def = await execution_manager.await_jobs_db(
+        "blueprint.get",
+        partial(blueprint_db.get_blueprint, blueprint_id, blueprint_version),
     )
     if job_def is None:
         raise BlueprintNotFound(f"Blueprint {blueprint_id!r} not found")
@@ -103,22 +99,19 @@ async def create_schedule(
         "max_acceptable_delay_hours": max_acceptable_delay_hours,
         "enabled": True,
     }
-    experiment_id, _ = cast(
-        tuple[ExperimentDefinitionId, int],
-        await execution_manager.await_jobs_db(
-            "experiment.definition.upsert",
-            partial(
-                experiment_db.upsert_experiment_definition,
-                auth_context=auth_context,
-                blueprint_id=job_def.blueprint_id,
-                blueprint_version=job_def.version,
-                experiment_type="cron_schedule",
-                created_by=auth_context.user_id,
-                experiment_definition=experiment_definition_payload,
-                display_name=display_name,
-                display_description=display_description,
-                tags=tags,
-            ),
+    experiment_id, _ = await execution_manager.await_jobs_db(
+        "experiment.definition.upsert",
+        partial(
+            experiment_db.upsert_experiment_definition,
+            auth_context=auth_context,
+            blueprint_id=job_def.blueprint_id,
+            blueprint_version=job_def.version,
+            experiment_type="cron_schedule",
+            created_by=auth_context.user_id,
+            experiment_definition=experiment_definition_payload,
+            display_name=display_name,
+            display_description=display_description,
+            tags=tags,
         ),
     )
 
@@ -143,8 +136,7 @@ async def get_schedule(
     Raises ExperimentNotFound if not found, not visible to ``auth_context``, or not a cron schedule.
     """
     results = list(
-        cast(
-            Iterable[experiment_db.ExperimentLatest],
+        (
             await execution_manager.await_jobs_db(
                 "experiment.definition.list",
                 partial(
@@ -154,7 +146,7 @@ async def get_schedule(
                     version=version,
                     limit=1,
                 ),
-            ),
+            )
         )
     )
     if not results or results[0].experiment.experiment_type != "cron_schedule":
@@ -170,12 +162,9 @@ async def list_schedules(
 
     Raises PageOutOfRange if page is out of range.
     """
-    total = cast(
-        int,
-        await execution_manager.await_jobs_db(
-            "experiment.definition.count",
-            partial(experiment_db.count_experiment_definitions, auth_context=auth_context, experiment_type="cron_schedule"),
-        ),
+    total = await execution_manager.await_jobs_db(
+        "experiment.definition.count",
+        partial(experiment_db.count_experiment_definitions, auth_context=auth_context, experiment_type="cron_schedule"),
     )
     start = pagination.start()
 
@@ -183,8 +172,7 @@ async def list_schedules(
         raise PageOutOfRange("Page number out of range.")
 
     experiments = list(
-        cast(
-            Iterable[experiment_db.ExperimentLatest],
+        (
             await execution_manager.await_jobs_db(
                 "experiment.definition.list",
                 partial(
@@ -194,7 +182,7 @@ async def list_schedules(
                     offset=start,
                     limit=pagination.page_size,
                 ),
-            ),
+            )
         )
     )
     return experiments, total, pagination.total_pages(total)
@@ -294,14 +282,13 @@ async def update_schedule(
     )
 
     updated = list(
-        cast(
-            Iterable[experiment_db.ExperimentLatest],
+        (
             await execution_manager.await_jobs_db(
                 "experiment.definition.list",
                 partial(
                     experiment_db.list_experiment_definitions, auth_context=auth_context, experiment_definition_id=experiment_id, limit=1
                 ),
-            ),
+            )
         )
     )
     assert updated
@@ -337,12 +324,9 @@ async def get_next_run(auth_context: AuthContext, experiment_id: ExperimentDefin
     Raises ExperimentNotFound if the schedule does not exist or is not visible to ``auth_context``.
     """
     _is_found_authorized = await get_schedule(auth_context, experiment_id)
-    next_entry = cast(
-        scheduling_db.ExperimentNextRecord | None,
-        await execution_manager.await_jobs_db(
-            "experiment.next.get",
-            partial(scheduling_db.get_experiment_next, experiment_id),
-        ),
+    next_entry = await execution_manager.await_jobs_db(
+        "experiment.next.get",
+        partial(scheduling_db.get_experiment_next, experiment_id),
     )
     if next_entry is None:
         return "not scheduled currently"
@@ -361,23 +345,17 @@ async def get_schedule_runs(
     """
     _is_found_authorized = await get_schedule(auth_context, experiment_id)
 
-    total = cast(
-        int,
-        await execution_manager.await_jobs_db(
-            "run.count-by-experiment",
-            partial(run_db.count_runs_by_experiment, experiment_id, auth_context=auth_context),
-        ),
+    total = await execution_manager.await_jobs_db(
+        "run.count-by-experiment",
+        partial(run_db.count_runs_by_experiment, experiment_id, auth_context=auth_context),
     )
     start = pagination.start()
 
     if start >= total and total > 0:
         raise PageOutOfRange("Page number out of range.")
 
-    executions = cast(
-        Iterable[RunRecord],
-        await execution_manager.await_jobs_db(
-            "run.list-by-experiment",
-            partial(run_db.list_runs_by_experiment, experiment_id, auth_context=auth_context, offset=start, limit=pagination.page_size),
-        ),
+    executions = await execution_manager.await_jobs_db(
+        "run.list-by-experiment",
+        partial(run_db.list_runs_by_experiment, experiment_id, auth_context=auth_context, offset=start, limit=pagination.page_size),
     )
     return executions, total, pagination.total_pages(total)
