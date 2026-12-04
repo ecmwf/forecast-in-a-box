@@ -4,7 +4,7 @@
 
 This plan implements [ci-repoLayoutAndRelease-design.md](ci-repoLayoutAndRelease-design.md) across five phases forming a small DAG (`1 -> 2 -> 4 -> 5`, with `1 -> 2 -> 3` as an independent branch after Phase 2):
 
-1. **Phase 1:** Repository layout restructure into standalone sibling packages under `python/{...}` plus a workspace metapackage for editable dev/unit testing.
+1. **Phase 1:** Repository layout restructure into standalone sibling packages under `python/{...}`, each with its own lock and venv, depending on `fiab-core` via an editable path source for dev/unit testing. (A `python/workspace/` metapackage was used initially and later removed, see [workspaceRemoval-review.md](workspaceRemoval-review.md).)
 2. **Phase 2:** Local wheelhouse builder and pre-release testing workflow (consumed by Phases 3 and 4).
 3. **Phase 3:** Evaluate and wire `just dev` (and cluster submits) to the local wheelhouse, keeping an editable fallback if startup rebuild cost is noticeable.
 4. **Phase 4:** Atomic CD workflows (`cd-major`, `cd-minor-{core,plugins,backend}`), explicit `fiab-core` lock-exclusion policy (Option B, structured for a 1-switch move to Option A), constraints export, and pre-tag Docker v3 gating.
@@ -22,7 +22,7 @@ Prerequisites / companion work (see full cross-plan DAG in [deployment-runtimeAn
 The three blocking choices are locked in with explicit abstraction boundaries so each can be reversed later with minimal rework:
 
 - **OQ1 (Package directory layout -> `python/{...}`):**
-  - Standalone packages live at `python/backend/`, `python/fiab-core/`, `python/fiab-plugin-ecmwf/`, `python/fiab-plugin-demo/`, `python/fiab-plugin-test/`, `python/fiab-mcp-server/`, with the workspace metapackage at `python/pyproject.toml` (and `python/uv.lock`).
+  - Standalone packages live at `python/backend/`, `python/fiab-core/`, `python/fiab-plugin-ecmwf/`, `python/fiab-plugin-demo/`, `python/fiab-plugin-test/`, `python/fiab-mcp-server/`. There is no workspace metapackage: each package has its own `uv.lock`, and packages depending on `fiab-core` point at `../fiab-core` via an editable `[tool.uv.sources]` entry.
   - **Reversibility hook:** Define a single `PY_ROOT := "python"` variable in the root `justfile`, CI/CD helper scripts, and GitHub Actions workflow `env:` blocks, and avoid hardcoded relative parent paths inside package source code. Moving to repo root (`.`) or `packages/` later requires only `git mv`, updating `PY_ROOT`, updating `setuptools_scm` `root` (`../..` vs `..`), and updating path filters in `.github/workflows/ci.yml` and `.pre-commit-config.yaml`.
 - **OQ2 (`fiab-core` locking policy -> Option B: major-version range outside `pylock.toml`):**
   - `forecast-in-a-box` pins `fiab-core>=X,<X+1` in its wheel metadata and excludes `fiab-core` from `pylock.toml` via explicit `LOCK_EXCLUDED_PACKAGES = ("fiab-core",)` in a single lock-generation helper (`scripts/cicd/build_lock.py`).
@@ -43,25 +43,23 @@ The three blocking choices are locked in with explicit abstraction boundaries so
 
 ### Goal
 
-Separate the six Python packages into standalone, workspace-unaware sibling directories under `python/`, with a thin workspace metapackage at `python/pyproject.toml` used exclusively for cross-package editable development and workspace unit tests. Prototype on a disposable branch first, then land in one coordinated PR during a short PR freeze.
+Separate the six Python packages into standalone, workspace-unaware sibling directories under `python/`, each with its own `uv.lock` and venv. Cross-package editable development is via editable `[tool.uv.sources]` path entries for `fiab-core` in the dependent packages. Prototype on a disposable branch first, then land in one coordinated PR during a short PR freeze.
 
 ### Target layout
 
 ```text
 python/
-  workspace/              # workspace metapackage only (not published; sibling so uv doesn't climb into it from packages)
-    pyproject.toml        # package = false, editable [tool.uv.sources] pointing at ../<pkg>
-    uv.lock               # workspace lock for dev + CI unit tests
   backend/                # standalone forecast-in-a-box package (no [tool.uv.workspace])
-    pyproject.toml
+    pyproject.toml        # [tool.uv.sources] fiab-core = editable ../fiab-core
+    uv.lock               # own lock, also the source of the release pylock.toml export
     justfile
     src/forecastbox/
     tests/
-  fiab-core/              # standalone
-  fiab-plugin-ecmwf/      # standalone
-  fiab-plugin-demo/       # standalone
-  fiab-plugin-test/       # standalone
-  fiab-mcp-server/        # standalone
+  fiab-core/              # standalone, own uv.lock
+  fiab-plugin-ecmwf/      # standalone, own uv.lock, editable ../fiab-core source
+  fiab-plugin-demo/       # standalone, own uv.lock, editable ../fiab-core source
+  fiab-plugin-test/       # standalone, own uv.lock, editable ../fiab-core source
+  fiab-mcp-server/        # standalone, own uv.lock
 frontend/                 # unchanged at repo root
 cli/                      # unchanged at repo root
 install/                  # unchanged until Phase 5
@@ -75,17 +73,16 @@ scripts/                  # unchanged at repo root
 
 1. Move `backend/` -> `python/backend/` and `backend/packages/*` -> `python/*` using `git mv`.
 2. In `python/backend/pyproject.toml`:
-   - Remove `[tool.uv.workspace]` and `[tool.uv.sources]` (so `python/backend` is completely unaware of the workspace and can be built/tested in isolation without `UV_NO_PROJECT=1`).
+   - Remove `[tool.uv.workspace]` (so `python/backend` is not a workspace root and can be built/tested in isolation). `[tool.uv.sources]` keeps only `fiab-core = { path = "../fiab-core", editable = true }`.
    - Update `[tool.setuptools_scm]` `root = "../.."` (two levels up to git root).
 3. In every sibling `python/fiab-*/pyproject.toml`:
    - Keep `[tool.setuptools_scm]` `root = ".."` (pointing to `python/`, not git root, so sibling packages keep using `fallback_version` in dev and `SETUPTOOLS_SCM_PRETEND_VERSION` in CD instead of picking up backend `v*` tags).
    - Verify no sibling `pyproject.toml` references `workspace = true` or relative paths into `backend/`.
-4. Create `python/workspace/pyproject.toml` as a sibling non-published metapackage (`package = false`):
-   - Placed in a sibling `python/workspace/` directory rather than `python/pyproject.toml` so `uv` commands run inside any `python/<pkg>/` never walk upwards into the workspace.
-   - Declares all 6 packages in `dependencies`, `optional-dependencies.runtime = ["fiab-plugin-ecmwf[runtime]"]`, and `[tool.uv.sources]` with `{ path = "../<pkg>", editable = true }`.
-   - Carries shared `[tool.uv]` `environments` / `required-environments` and `[dependency-groups] dev` (including `prek`, `ruff`, `ty`, `pytest`).
-   - Seed `python/workspace/uv.lock` from the previous `backend/uv.lock` before running `uv lock` inside `python/workspace/` so existing third-party pins are preserved.
-   - Root `justfile` exports `UV_PROJECT="$(pwd)/{{py_root}}/workspace"` for `just val` and `just dev`.
+4. Give every package its own `uv.lock` and dev venv:
+   - `backend`, `fiab-plugin-ecmwf`, `fiab-plugin-demo` and `fiab-plugin-test` declare `fiab-core = { path = "../fiab-core", editable = true }` in `[tool.uv.sources]`.
+   - Each package's `[dependency-groups] dev` holds what its own justfile needs (`ty`, `pytest`, ...). `prek` is not a dependency; it is run via `uvx prek`.
+   - Each package justfile runs `uv lock --check` in `val`; the root `just val` delegates to every package.
+   - *(Implemented initially with a `python/workspace/` metapackage and `UV_PROJECT` exports in every justfile; that was removed later.)*
 
 #### 1.2 Parameterize `PY_ROOT` and fix all relative path references
 
@@ -104,13 +101,13 @@ Update all repo-level path references using `PY_ROOT := "python"` (or `PY_ROOT=p
    - Update `ruff-check` and `ruff-format` `files:` regex from `^backend/` to `^python/`.
 6. `.github/workflows/ci.yml`, `bigtest.yml`, and existing `cd-*.yml` (keeping existing CD working until Phase 4 replaces them):
    - Update `paths:` triggers and `paths-filter` from `backend/**` to `python/**`.
-   - In `ci.yml`, run `uv sync --extra runtime --all-packages` from `python/` (workspace root) and run `uv run prek --all-files` + `just val`.
+   - In `ci.yml`, export `UV_PYTHON` from the matrix, run `uvx prek --all-files` and then the root `just val` (each package syncs its own venv).
    - Update `cd-core.yml`, `cd-plugins.yml`, `cd-backend.yml` working directories (`python/fiab-*`, `python/backend`) and remove `UV_NO_PROJECT=1` workarounds where no longer needed.
 7. Update `deployment/v2/Dockerfile-dev` (if still present) / `deployment/ewc/Dockerfile` (if still present) or `deployment/v3/Dockerfile` `COPY` paths.
 
 ### Phase 1 verification (on disposable branch before coordinated merge)
 
-- Workspace mode: from `python/`, `uv sync --extra runtime --all-packages && uv run prek --all-files`, then `just val` from repo root passes.
+- Dev mode: `uvx prek --all-files`, then `just val` from repo root passes.
 - Isolated mode (no `UV_NO_PROJECT=1`): from each standalone `python/<pkg>/`, building a wheel (`python -m build --installer uv .`) and running unit tests in a clean venv succeeds.
 - `just dev` starts cleanly with local editable plugins.
 - Full `ci.yml` passes on the prototype PR.
@@ -164,7 +161,7 @@ Evaluate running `just dev` from the Phase 2 local wheelhouse so local runs, CI 
 1. **Benchmark rebuild latency (OQ7):** Measure incremental `just wheelhouse --skip-frontend` time for `backend` + `fiab-core` + plugins on macOS and Linux.
 2. **Update `just dev` in root `justfile`:**
    - Default mode (or opt-in flag depending on benchmark result): populate `.wheelhouse/` (rebuilding only packages whose files changed since `manifest.json` or via `uv build`), sync a dedicated dev runtime venv from `--find-links .wheelhouse`, and launch `fiab run` (using `FIAB_ROOT` from [deployment-runtimeAndDockerV3-plan.md](deployment-runtimeAndDockerV3-plan.md)).
-   - Keep `just dev editable` (or `--editable`) as an explicit fast-path using the `python/` workspace editable venv if wheel rebuilds add noticeable friction during tight edit-restart loops.
+   - Keep `just dev editable` (or `--editable`) as an explicit fast-path using the editable `python/backend/.venv` if wheel rebuilds add noticeable friction during tight edit-restart loops.
 3. **Cluster submit parity:** Document/wire passing the `.wheelhouse/` directory (with `--find-links`) for remote/cluster worker environments so editable-install divergence on remote hosts is eliminated.
 
 ### Phase 3 verification

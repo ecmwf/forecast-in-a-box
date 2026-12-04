@@ -62,12 +62,7 @@ Neither launches Forecast-in-a-Box -- run the launcher again (or restart the ser
 
 See [Backend Development](../python/backend/development.md) and [Frontend Guidelines](../frontend/AGENTS.md).
 
-```bash
-# backend, from the repository root
-uv sync --project python/workspace --extra runtime
-just dev
-```
-
+To launch the backend + configured plugins, with the code as you currently have it in the repository, run `just dev`.
 See the [example](example_dev_config.toml) on how to configure `config.toml`.
 
 To develop a new plugin with custom products and data sources, see [Plugins (core)](developer/guidelines/plugins.md).

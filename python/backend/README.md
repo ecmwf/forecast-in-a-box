@@ -6,11 +6,10 @@ For more information about the project, see the top-level [README](../../README.
 
 ## Set up
 
-All Python packages share one development venv, owned by the `python/workspace` metapackage. From the repository root:
-```bash
-uv sync --project python/workspace --extra runtime
-```
-The `just` recipes, both at the root and in each package, export `UV_PROJECT` pointing at `python/workspace`, so they use that venv. When running `uv` directly inside a package, pass `--project ../workspace` (or export `UV_PROJECT`), otherwise uv treats the package as a standalone project and builds a separate venv with the released `fiab-core`.
+Each Python package has its own development venv, prescribed by the uv.lock in the package's directory.
+When there is a dependency between packages, the respective `pyproject.toml` already points to the neighbouring dependency package, so that local editable installs are the default.
+
+Common commands (type checking, running tests) are captured in a `justfile` in each package, with one root `justfile` that handles cross-package concern such as building bundles or running tests for all packages at once.
 
 ## Run
 

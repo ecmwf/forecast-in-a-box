@@ -9,11 +9,10 @@
     * python/fiab-plugin-test -- a plugin for the backend used purely during integration tests
     * python/fiab-plugin-demo -- a demo plugin for the backend
     * python/fiab-mcp-server -- an MCP server for the backend
-    * python/workspace/ -- an editable development and CI metapackage (`package = false`) which depends on all of the above packages and holds the shared venv and `uv.lock`
   * cli/ is a command-line interface for the backend,
 * additionally, there are scripts/ and install/ directories, which facilitate getting the wheel installed and configured correctly on target hosts
 * lastly, docs/ contains documentation -- currently contains all of end-user docs, developer docs, faqs and troubleshootings
-* there is pre-commit configured. Ideally do `uv run prek` before every commit. The `prek` itself is declared as a `dev` dependency in the `python/workspace` venv managed by `uv`
+* there is pre-commit configured. Ideally do `uvx prek --all-files` before every commit.
 
 # General
 * do not use fancy unicode or emoji characters when writing text/markdown files, commit messages, comments, or docstring

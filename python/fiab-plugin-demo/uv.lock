@@ -521,7 +521,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "ty", specifier = "==1.0.0" }]
+dev = [
+    { name = "pytest" },
+    { name = "ty", specifier = "==1.0.0" },
+]
 
 [[package]]
 name = "fiab-plugin-demo"

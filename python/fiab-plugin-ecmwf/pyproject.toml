@@ -33,6 +33,8 @@ optional-dependencies.runtime = [
 [dependency-groups]
 dev = [
   "ty==1.0.0",
+  "pytest",
+  "pytest-xdist>=3.8",
   "pytest_lazy_fixtures",
   "pymetkit", # due to test-time injection
   "ecmwf-opendata", # imported by scripts/opendata_dataset.py
@@ -61,3 +63,5 @@ log_cli = true
 exclude-newer = "1 day"
 exclude-newer-package = { fiab-core = false }
 
+[tool.uv.sources]
+fiab-core = { path = "../fiab-core", editable = true }

@@ -31,7 +31,7 @@ just val
 or directly:
 
 ```bash
-uv run --project python/workspace python python/backend/tests/adhoc/run_scenarios.py
+uv run python python/backend/tests/adhoc/run_scenarios.py
 ```
 
 `uv run` is used so the script itself reuses the backend project's default virtual environment
