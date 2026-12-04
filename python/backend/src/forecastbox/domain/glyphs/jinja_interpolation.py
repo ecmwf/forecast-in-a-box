@@ -158,7 +158,7 @@ def _make_env() -> SandboxedEnvironment:
         if fn.kind == "filter":
             env.filters[fn.name] = fn.implementation
         else:
-            env.globals[fn.name] = fn.implementation  # ty: ignore[invalid-assignment]
+            env.globals[fn.name] = fn.implementation  # ty: ignore[invalid-assignment] # not sure why not accepted
     env.finalize = _stringify_result
     return env
 

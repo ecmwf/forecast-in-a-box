@@ -87,7 +87,7 @@ def _to_run_record(row: Run) -> RunRecord:
         blueprint_version=cast(int, row.blueprint_version),
         experiment_id=ExperimentDefinitionId(str(cast(Any, row.experiment_id))) if row.experiment_id is not None else None,
         experiment_version=cast(int | None, row.experiment_version),
-        compiler_runtime_context=dict(cast(Any, row.compiler_runtime_context) or {}),
+        compiler_runtime_context=cast(dict, row.compiler_runtime_context) or {},
         experiment_context=cast(str | None, row.experiment_context),
         status=cast(RunStatus, row.status),
         outputs=cast(dict[str, Any] | None, dict(cast(Any, row.outputs)) if row.outputs is not None else None),

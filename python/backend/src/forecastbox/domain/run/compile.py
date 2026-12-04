@@ -211,10 +211,10 @@ def compile_builder(blueprint: BlueprintBuilder, glyph_values: dict[str, str]) -
         task_id, detail = fluentNode_to_detail(node, cast(BlockInstanceId, task_block_id))
         task_detail[task_id] = detail
         task_builder[task_id] = node.metadata.builder
-    job_instance = graph2job(graph)
-    _hotfix_gpu_availability(job_instance)  # ty: ignore[invalid-argument-type]
+    job_instance = cast(JobInstance, graph2job(graph))
+    _hotfix_gpu_availability(job_instance)
 
-    job_instance.ext_outputs = [dataset_id for task_id in sink_tasks for dataset_id in job_instance.outputs_of(task_id)]  # ty: ignore[missing-attribute]
+    job_instance.ext_outputs = [dataset_id for task_id in sink_tasks for dataset_id in job_instance.outputs_of(task_id)]
 
     run_outputs: dict[TaskId, RunOutputCharacteristic] = {
         task_id: RunOutputCharacteristic(
@@ -229,7 +229,7 @@ def compile_builder(blueprint: BlueprintBuilder, glyph_values: dict[str, str]) -
         for task_id in sink_tasks
     }
 
-    job = RawCascadeJob(job_type="raw_cascade_job", job_instance=job_instance)  # ty: ignore[invalid-argument-type]
+    job = RawCascadeJob(job_type="raw_cascade_job", job_instance=job_instance)
 
     graph_artifacts = _get_artifacts_list(graph)
     if blueprint.environment is not None:

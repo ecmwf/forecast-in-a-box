@@ -334,7 +334,7 @@ class AnemoiSource(Source, AnemoiBaseBlock):
 
         return self.get_output_qube(checkpoint, lead_time, self.resolve_ensemble(checkpoint, ensemble_members), base_time=base_time)
 
-    def compile(  # semigroup
+    def compile(
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
@@ -402,7 +402,7 @@ class AnemoiInputSource(Source, AnemoiBaseBlock):
         self.validate_ensemble(checkpoint, ensemble_members)
         return self.get_input_qube(checkpoint, self.resolve_ensemble(checkpoint, ensemble_members), base_time=base_time)
 
-    def compile(  # semigroup
+    def compile(
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
@@ -471,7 +471,7 @@ class AnemoiTransform(Transform, AnemoiBaseBlock):
 
         return self.get_output_qube(checkpoint, lead_time, ensemble_members, base_time=base_time, preserve_members=True)
 
-    def compile(  # semigroup
+    def compile(
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
