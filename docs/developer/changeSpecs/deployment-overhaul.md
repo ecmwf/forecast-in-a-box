@@ -196,6 +196,16 @@ site-level configuration, user configuration under `FIAB_ROOT/config`, environme
 variables. Releasing defaults inside the wheel replaces the practice of downloading a
 versioned config file from a release tag and never refreshing it.
 
+The root itself and the site-level configuration path resolve from the environment only, never
+from configuration. Reading either from a file would mean already knowing where that file is,
+and more usefully, choosing which instance a process belongs to stays one variable that a
+container image, a service unit or a spawner profile can set without editing anything.
+
+Where those two come from defaults rather than a variable, the default depends on the mode: a
+set root makes every class a subdirectory of it, an unset root gives each class its own
+standard base. The branch is about defaults only; the per-class overrides in the layers above
+win in both modes.
+
 Release identity comes from the installed distribution's metadata rather than from a marker
 file or a lock timestamp. First-run detection comes from the state directory rather than an
 exported variable. Environment defaults that third-party libraries read at import time must
@@ -507,7 +517,9 @@ Recorded so they are not lost, and deliberately not design choices.
 - Where site-level configuration lives, the exact configuration keys and environment variables
   per storage class, and whether the current single data path survives as a fallback. Belongs to
   `config-layering` and `storage-classes`; the keys are public surface once released, so they
-  want a second pair of eyes at review even though they are not architecture.
+  want a second pair of eyes at review even though they are not architecture. Startup also
+  reports the location each class resolved to, since the default branch above leaves the mode
+  invisible in configuration.
 - Image matrix: one multi-architecture image, or a parameterised definition publishing a CPU
   base and a CUDA variant. Belongs to `docker-v3`, and the plan should start from the known
   constraint rather than from optimism: prior Spark runs needed an explicit CUDA toolchain for
