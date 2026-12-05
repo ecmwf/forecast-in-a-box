@@ -157,7 +157,7 @@ state loss for any operation that clears the root.
 ### D2 Storage classes
 
 Everything the application persists belongs to one of these classes, and each class has its
-own configurable location and its own mountable subdirectory under `FIAB_ROOT`:
+own configurable location and its own mountable directory:
 
 | Class | Contents | Properties |
 |---|---|---|
@@ -179,10 +179,11 @@ Requirements:
   without restructuring configuration. Code, caches and scratch stay filesystem paths.
 - Artifacts and job data are configured separately, so a multi-user deployment can mount
   one shared read-only artifact store for all users and versions.
-- An unconfigured laptop or development run works from defaults derived from `FIAB_ROOT`.
-- The subdirectory shape matches XDG so that real XDG defaults are a later change of base
-  directories, not a relocation of contents. Whether to make XDG the default, and when, is
-  an open question, not a commitment.
+- An unconfigured run works from defaults for every class, with no configuration required.
+- The subdirectory shape matches XDG, so choosing XDG bases later is a change of base
+  directories rather than a relocation of contents. The choice is deliberately kept open and is
+  all-in or nothing, for the reasons in open question 2; a deployment that wants a single
+  mountable root sets `FIAB_ROOT`, under which every class derives from it.
 
 ### D3 Runtime bootstrap belongs to the application
 
@@ -474,10 +475,15 @@ be answered by `catalog-hosting`.
    by plugin generations. For discussion with the people who operate Spark, EWC and DestinE,
    before `docker-v3` gets a plan.
 
-2. Long-term workstation default: self-contained `~/.fiab`, or real XDG defaults with
-   `~/.fiab` kept as an option. Better chosen early, since defaults are what everyone ends up
-   with, and D2 is deliberately shaped so that either answer stays available. For discussion
-   with the same people, since hubs and shared servers inherit it.
+2. Workstation storage defaults: full XDG bases, or one self-contained root. Half measures are
+   rejected, since a standard followed partially is worse for users and operators than one not
+   followed at all, so the choice is all-in or nothing. What compliance buys is cache cleanup
+   semantics and quota placement, because `~/.cache` is where tools and site policy expect
+   disposable data; the rest is hygiene, and on macOS both options are equally foreign to the
+   platform. Whichever wins, one root stays a first-class mode: with `FIAB_ROOT` set, every
+   class derives from it, which is what gives containers and hubs a single mountable directory.
+   Scratch follows `$TMPDIR` either way, as XDG does not define one. For discussion with the
+   same people, since hubs and shared servers inherit it.
 
 3. The shape of standalone distribution: whether the bootstrap is per-version or long-lived,
    and where it and the lock are hosted. Something must obtain a package manager and an
