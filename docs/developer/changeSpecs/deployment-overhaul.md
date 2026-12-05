@@ -41,6 +41,14 @@ through `[tool.uv.sources]`. The workspace metapackage is gone. See
 What has not changed is everything above that layout: how the application is started,
 where it keeps things, and how it is released.
 
+Deployments live outside this repository too. The production EWC stack
+([forecast-in-a-box-deployment](https://github.com/ecmwf/forecast-in-a-box-deployment)) runs
+the v2 image with its whole `FIAB_ROOT` on a volume named after the release,
+`fiab-install-${FIAB_TAG}`, so changing the tag starts from an empty root that the entrypoint
+rebuilds, with databases and forecast output bind-mounted elsewhere to survive it. Its notes
+give the reason a code environment cannot be shared across releases: a venv built against one
+`fiab-core` fails `uv pip check` against another release's plugins.
+
 ### Four bootstraps
 
 The runtime is started four ways, each reimplementing part of the bootstrap:
@@ -203,7 +211,7 @@ silently empty tree.
 
 `fiab` is the name, exposed as a console script of the backend distribution, with subcommands
 covering start, service start and warm-up. Which component owns upgrade is part of open
-question 12. The existing module entry points stay valid so the legacy launcher keeps working.
+question 11. The existing module entry points stay valid so the legacy launcher keeps working.
 No other component currently installs a command of this name, and the Rust CLI crate is treated
 as reserving the name for the same contract rather than as a competing one.
 
@@ -247,7 +255,7 @@ than rejected. To keep it that way, the code inside the image uses D8's versione
 (`v<version>/venv` plus a `current` link) instead of a flat path, so moving code to a volume
 later changes only where that layout is mounted, and nothing in the console script, the storage
 classes or the bootstrap. What keeps the option alive is plugin persistence; see open question
-7.
+6.
 
 ### D8 Distribution is static HTTP, and the bootstrap owns nothing else
 
@@ -265,7 +273,7 @@ Fixed regardless of the question below: the code layout under `FIAB_INSTALL_DIR`
 command is `fiab`; and the permanent cross-version surface is those three items plus the
 published addresses.
 
-Open question 12 decides the bootstrap's lifetime -- a per-version copy stamped by the release
+Open question 11 decides the bootstrap's lifetime -- a per-version copy stamped by the release
 pipeline and discarded, or one long-lived script kept working centrally. That choice changes
 how many change-sets this track needs, and it is why `installer`, `fiab-upgrade` and
 `launcher-retire` are not yet plannable.
@@ -285,7 +293,9 @@ install" means:
 The decision interacts with whether plugins continue sharing the backend environment or move
 to isolated per-plugin environments; with isolation, backend-versus-plugin conflicts largely
 disappear and an exact pin becomes cheap. It also constrains how a lock built against a
-local wheelhouse is published so that it resolves from the index instead.
+local wheelhouse is published so that it resolves from the index instead. The EWC deployment
+already behaves as though the exact pin were chosen, discarding its whole code environment on
+every release change.
 
 ### D10 Published artifacts and what the application reads from them
 
@@ -314,7 +324,7 @@ the ones that make shipping impossible, not preferences.
 | `console-entry` | `fiab` console script with start, service and warm-up subcommands; module entry points still valid | `runtime-bootstrap` |
 | `warmup-split` | plugin installation and state initialisation separately selectable, including plugin installation without touching state | `storage-classes`, `console-entry` |
 | `dev-workflow` | development run uses the same bootstrap and the same command as every other mode; fabricated markers and copied configs deleted | `runtime-bootstrap`, `console-entry` |
-| `docker-v3` | single image definition for Spark, EWC, DestinE and Linux plus GPU, one image per release with the code installed by the shared bootstrap into the versioned layout, outside `FIAB_ROOT`, buildable from local wheels; where plugins live is open question 7 | `storage-classes`, `console-entry`, `code-mutation-gate`, `warmup-split` (soft) |
+| `docker-v3` | single image definition for Spark, EWC, DestinE and Linux plus GPU, one image per release with the code installed by the shared bootstrap into the versioned layout, outside `FIAB_ROOT`, buildable from local wheels; where plugins live is open question 6 | `storage-classes`, `console-entry`, `code-mutation-gate`, `warmup-split` (soft) |
 | `legacy-layout` | optional detection of the pre-split root layout during the transition; self-contained and deletable without affecting anything else | `storage-classes` |
 | `retire-v2-ewc` | removes `deployment/v2` and `deployment/ewc` with their documentation and workflow wiring | `docker-v3`, `cd-workflows` |
 
@@ -331,21 +341,22 @@ with each other even though neither needs the other to be correct.
 | `core-locking` | the D9 decision implemented, plus whatever constraint export plugins need | `wheelhouse` |
 | `cd-workflows` | `cd-major` publishing all components from one atomic commit, `cd-minor-{core,plugins,backend}` for single components; no broken-repository window | `wheelhouse`, `core-locking` |
 | `pretag-gate` | the deployment image is built and smoke-tested from a candidate wheelhouse before any tag or publication | `wheelhouse`, `docker-v3` |
-| `installer` | the bootstrap artifact of D8: obtains an interpreter and package manager when absent, installs the versioned code layout, flips `current`, no forge assumptions | `console-entry`, `storage-classes`, `core-locking`, question 12 |
+| `installer` | the bootstrap artifact of D8: obtains an interpreter and package manager when absent, installs the versioned code layout, flips `current`, no forge assumptions | `console-entry`, `storage-classes`, `core-locking`, question 11 |
 | `fiab-upgrade` | version resolution and reinstallation driven from the command line against the published addresses | `installer` |
 | `launcher-retire` | `scripts/fiab.sh` stops being the runtime entry point, by becoming a migration stub, by surviving as a redesigned long-lived launcher, or by removal with manual instructions | `installer`, `cd-workflows` |
 | `tag-scheme` | whether component tag prefixes survive once `cd-major` is atomic | `cd-workflows` |
 
-The last three rows are placeholders rather than a decomposition, and open question 12 is
+The last three rows are placeholders rather than a decomposition, and open question 11 is
 why. If the bootstrap turns out to be long-lived, `installer` and `launcher-retire` collapse
 into one redesign change-set and `fiab-upgrade` may not move into Python at all. They are
 listed at their current best guess so the dependency shape stays visible; none of the three
-should get a plan before question 12 is answered.
+should get a plan before question 11 is answered.
 
 ### Deferred, named here so they stay separate
 
-`state-lifecycle` (upgrade, rollback, side-by-side versions, schema compatibility checks,
-cross-referencing [backend-db_migrations.md](backend-db_migrations.md) and
+`state-lifecycle` (upgrade, rollback, side-by-side versions, how many superseded code
+environments a host retains, schema compatibility checks, cross-referencing
+[backend-db_migrations.md](backend-db_migrations.md) and
 [plugins-candidate_venvs.md](plugins-candidate_venvs.md)) and `multi-user` (shared servers,
 hub and spawner profiles, subpath serving, gateway scoping). Both build on `storage-classes`
 and on the fact that switching code is stateless; neither may require changing anything in
@@ -431,14 +442,14 @@ launcher-retire`, is entirely inside Track B, so its duration does not gate the 
 track. `legacy-layout` has no dependents and can be dropped without changing anything.
 
 The tail of that chain is provisional. `installer`, `fiab-upgrade` and `launcher-retire` are
-drawn as three nodes because that is the shape under a per-version bootstrap; question 12 may
+drawn as three nodes because that is the shape under a per-version bootstrap; question 11 may
 reduce them to two. Everything upstream of them, in both tracks, is unaffected either way.
 
 ## Open questions
 
 1. `install.sh` naming. A file of that name already exists under `python/backend` for the
    EWC images and is marked as not-for-new-use. Either it goes before a published bootstrap of
-   that name arrives, the artifact gets a distinct name, or question 12 removes the need for a
+   that name arrives, the artifact gets a distinct name, or question 11 removes the need for a
    new one at all.
 2. Site-level configuration location: fixed system path, an environment variable, or both.
 3. Exact configuration keys and environment variables per storage class, and whether the
@@ -451,70 +462,32 @@ reduce them to two. Everything upstream of them, in both tracks, is unaffected e
    decision before `docker-v3` can be adopted by the sites that currently use v2. The EWC
    deployment is pinned to the image's uid and gid 999, and its host directories are created
    and chowned to match, so any change here breaks them.
-6. Plugins in containers: baked into the image with runtime installation gated off, placed
-   on a mounted volume, or both as a deployment choice. Ties to
-   [plugins-candidate_venvs.md](plugins-candidate_venvs.md), which needs reconciling so that
-   application version changes remain owned by the deployment's code environment -- image or
-   code volume, per question 7 -- rather than by plugin generations.
-7. Where the plugin environment lives, and whether that makes code on a volume the better
-   default. Baked code means a runtime plugin install writes into the container's writable
-   layer and is lost when the container is recreated, so plugins must either be baked with
-   runtime installation gated off, mounted as a separate overlay, or the whole code environment
-   moved onto a volume installed on first run by an installer bundled in the image. The last
-   keeps plugin installs persistent and makes the application version a property of deployment
-   configuration, at the cost of a network dependency on first run and of the image digest no
-   longer identifying the code. It would also mean `code-mutation-gate` keying off whether the
-   code path is read-only rather than off being in a container, and `pretag-gate` running the
-   installer into a scratch location instead of trusting the build.
-
-   The production EWC deployment
-   ([forecast-in-a-box-deployment](https://github.com/ecmwf/forecast-in-a-box-deployment))
-   already runs a version of this: the v2 image with its whole `FIAB_ROOT` on a volume named
-   after the release, `fiab-install-${FIAB_TAG}`, so changing the tag starts from an empty root
-   that the entrypoint rebuilds, and rollback is changing the tag back because old volumes are
-   retained. Its notes record why a code environment cannot be shared across releases: a venv
-   built against one `fiab-core` fails `uv pip check` against another release's plugins. That
-   is D9's hazard appearing operationally, and it argues for per-version code environments
-   however this lands. Two details attach to any version-keyed code volume: compose selects
-   volumes by name, not label, so the version belongs in the name and labels serve audit and
-   pruning; and the retained set needs a retention policy, which is the state-lifecycle
-   question surfacing in a deployment rather than in the application.
-
-   Adopting it for EWC would also mean splitting that root, since D1 forbids the venv inside
-   `FIAB_ROOT`, and would remove their need to redirect databases and data out of the root with
-   explicit overrides, which is what D2 provides.
-
-   Unresolved, and needs agreement with whoever operates the Spark, EWC and DestinE deployments
-   before `docker-v3` gets a plan.
-8. Exact `fiab` subcommands and flags, confirmed against the entry points they replace.
-9. Long-term workstation default: self-contained `~/.fiab`, or real XDG defaults with
+6. Where the plugin environment lives, and whether that makes code on a volume the better
+   default. Baked code loses a runtime plugin install with the container, so plugins are baked
+   with runtime installation gated off, overlaid on a volume, or the whole code environment
+   moves to a volume installed on first run, close to what EWC does today. That trades away the
+   image digest as the identity of what runs, and leaves `pretag-gate` with nothing to build.
+   Ties to [plugins-candidate_venvs.md](plugins-candidate_venvs.md), which needs reconciling so
+   that application version changes stay owned by the deployment's code environment rather than
+   by plugin generations. Needs the Spark, EWC and DestinE operators before `docker-v3` gets a
+   plan.
+7. Exact `fiab` subcommands and flags, confirmed against the entry points they replace.
+8. Long-term workstation default: self-contained `~/.fiab`, or real XDG defaults with
    `~/.fiab` kept as an option. Better chosen early, since defaults are what everyone ends up
    with.
-10. Whether development runs from built wheels through the shared wheelhouse tooling or keeps
+9. Whether development runs from built wheels through the shared wheelhouse tooling or keeps
     editable installs. The container development image and the host development workflow are
     different cases and should be answered separately rather than by one rule.
-11. Hosting of the bootstrap and the lock across forges. Candidates: one canonical host with
+10. Hosting of the bootstrap and the lock across forges. Candidates: one canonical host with
     mirrors using images and wheelhouses instead; the lock and pinned Python shipped inside
     the wheel so an index is the single source of truth and one version-agnostic bootstrap is
     all that needs hosting; or per-version bootstrap copies embedding the lock on a neutral
     host.
-12. Who owns the pre-interpreter bootstrap, and for how long. Something has to obtain a
-    package manager and an interpreter before any Python can run. That is the hard part of
-    `scripts/fiab.sh`, and it survives either way, whereas everything else `fiab.sh` does moves
-    into the application under D3. So the fork is the artifact's lifetime, not whether a
-    launcher is needed.
-
-    - Per-version: each release publishes its own stamped bootstrap, which never has to be
-      compatible with anything but itself, and a superseded copy can rot harmlessly. The cost
-      is that bootstrap logic is duplicated into every release's copy, so a fix to installation
-      reaches only newer releases.
-    - Long-lived: one script, fixed centrally, already present on hosts that used it before, so
-      the workstation migration is a change to one file rather than a cutover onto a new entry
-      point. The cost is a permanent forward-compatibility obligation on that script, in shell,
-      which is the kind of code this track exists to reduce, and it must not update itself in
-      place or G8 is lost.
-
-    Neither choice affects containers, D7, or the `FIAB_INSTALL_DIR` contract in D8. Both leave
-    `storage-classes`, `runtime-bootstrap`, `config-layering`, `console-entry` and `docker-v3`
-    untouched, so Track A can be planned without waiting for this. It decides only how many
-    change-sets sit at the distribution end of Track B.
+11. Is the bootstrap per-version or long-lived? Something must obtain a package manager and an
+    interpreter before any Python can run, and that residue of `scripts/fiab.sh` survives
+    either way; everything else it does moves into the application under D3. Per-version copies
+    carry no compatibility obligation but duplicate install logic into every release, so a fix
+    to installation reaches only newer ones. One long-lived script is fixed centrally and turns
+    the workstation migration into a change to one file, at the cost of a permanent
+    forward-compatibility obligation in shell, and it must not update itself in place or G8 is
+    lost. Containers are unaffected, so this gates only the distribution end of Track B.
