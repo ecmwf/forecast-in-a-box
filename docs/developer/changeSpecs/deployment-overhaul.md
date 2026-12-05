@@ -53,12 +53,12 @@ give the reason a code environment cannot be shared across releases: a venv buil
 
 The runtime is started four ways, each reimplementing part of the bootstrap:
 
-- **`scripts/fiab.sh`** creates `~/.fiab`, downloads lock and config from a release tag,
-  creates a venv *inside* `~/.fiab`, writes first-run and release markers, exports the
-  `earthkit-data` cache defaults, and runs the backend by module path.
-- **`just dev`** syncs a venv, points `FIAB_ROOT` at a local directory, fabricates a lock
-  timestamp and a release version, duplicates the first-run marker logic, copies an
-  example config, and exports the same cache defaults.
+- **`scripts/fiab.sh`** creates `~/.fiab`, downloads `pylock.toml` and `config.toml` from a
+  release tag, creates a venv *inside* `~/.fiab`, writes first-run and release markers, exports
+  the `earthkit-data` cache defaults, and runs the backend by module path.
+- **`just dev`** syncs a venv, points `FIAB_ROOT` at a local directory, fabricates a
+  `pylock.toml.timestamp` and a release version, duplicates the first-run marker logic, copies
+  an example config, and exports the same cache defaults.
 - **`deployment/v2`** fetches `fiab.sh` from the default branch at image build time, runs
   the warmup through it, and uses it as the container entrypoint.
 - **`deployment/ewc`** builds its own venv and reimplements the bootstrap again in a
@@ -66,7 +66,7 @@ The runtime is started four ways, each reimplementing part of the bootstrap:
 
 Directory creation, config seeding, first-run detection, release identity and cache
 defaults therefore exist in four places, and the backend has implicit couplings to what
-`fiab.sh` exports, including the release-marker path, the lock timestamp file, and a
+`fiab.sh` exports, including the release-marker path, `pylock.toml.timestamp`, and a
 hard-coded release-asset URL shape inside the default artifact-store configuration.
 
 ### Release pipeline
@@ -75,7 +75,8 @@ hard-coded release-asset URL shape inside the default artifact-store configurati
   (`cd-core`, `cd-plugins`, `cd-backend`, `cd-docker`) still pretend packages are
   isolated by setting `UV_NO_PROJECT=1`, which remains load-bearing in `scripts/cicd/`.
   CI and CD therefore exercise different dependency graphs.
-- `fiab-core` is excluded from the published lock, so two installs of the same release can
+- `fiab-core` is excluded from the published `pylock.toml`, so two installs of the same
+  release can
   resolve different `fiab-core` versions.
 - Between `cd-core` completing and `cd-backend` completing, the repository is broken by
   design.
@@ -129,7 +130,7 @@ patches across every historical release.
 ## What this document deliberately does not specify
 
 Mechanism belongs to the plan of the change-set that introduces it. Explicitly left out
-here: file-by-file inventories of legacy environment variables and marker files, lock
+here: file-by-file inventories of legacy environment variables and marker files, `pylock.toml`
 export flags, Dockerfile stage contents, directory migration or detection code, release
 commit sequencing, and timings or freeze windows. Each of those is a bullet in some plan,
 not a decision in this design.
@@ -207,7 +208,8 @@ standard base. The branch is about defaults only; the per-class overrides in the
 win in both modes.
 
 Release identity comes from the installed distribution's metadata rather than from a marker
-file or a lock timestamp. First-run detection comes from the state directory rather than an
+file or `pylock.toml.timestamp`. First-run detection comes from the state directory rather
+than an
 exported variable. Environment defaults that third-party libraries read at import time must
 be applied before the import graph that consumes them is entered; the design requires that
 ordering guarantee, and the plan for the change-set that introduces it specifies how it is
@@ -292,6 +294,13 @@ link a command into a bin directory, then hand over. It carries no runtime seman
 seeding, first-run detection, version identity and environment defaults belong to the
 application under D3, which is what makes the residue small enough to state in one sentence.
 
+The lock travels inside the wheel. `pylock.toml` ships as package data, so an index, a mirror
+or a local wheelhouse is the single source of truth for what a release consists of, and the
+only address a fresh install needs is the one for the package itself. The alternative is
+keeping it a release artifact beside the bootstrap, which preserves today's download of
+`install/pylock.toml` from a tag path and with it the last version-specific address outside a
+package index. Default `config.toml` follows the same reasoning under D3.
+
 Fixed regardless of the question below: the code layout under `FIAB_INSTALL_DIR` is
 `v<version>/venv` plus `current`; installation never touches `FIAB_ROOT`; the user-facing
 command is `fiab`; and the permanent cross-version surface is those three items plus the
@@ -316,8 +325,8 @@ install" means:
 
 The decision interacts with whether plugins continue sharing the backend environment or move
 to isolated per-plugin environments; with isolation, backend-versus-plugin conflicts largely
-disappear and an exact pin becomes cheap. It also constrains how a lock built against a
-local wheelhouse is published so that it resolves from the index instead. The EWC deployment
+disappear and an exact pin becomes cheap. It also constrains how a `pylock.toml` built against
+a local wheelhouse is published so that it resolves from the index instead. The EWC deployment
 already behaves as though the exact pin were chosen, discarding its whole code environment on
 every release change.
 
@@ -326,10 +335,13 @@ every release change.
 The set of addresses the runtime depends on is part of this design, because the runtime
 stops being able to read anything else the moment defaults move into the wheel. Today the
 application's default artifact-store address is built from a release-tag path inside the
-repository, and the default plugin store address points at the *default branch* rather than
-at a tag -- a released application therefore consults a moving catalogue. Both files need a
-home and a resolution rule: package data, or a stable external address, or both. Which is
-answered by `catalog-hosting`; that they must be answered together is a design constraint.
+repository, `install/artifacts.json`, and the default plugin store address,
+`install/plugins.json`, points at the *default branch* rather than at a tag -- a released
+application therefore consults a moving catalogue. `install/pylock.toml` and
+`install/config.toml` are the same shape of dependency, and D8 and D3 settle both as package
+data. These two catalogues need a home and a resolution rule: package data, or a stable
+external address, or both. Which is answered by `catalog-hosting`; that they must be answered
+together is a design constraint.
 
 ## Change-sets
 
@@ -341,7 +353,7 @@ the ones that make shipping impossible, not preferences.
 | Change-set | Contract it establishes | Depends on |
 |---|---|---|
 | `storage-classes` | `FIAB_ROOT` subdirectory shape and a configuration key per class, artifacts split from job data, URL schemes retained, defaults derived when unconfigured | -- |
-| `release-identity` | running version from installed distribution metadata; marker files and lock timestamps become legacy inputs | -- |
+| `release-identity` | running version from installed distribution metadata; marker files and `pylock.toml.timestamp` become legacy inputs | -- |
 | `runtime-bootstrap` | application creates its own directories, detects first run from state, applies import-ordering environment defaults | `storage-classes` |
 | `config-layering` | package-data defaults, site-level config, user config, environment, in that precedence; ends versioned config download | `storage-classes` |
 | `code-mutation-gate` | one capability gate over every operation that mutates the code environment, off when code is read-only | `release-identity` |
@@ -361,11 +373,11 @@ with each other even though neither needs the other to be correct.
 |---|---|---|
 | `cicd-scripts` | completes the standalone-package transition: no `UV_NO_PROJECT`, release scripting reduced to testable tooling | -- |
 | `catalog-hosting` | where the artifact and plugin catalogues live and how a released version resolves them, replacing the default-branch plugin store address | `config-layering` (soft), `cicd-scripts` (soft) |
-| `wheelhouse` | candidate wheels and lock built from any branch, one mechanism for pre-release tests, development installs and remote submits | `cicd-scripts` |
+| `wheelhouse` | candidate wheels and `pylock.toml` built from any branch, one mechanism for pre-release tests, development installs and remote submits | `cicd-scripts` |
 | `core-locking` | the D9 decision implemented, plus whatever constraint export plugins need | `wheelhouse` |
 | `cd-workflows` | `cd-major` publishing all components from one atomic commit, `cd-minor-{core,plugins,backend}` for single components; no broken-repository window | `wheelhouse`, `core-locking` |
 | `pretag-gate` | the deployment image is built and smoke-tested from a candidate wheelhouse before any tag or publication | `wheelhouse`, `docker-v3` |
-| `installer` | the bootstrap artifact of D8: obtains an interpreter and package manager when absent, installs the versioned code layout, flips `current`, no forge assumptions | `console-entry`, `storage-classes`, `core-locking`, question 3 |
+| `installer` | the bootstrap artifact of D8: obtains an interpreter and package manager when absent, installs the wheel and the `pylock.toml` it carries into the versioned code layout, flips `current`, needs only a package index | `console-entry`, `storage-classes`, `core-locking`, question 3 |
 | `fiab-upgrade` | version resolution and reinstallation driven from the command line against the published addresses | `installer` |
 | `launcher-retire` | `scripts/fiab.sh` stops being the runtime entry point, by becoming a migration stub, by surviving as a redesigned long-lived launcher, or by removal with manual instructions | `installer`, `cd-workflows` |
 | `tag-scheme` | whether component tag prefixes survive once `cd-major` is atomic | `cd-workflows` |
@@ -496,17 +508,18 @@ be answered by `catalog-hosting`.
    same people, since hubs and shared servers inherit it.
 
 3. The shape of standalone distribution: whether the bootstrap is per-version or long-lived,
-   and where it and the lock are hosted. Something must obtain a package manager and an
+   and where it is hosted. Something must obtain a package manager and an
    interpreter before any Python can run, and that residue of `scripts/fiab.sh` survives either
-   answer; everything else it does moves into the application under D3. Per-version copies carry
-   no compatibility obligation but duplicate install logic into every release, so a fix to
-   installation reaches only newer ones. One long-lived script is fixed centrally and turns the
-   workstation migration into a change to one file, at the cost of a permanent
+   answer; everything else it does moves into the application under D3. Per-version copies
+   carry no compatibility obligation but duplicate install logic into every release, so a fix
+   to installation reaches only newer ones. One long-lived script is fixed centrally and
+   turns the workstation migration into a change to one file, at the cost of a permanent
    forward-compatibility obligation in shell, and it must not update itself in place or G8 is
-   lost. Hosting follows from that choice: one canonical host with mirrors taking images and
-   wheelhouses instead, the lock and pinned interpreter shipped inside the wheel so an index is
-   the single source of truth, or per-version copies embedding the lock on a neutral host.
-   Containers are unaffected either way, so this gates only the distribution end of Track B.
+   lost. What is left to decide is where these artifacts are served from: one canonical host
+   with mirrors using images and wheelhouses instead, or per-version copies on a neutral host.
+   `pylock.toml` and the default `config.toml` are settled by D8 and D3 as package data, so
+   the index carries them. Containers are unaffected either way, so this gates only the
+   distribution end of Track B.
 
 ## Settled during planning
 
@@ -514,9 +527,10 @@ Recorded so they are not lost, and deliberately not design choices.
 
 - The name of the published bootstrap. The existing `python/backend/install.sh` is EWC-only and
   goes with `retire-v2-ewc`, so the collision disappears whatever this is called.
-- Where site-level configuration lives, the exact configuration keys and environment variables
-  per storage class, and whether the current single data path survives as a fallback. Belongs to
-  `config-layering` and `storage-classes`; the keys are public surface once released, so they
+- Where site-level configuration lives, the exact configuration keys and environment
+  variables per storage class, and whether the current single data path survives as a
+  fallback. Belongs to `config-layering` and `storage-classes`; the keys are public surface
+  once released, so they
   want a second pair of eyes at review even though they are not architecture. Startup also
   reports the location each class resolved to, since the default branch above leaves the mode
   invisible in configuration.
