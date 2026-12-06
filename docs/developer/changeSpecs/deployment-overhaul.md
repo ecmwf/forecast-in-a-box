@@ -331,7 +331,7 @@ The graph says four useful things.
 
 Track A is self-contained up to `docker-v3`: everything on the runtime side can ship while Track B is still arguing about locking. The two tracks join only at `installer`, `pretag-gate` and `retire-v2-ewc`.
 
-`storage-classes` and `console-entry` are the keystone nodes, with five and four dependents. Small, early and unglamorous; both are worth landing before anything interesting.
+`storage-classes` and `console-entry` are the keystone nodes, with six and four direct dependents each; `storage-classes` is also named by `installer` across the tracks. Small, early and unglamorous; both are worth landing before anything interesting.
 
 The single longest chain, `cicd-scripts -> wheelhouse -> core-locking -> cd-workflows -> launcher-retire`, is entirely inside Track B, so its duration does not gate the runtime track. `legacy-layout` has no dependents and can be dropped without changing anything.
 
