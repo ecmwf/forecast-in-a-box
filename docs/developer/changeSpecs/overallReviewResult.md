@@ -39,13 +39,16 @@ guideline in `routes/__init__.py`.
 * user ids: `utility/auth.py::AuthContext.user_id: str`, and every `created_by: str` in the db records
   (`domain/run/db.py`, `domain/blueprint/db.py`, `domain/experiment/db.py`, `domain/glyphs/global_db.py`,
   `domain/lens/metadata_db.py`, `domain/experiment/scheduling/job_utils.py`). Note that `created_by` holds either a user id
-  or a stringified `PluginCompositeId` (plugin templates), so a `UserId`/`OwnerId` type should capture that.
+  or a stringified `PluginCompositeId` (plugin templates), so introduce `UserId` new type and `ActorId = UserId | PluginCompositeId` supertype.
 * cascade job id: `cascade_job_id: str` throughout `domain/run/*` (`db.py`, `service.py`, `stop.py`, `logs.py`,
-  `cascade.py`) -- cascade's own `JobId` could be used.
+  `cascade.py`) -- cascade's own `JobId` should be used.
 * plugin ids: `plugin_id: str` (stringified `PluginCompositeId`) in `domain/plugin/db.py` and `domain/plugin/events.py`,
-  with `PluginCompositeId.to_str/from_str` scattered over routes and domain.
-* `BlueprintRecord.parent_id: str | None` and the `parent_id` request fields (presumably a `BlueprintId`),
-  `ExperimentNextRecord.experiment_next_id: str`, `lens_id`/`lens_metadata_id: str` in `domain/lens/metadata_db.py`.
+  with `PluginCompositeId.to_str/from_str` scattered over routes and domain. Ideally `PluginCompositeIdStr` new type.
+  However, we want to have this type used as little as possible, say only at the routes boundary or db boundary. Within
+  the business logic, we want to utilize the rich PluginCompositeId whenever we can.
+* `BlueprintRecord.parent_id: str | None` and the `parent_id` request fields (should be a `BlueprintId`),
+  `ExperimentNextRecord.experiment_next_id: str` (some experiment id),
+  `lens_id`/`lens_metadata_id: str` in `domain/lens/metadata_db.py` -- probably some new type as well.
 
 ---
 
