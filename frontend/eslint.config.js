@@ -84,6 +84,11 @@ export default [
     },
   },
   {
+    // shadcn generates these with `import * as React`; the folder is not edited by hand.
+    files: ['src/components/ui/**'],
+    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+  },
+  {
     files: ['!src/components/ui/**'],
     plugins: {
       'license-header': licenseHeader,

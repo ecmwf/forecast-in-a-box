@@ -14,7 +14,7 @@ import {
   EdgeLabelRenderer,
   Position,
   getSmoothStepPath,
-  useStore,
+  useViewportStore,
 } from '@xyflow/react'
 import { EdgeQubeLens } from './EdgeQubeLens'
 import type { Edge, EdgeProps } from '@xyflow/react'
@@ -98,7 +98,7 @@ export const FableEdgeComponent = memo(function ({
   // Per-edge boolean selectors keep re-renders scoped to the edge whose state
   // actually flips (a raw hoveredEdgeId/zoom subscription would re-render all).
   const isHovered = useFableBuilderStore((state) => state.hoveredEdgeId === id)
-  const lensHiddenByZoom = useStore(
+  const lensHiddenByZoom = useViewportStore(
     (state) => state.transform[2] < LENS_ZOOM_THRESHOLD,
   )
 

@@ -8,7 +8,7 @@
  * does it submit to any jurisdiction.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Package } from 'lucide-react'
@@ -21,6 +21,7 @@ import { ThreeColumnLayout } from './layout/ThreeColumnLayout'
 import { FableGraphCanvas } from './graph-mode/FableGraphCanvas'
 import { ReviewStep as ReviewStepComponent } from './review/ReviewStep'
 import { TemplateParamsDialog } from './TemplateParamsDialog'
+import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type {
   BlockFactoryCatalogue,
@@ -671,7 +672,7 @@ interface EditStepProps {
   isDesktop: boolean
 }
 
-function EditStep({ catalogue, isDesktop }: EditStepProps): React.ReactNode {
+function EditStep({ catalogue, isDesktop }: EditStepProps): ReactNode {
   const { t } = useTranslation('configure')
   const { authType } = useAuth()
   const { data: user } = useUser()
