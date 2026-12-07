@@ -38,7 +38,6 @@ from forecastbox.domain.plugin.settings import PluginRefreshStrategy
 from forecastbox.domain.plugin.store import submit_install_single
 from forecastbox.domain.plugin.submit import submit_uninstall_single, submit_unload_single, submit_update_single
 from forecastbox.domain.plugin.templates import get_template_examples, list_compatible_versions, resolve_plugin_settings
-from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.utility.concurrency.manager import execution_manager
 from forecastbox.utility.config import ROUTE_PREFIX
 from forecastbox.utility.pydantic import FiabBaseModel
@@ -177,7 +176,7 @@ async def update_plugin_settings_endpoint(
     admin: UserRead | None = Depends(get_admin_user),
 ) -> Response:
     """Persist plugin settings (enabled flag, exclusions, remapping, update strategy) and trigger a re-ingest."""
-    plugin_id_str = plugin_id_to_str(body.pluginCompositeId)
+    plugin_id_str = PluginCompositeId.to_str(body.pluginCompositeId)
     try:
         await execution_manager.await_jobs_db(
             "plugin.state.upsert",

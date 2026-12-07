@@ -12,13 +12,13 @@
 from collections.abc import Generator
 
 import pytest
+from fiab_core.fable import PluginCompositeIdStr
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import forecastbox.domain.blueprint.db as blueprint_db
 import forecastbox.schemata.jobs as _jobs_module
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.schemata.jobs import Base
 from forecastbox.utility.auth import AuthContext, UserId
 

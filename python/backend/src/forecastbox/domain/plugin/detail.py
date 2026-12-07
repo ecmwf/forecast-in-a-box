@@ -34,7 +34,6 @@ from forecastbox.domain.plugin.exceptions import PluginManagerBusy
 from forecastbox.domain.plugin.settings import PluginRefreshStrategy
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.plugin.store import PluginRemoteInfo, PluginStoreEntry, get_plugins_detail
-from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.utility.concurrency.manager import execution_manager
 from forecastbox.utility.concurrency.synchronization import timed_acquire
 from forecastbox.utility.pydantic import FiabBaseModel
@@ -122,7 +121,7 @@ def _build_detail(
     if db_state is None:
         if in_memory_errors:
             logger.warning(
-                f"plugin {plugin_id_to_str(plugin_id)!r} has in-memory errors but no DB state; "
+                f"plugin {PluginCompositeId.to_str(plugin_id)!r} has in-memory errors but no DB state; "
                 "this is unexpected -- errors will not be surfaced"
             )
         return PluginDetail(generic_data=generic_data)

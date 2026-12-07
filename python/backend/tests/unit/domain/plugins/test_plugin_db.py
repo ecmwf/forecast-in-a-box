@@ -16,6 +16,7 @@ so no filesystem state is required.
 from collections.abc import Generator
 
 import pytest
+from fiab_core.fable import PluginCompositeIdStr
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -24,7 +25,6 @@ import forecastbox.domain.plugin.db as plugin_db
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.plugin.errors import PluginError, PluginErrors
 from forecastbox.domain.plugin.exceptions import PluginNotFound
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.schemata.jobs import Base
 from forecastbox.schemata.plugin import PluginState
 

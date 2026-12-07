@@ -35,7 +35,6 @@ from forecastbox.domain.blueprint.service import (
     validate_expand_sync,
 )
 from forecastbox.domain.plugin.service import begin_template_ingest, record_template_errors
-from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.utility.auth import AuthContext, UserId
 
 logger = logging.getLogger(__name__)
@@ -50,7 +49,7 @@ def ingest_plugin_templates(plugin_id: PluginCompositeId) -> None:
     logged and recorded, and the remaining templates are still ingested. The per-template errors
     are persisted at the end.
     """
-    plugin_id_str = plugin_id_to_str(plugin_id)
+    plugin_id_str = PluginCompositeId.to_str(plugin_id)
     spec = begin_template_ingest(plugin_id)
     if spec is None:
         logger.debug(f"skipping template ingestion for {plugin_id_str!r}: not needed")
@@ -103,4 +102,4 @@ def ingest_plugin_templates(plugin_id: PluginCompositeId) -> None:
 
 def remove_plugin_templates(plugin_id: PluginCompositeId) -> None:
     """Soft-delete all templates created by the plugin. Idempotent."""
-    soft_delete_all_plugin_templates(created_by=plugin_id_to_str(plugin_id))
+    soft_delete_all_plugin_templates(created_by=PluginCompositeId.to_str(plugin_id))

@@ -9,6 +9,8 @@
 
 """Unit tests for the plugin domain's client-notification events."""
 
+from fiab_core.fable import PluginCompositeIdStr
+
 from forecastbox.domain.plugin.events import (
     PluginInstalledEvent,
     PluginSettingsAppliedEvent,
@@ -16,7 +18,6 @@ from forecastbox.domain.plugin.events import (
     PluginUnloadedEvent,
     PluginUpdatedEvent,
 )
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
 
 _PLUGIN_ID = PluginCompositeIdStr("store/plugin")
 

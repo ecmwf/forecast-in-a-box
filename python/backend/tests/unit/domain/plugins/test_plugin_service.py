@@ -25,11 +25,10 @@ from forecastbox.domain.plugin.db import get_plugin_state, upsert_plugin_state
 from forecastbox.domain.plugin.exceptions import PluginTemplatesUnavailable
 from forecastbox.domain.plugin.service import begin_template_ingest, record_template_errors
 from forecastbox.domain.plugin.state import PluginManager
-from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.schemata.jobs import Base
 
 _PLUGIN_ID = PluginCompositeId(store=PluginStoreId("myStore"), local=PluginId("myPlugin"))
-_PLUGIN_ID_STR = plugin_id_to_str(_PLUGIN_ID)
+_PLUGIN_ID_STR = PluginCompositeId.to_str(_PLUGIN_ID)
 
 
 @pytest.fixture

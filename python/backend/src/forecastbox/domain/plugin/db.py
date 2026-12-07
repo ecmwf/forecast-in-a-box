@@ -28,14 +28,13 @@ import logging
 from dataclasses import dataclass
 from typing import Any, cast
 
-from fiab_core.fable import PluginCompositeId
+from fiab_core.fable import PluginCompositeId, PluginCompositeIdStr
 from sqlalchemy import delete, select, update
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.plugin.errors import PluginErrors
 from forecastbox.domain.plugin.exceptions import PluginNotFound
 from forecastbox.domain.plugin.settings import PluginRefreshStrategy, PluginSettings
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.schemata.plugin import PluginState
 from forecastbox.utility.db import dbRetry, querySingle
 from forecastbox.utility.time import current_time

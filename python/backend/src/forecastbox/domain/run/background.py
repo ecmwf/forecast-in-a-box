@@ -23,7 +23,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 
-from cascade.controller.report import JobId
 from fiab_core.fable import BlockInstanceId
 
 from forecastbox.domain.artifact.base import CompositeArtifactId

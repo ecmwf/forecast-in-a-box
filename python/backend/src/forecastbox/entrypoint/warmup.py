@@ -51,7 +51,6 @@ from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken,
 from forecastbox.domain.plugin.loading import unload_single, update_single
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.store import initialize_stores, resolve_plugin_from_store
-from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.entrypoint.bootstrap.config import setup_process
 from forecastbox.entrypoint.initializers import register_providers, start_db_schema
 from forecastbox.utility.config import DefaultPluginSettings, config, validate_runtime
@@ -68,10 +67,10 @@ def _resolve_settings(plugin_id: PluginCompositeId) -> PluginSettings:
     try:
         return resolve_plugin_from_store(plugin_id)
     except PluginStoreNotFound as e:
-        db_state = get_plugin_state(plugin_id_to_str(plugin_id))
+        db_state = get_plugin_state(PluginCompositeId.to_str(plugin_id))
         if db_state is None:
             raise
-        logger.warning(f"plugin {plugin_id_to_str(plugin_id)} not resolvable from stores ({e}), using the persisted DB state")
+        logger.warning(f"plugin {PluginCompositeId.to_str(plugin_id)} not resolvable from stores ({e}), using the persisted DB state")
         return db_state.to_settings()
 
 
@@ -79,7 +78,7 @@ def _apply_settings_override(plugin_id: PluginCompositeId, settings: PluginSetti
     """Persist the configured settings override for a just-installed plugin, then apply it:
     unload the plugin if the override disables it, otherwise reload/re-ingest it so that an
     overridden `excluded_templates`/`glyph_remapping` takes effect immediately."""
-    plugin_id_str = plugin_id_to_str(plugin_id)
+    plugin_id_str = PluginCompositeId.to_str(plugin_id)
     upsert_plugin_state(
         plugin_id=plugin_id_str,
         enabled=override.is_enabled,
@@ -104,7 +103,7 @@ def _install_plugins(plugin_ids: list[PluginCompositeId]) -> dict[str, str]:
     """
     failures: dict[str, str] = {}
     for plugin_id in plugin_ids:
-        plugin_id_str = plugin_id_to_str(plugin_id)
+        plugin_id_str = PluginCompositeId.to_str(plugin_id)
         logger.info(f"installing plugin {plugin_id_str}")
         try:
             settings = _resolve_settings(plugin_id)
@@ -126,7 +125,7 @@ def warmup() -> None:
     setup_process()
     validate_runtime(config)
     plugin_ids = config.external.default_plugins
-    logger.info(f"warmup starting for plugins {[plugin_id_to_str(e) for e in plugin_ids]}")
+    logger.info(f"warmup starting for plugins {[PluginCompositeId.to_str(e) for e in plugin_ids]}")
 
     asyncio.run(start_db_schema())
     register_providers()

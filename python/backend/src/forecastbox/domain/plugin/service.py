@@ -21,7 +21,6 @@ from fiab_core.plugin import BlueprintTemplate
 from forecastbox.domain.plugin.db import clear_asset_ingest_needed, get_plugin_state, update_template_errors
 from forecastbox.domain.plugin.exceptions import PluginTemplatesUnavailable
 from forecastbox.domain.plugin.state import PluginManager
-from forecastbox.domain.plugin.types import plugin_id_to_str
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ def begin_template_ingest(plugin_id: PluginCompositeId) -> TemplateIngestSpec | 
 
     The flag is cleared before ingesting so that a partial failure does not trigger a spurious re-ingest.
     """
-    plugin_id_str = plugin_id_to_str(plugin_id)
+    plugin_id_str = PluginCompositeId.to_str(plugin_id)
     plugin = PluginManager.plugins.get(plugin_id)
     if plugin is None:
         raise PluginTemplatesUnavailable(f"plugin {plugin_id_str!r} is not published")
@@ -63,4 +62,4 @@ def begin_template_ingest(plugin_id: PluginCompositeId) -> TemplateIngestSpec | 
 
 def record_template_errors(plugin_id: PluginCompositeId, template_errors: dict[str, str]) -> None:
     """Persist the per-template ingestion errors of the last ingestion."""
-    update_template_errors(plugin_id=plugin_id_to_str(plugin_id), template_errors=template_errors)
+    update_template_errors(plugin_id=PluginCompositeId.to_str(plugin_id), template_errors=template_errors)

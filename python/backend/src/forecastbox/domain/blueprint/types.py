@@ -9,7 +9,8 @@
 
 import typing
 
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
+from fiab_core.fable import PluginCompositeIdStr
+
 from forecastbox.utility.auth import UserId
 
 BlueprintId = typing.NewType("BlueprintId", str)

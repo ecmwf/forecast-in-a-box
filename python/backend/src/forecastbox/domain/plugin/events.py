@@ -11,8 +11,9 @@
 
 from dataclasses import dataclass
 
+from fiab_core.fable import PluginCompositeIdStr
+
 from forecastbox.domain.notification.models import ClientNotification
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.utility.config import ROUTE_PREFIX
 
 

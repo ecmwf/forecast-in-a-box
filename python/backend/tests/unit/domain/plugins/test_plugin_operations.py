@@ -20,7 +20,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fiab_core.fable import PluginCompositeId, PluginId, PluginStoreId
+from fiab_core.fable import PluginCompositeId, PluginCompositeIdStr, PluginId, PluginStoreId
 from pyrsistent import pmap
 
 import forecastbox.domain.plugin.notifications as notifications_module
@@ -36,7 +36,6 @@ from forecastbox.domain.plugin.events import (
 from forecastbox.domain.plugin.exceptions import PluginManagerBusy, PluginNotFound, PluginTemplateIngestFailed
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.plugin.status import plugins_ready
-from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.utility.concurrency.manager import SubmissionRejected
 from forecastbox.utility.config import ConcurrentPools
 
