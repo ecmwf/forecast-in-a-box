@@ -86,7 +86,7 @@ class RunDetail(FiabBaseModel):
     blueprint_version: int
     error: str | None = None
     progress: str | None = None
-    cascade_job_id: str | None = None
+    cascade_job_id: JobId | None = None
     available_task_ids: list[TaskId] | None = None
     lost_task_ids: dict[TaskId, str] = Field(default_factory=dict)
     outputs: dict | None = None
@@ -391,7 +391,7 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
 
     # TODO handle jobs with inactive cascade_proc_id -- either in poll_and_update, or in a db tombstone cleaner
     if status in ("submitted", "preparing", "running", "stopping", "unknown") and cascade_job_id:
-        job_id = JobId(cascade_job_id)
+        job_id = cascade_job_id
         warning_error: str | None = None
         task_to_block: dict[TaskId, BlockInstanceId] | None = None
         if detailed_report:

@@ -25,6 +25,7 @@ from forecastbox.domain.plugin.exceptions import PluginNotLoaded, TemplateExclud
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.plugin.store import get_plugins_detail
+from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.utility.concurrency.manager import execution_manager
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.packages import get_package_versions_async
@@ -44,7 +45,7 @@ async def resolve_plugin_settings(plugin_id: PluginCompositeId) -> PluginSetting
     if plugin_id in store_detail:
         store_entry, _ = store_detail[plugin_id]
         return PluginSettings(pip_source=store_entry.pip_source, module_name=store_entry.module_name)
-    plugin_id_str = PluginCompositeId.to_str(plugin_id)
+    plugin_id_str = plugin_id_to_str(plugin_id)
     db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_str))
     if db_state is not None:
         return db_state.to_settings()
@@ -66,7 +67,7 @@ async def get_template_examples(plugin_id: PluginCompositeId, display_name: str)
 
     Raises PluginNotLoaded, TemplateNotFound, or TemplateExcluded.
     """
-    plugin_id_str = PluginCompositeId.to_str(plugin_id)
+    plugin_id_str = plugin_id_to_str(plugin_id)
     plugin = PluginManager.plugins.get(plugin_id)
     if plugin is None:
         raise PluginNotLoaded(f"Plugin {plugin_id_str!r} not loaded")

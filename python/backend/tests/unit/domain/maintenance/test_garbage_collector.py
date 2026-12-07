@@ -25,7 +25,7 @@ from forecastbox.domain.blueprint.db import BlueprintStorageSummary
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
 from forecastbox.routes.admin import trigger_cleanup_endpoint
 from forecastbox.schemata.jobs import Base
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 
 
 @pytest.fixture
@@ -61,10 +61,10 @@ def test_summarize_empty(mem_session_maker: sessionmaker[Session]) -> None:
 
 
 def test_summarize_counts(mem_session_maker: sessionmaker[Session]) -> None:
-    auth = AuthContext(user_id="u", is_admin=True)
-    bid, _ = blueprint_db.upsert_blueprint(auth_context=auth, source="user_defined", created_by="u", display_name="a")
-    blueprint_db.upsert_blueprint(auth_context=auth, blueprint_id=bid, source="user_defined", created_by="u", display_name="a")
-    bid2, v2 = blueprint_db.upsert_blueprint(auth_context=auth, source="user_defined", created_by="u", display_name="b")
+    auth = AuthContext(user_id=UserId("u"), is_admin=True)
+    bid, _ = blueprint_db.upsert_blueprint(auth_context=auth, source="user_defined", created_by=UserId("u"), display_name="a")
+    blueprint_db.upsert_blueprint(auth_context=auth, blueprint_id=bid, source="user_defined", created_by=UserId("u"), display_name="a")
+    bid2, v2 = blueprint_db.upsert_blueprint(auth_context=auth, source="user_defined", created_by=UserId("u"), display_name="b")
     blueprint_db.soft_delete_blueprint(bid2, expected_version=v2, auth_context=auth)
     assert blueprint_db.summarize_blueprint_storage() == BlueprintStorageSummary(4, 1, 2)
 

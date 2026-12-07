@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from cascade.controller.report import JobId
 from cascade.low.exceptions import CascadeInternalError
 
 import forecastbox.domain.run.cascade as run_cascade
@@ -221,7 +222,7 @@ def test_retrieve_output_bytes_raises_on_gateway_error(monkeypatch: pytest.Monke
     monkeypatch.setattr(run_cascade, "request_response", lambda *a, **k: SimpleNamespace(error="nope"))
     monkeypatch.setattr(run_cascade, "get_gateway_url", lambda: "tcp://gw")
     with pytest.raises(RunOutputRetrievalFailed, match="nope"):
-        run_cascade.retrieve_output_bytes("job", DatasetId(task=TaskId("t"), output="0"))
+        run_cascade.retrieve_output_bytes(JobId("job"), DatasetId(task=TaskId("t"), output="0"))
 
 
 def test_retrieve_output_bytes_raises_on_non_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -235,4 +236,4 @@ def test_retrieve_output_bytes_raises_on_non_bytes(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(run_cascade, "get_gateway_url", lambda: "tcp://gw")
     monkeypatch.setattr(run_cascade.api, "decoded_result", lambda *a, **k: "str", raising=False)
     with pytest.raises(RunOutputRetrievalFailed, match="expected bytes"):
-        run_cascade.retrieve_output_bytes("job", DatasetId(task=TaskId("t"), output="0"))
+        run_cascade.retrieve_output_bytes(JobId("job"), DatasetId(task=TaskId("t"), output="0"))

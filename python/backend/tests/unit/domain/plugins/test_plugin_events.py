@@ -16,8 +16,9 @@ from forecastbox.domain.plugin.events import (
     PluginUnloadedEvent,
     PluginUpdatedEvent,
 )
+from forecastbox.domain.plugin.types import PluginCompositeIdStr
 
-_PLUGIN_ID = "store/plugin"
+_PLUGIN_ID = PluginCompositeIdStr("store/plugin")
 
 
 def test_plugin_installed_event_notification() -> None:

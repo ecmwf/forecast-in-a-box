@@ -57,6 +57,7 @@ from forecastbox.domain.plugin.loading import uninstall_plugin_sync, unload_sing
 from forecastbox.domain.plugin.notifications import notify_failure, notify_success
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.state import PluginManager, finish_ok, finish_with_error, release_reservation, reserve_operation
+from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.utility.concurrency.manager import SubmissionRejected, TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools
 
@@ -149,7 +150,7 @@ async def submit_update_single(
     otherwise, if the plugin is already present in ``PluginManager.plugins`` it is reported
     as an update, and if not, as a fresh install.
     """
-    plugin_id_str = PluginCompositeId.to_str(pluginId)
+    plugin_id_str = plugin_id_to_str(pluginId)
     if settings is None:
         db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_str))
         if db_state is None:
@@ -185,7 +186,7 @@ async def submit_unload_single(pluginId: PluginCompositeId) -> None:
     if not result.accepted:
         raise PluginManagerBusy(result.reason)
     trigger = f"Unload of plugin {pluginId}"
-    on_success = PluginUnloadedEvent(plugin_id=PluginCompositeId.to_str(pluginId))
+    on_success = PluginUnloadedEvent(plugin_id=plugin_id_to_str(pluginId))
     try:
         execution_manager.submit_monitored(
             ConcurrentPools.PluginManagement,
@@ -201,14 +202,14 @@ async def submit_uninstall_single(pluginId: PluginCompositeId) -> None:
     """Reserve and submit an uninstall operation. Raises ``PluginNotFound`` for a plugin without persisted state
     and ``PluginManagerBusy`` if the slot cannot be reserved."""
     logger.debug(f"about to uninstall {pluginId=}")
-    db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, PluginCompositeId.to_str(pluginId)))
+    db_state = await execution_manager.await_jobs_db("plugin.state.get", partial(get_plugin_state, plugin_id_to_str(pluginId)))
     if db_state is None:
         raise PluginNotFound(f"plugin {pluginId} not installed")
     result = reserve_operation(refuse_on_error=False)
     if not result.accepted:
         raise PluginManagerBusy(result.reason)
     trigger = f"Uninstall of plugin {pluginId}"
-    on_success = PluginUninstalledEvent(plugin_id=PluginCompositeId.to_str(pluginId))
+    on_success = PluginUninstalledEvent(plugin_id=plugin_id_to_str(pluginId))
     try:
         execution_manager.submit_monitored(
             ConcurrentPools.PluginManagement,

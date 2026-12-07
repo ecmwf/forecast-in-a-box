@@ -35,6 +35,7 @@ from forecastbox.domain.plugin.notifications import notify_failure
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.state import publish_bulk_snapshot, publish_single_snapshot, publish_unloaded
 from forecastbox.domain.plugin.template_hooks import get_template_hooks
+from forecastbox.domain.plugin.types import plugin_id_to_str
 from forecastbox.utility.packages import try_import, try_version
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,7 @@ logger = logging.getLogger(__name__)
 def _request_template_ingest(plugin_id: PluginCompositeId) -> str | None:
     """Run the registered template ingestion hook; on failure notify clients and
     return the error text, otherwise return None."""
-    plugin_id_str = PluginCompositeId.to_str(plugin_id)
+    plugin_id_str = plugin_id_to_str(plugin_id)
     try:
         get_template_hooks().on_changed(plugin_id)
     except Exception as e:
@@ -219,7 +220,7 @@ def load_plugins() -> None:
 
 def update_single(pluginId: PluginCompositeId, pluginSettings: PluginSettings, install: bool, version: Version | None) -> None:
     """Install (if requested), import/reload, and publish one plugin."""
-    plugin_id_str = PluginCompositeId.to_str(pluginId)
+    plugin_id_str = plugin_id_to_str(pluginId)
     db_state = get_plugin_state(plugin_id_str)
     if db_state is not None and not db_state.enabled:
         logger.info(f"skipping disabled plugin {pluginId} in update_single")
@@ -306,4 +307,4 @@ def uninstall_plugin_sync(plugin_id: PluginCompositeId) -> None:
     installed beforehand.
     """
     unload_single(plugin_id)
-    delete_plugin_state(plugin_id=PluginCompositeId.to_str(plugin_id))
+    delete_plugin_state(plugin_id=plugin_id_to_str(plugin_id))

@@ -18,8 +18,9 @@ from sqlalchemy.pool import StaticPool
 
 import forecastbox.domain.blueprint.db as blueprint_db
 import forecastbox.schemata.jobs as _jobs_module
+from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.schemata.jobs import Base
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 
 
 @pytest.fixture
@@ -39,21 +40,21 @@ def mem_session_maker(monkeypatch: pytest.MonkeyPatch) -> Generator[sessionmaker
 
 def test_soft_delete_plugin_template_marks_matching_rows(mem_session_maker: sessionmaker[Session]) -> None:
     """soft_delete_plugin_template marks all matching (created_by, display_name) rows as deleted."""
-    auth = AuthContext(user_id="store:plugin", is_admin=True)
+    auth = AuthContext(user_id=UserId("store:plugin"), is_admin=True)
     blueprint_db.upsert_blueprint(
         auth_context=auth,
         source="plugin_template",
-        created_by="store:plugin",
+        created_by=PluginCompositeIdStr("store:plugin"),
         display_name="myTemplate",
         display_description="desc",
     )
 
-    rows_before = blueprint_db.find_plugin_template_id(created_by="store:plugin", display_name="myTemplate")
+    rows_before = blueprint_db.find_plugin_template_id(created_by=PluginCompositeIdStr("store:plugin"), display_name="myTemplate")
     assert rows_before is not None
 
-    blueprint_db.soft_delete_plugin_template(created_by="store:plugin", display_name="myTemplate")
+    blueprint_db.soft_delete_plugin_template(created_by=PluginCompositeIdStr("store:plugin"), display_name="myTemplate")
 
-    rows_after = blueprint_db.find_plugin_template_id(created_by="store:plugin", display_name="myTemplate")
+    rows_after = blueprint_db.find_plugin_template_id(created_by=PluginCompositeIdStr("store:plugin"), display_name="myTemplate")
     assert rows_after is None, "After soft-delete the row should not be visible"
 
 
@@ -61,24 +62,24 @@ def test_soft_delete_plugin_template_does_not_affect_other_plugins(
     mem_session_maker: sessionmaker[Session],
 ) -> None:
     """soft_delete_plugin_template only touches rows owned by the specified plugin."""
-    auth_a = AuthContext(user_id="storeA:plugin", is_admin=True)
-    auth_b = AuthContext(user_id="storeB:plugin", is_admin=True)
+    auth_a = AuthContext(user_id=UserId("storeA:plugin"), is_admin=True)
+    auth_b = AuthContext(user_id=UserId("storeB:plugin"), is_admin=True)
     blueprint_db.upsert_blueprint(
         auth_context=auth_a,
         source="plugin_template",
-        created_by="storeA:plugin",
+        created_by=PluginCompositeIdStr("storeA:plugin"),
         display_name="shared",
         display_description="from A",
     )
     blueprint_db.upsert_blueprint(
         auth_context=auth_b,
         source="plugin_template",
-        created_by="storeB:plugin",
+        created_by=PluginCompositeIdStr("storeB:plugin"),
         display_name="shared",
         display_description="from B",
     )
 
-    blueprint_db.soft_delete_plugin_template(created_by="storeA:plugin", display_name="shared")
+    blueprint_db.soft_delete_plugin_template(created_by=PluginCompositeIdStr("storeA:plugin"), display_name="shared")
 
-    assert blueprint_db.find_plugin_template_id(created_by="storeA:plugin", display_name="shared") is None
-    assert blueprint_db.find_plugin_template_id(created_by="storeB:plugin", display_name="shared") is not None
+    assert blueprint_db.find_plugin_template_id(created_by=PluginCompositeIdStr("storeA:plugin"), display_name="shared") is None
+    assert blueprint_db.find_plugin_template_id(created_by=PluginCompositeIdStr("storeB:plugin"), display_name="shared") is not None

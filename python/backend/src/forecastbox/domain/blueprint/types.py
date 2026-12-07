@@ -9,4 +9,10 @@
 
 import typing
 
+from forecastbox.domain.plugin.types import PluginCompositeIdStr
+from forecastbox.utility.auth import UserId
+
 BlueprintId = typing.NewType("BlueprintId", str)
+
+ActorId = UserId | PluginCompositeIdStr
+"""Owner of a blueprint: either a user, or a plugin which provides the blueprint as a template."""

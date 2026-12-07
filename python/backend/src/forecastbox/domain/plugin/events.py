@@ -12,6 +12,7 @@
 from dataclasses import dataclass
 
 from forecastbox.domain.notification.models import ClientNotification
+from forecastbox.domain.plugin.types import PluginCompositeIdStr
 from forecastbox.utility.config import ROUTE_PREFIX
 
 
@@ -42,7 +43,7 @@ class PluginInstalledEvent:
     """Emitted once a plugin has been installed and loaded successfully for the first time,
     corresponding to the ``POST /api/v1/plugin/install`` route."""
 
-    plugin_id: str
+    plugin_id: PluginCompositeIdStr
 
     def as_client_notification(self) -> ClientNotification:
         return ClientNotification(
@@ -60,7 +61,7 @@ class PluginUpdatedEvent:
     """Emitted once an already-installed plugin has been updated (pip re-install plus reload)
     successfully, corresponding to the ``POST /api/v1/plugin/update`` route."""
 
-    plugin_id: str
+    plugin_id: PluginCompositeIdStr
 
     def as_client_notification(self) -> ClientNotification:
         return ClientNotification(
@@ -79,7 +80,7 @@ class PluginSettingsAppliedEvent:
     plugin reloaded/re-ingested successfully, corresponding to the ``POST /api/v1/plugin/settings``
     route when the plugin stays enabled."""
 
-    plugin_id: str
+    plugin_id: PluginCompositeIdStr
 
     def as_client_notification(self) -> ClientNotification:
         return ClientNotification(
@@ -97,7 +98,7 @@ class PluginUnloadedEvent:
     """Emitted once a plugin has been disabled/unloaded successfully, corresponding to the
     ``POST /api/v1/plugin/settings`` route when ``isEnabled`` is set to ``False``."""
 
-    plugin_id: str
+    plugin_id: PluginCompositeIdStr
 
     def as_client_notification(self) -> ClientNotification:
         return ClientNotification(
@@ -115,7 +116,7 @@ class PluginUninstalledEvent:
     """Emitted once a plugin has been uninstalled successfully, corresponding to the
     ``POST /api/v1/plugin/uninstall`` route."""
 
-    plugin_id: str
+    plugin_id: PluginCompositeIdStr
 
     def as_client_notification(self) -> ClientNotification:
         return ClientNotification(
