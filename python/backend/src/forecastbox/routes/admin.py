@@ -15,7 +15,6 @@ Contains many varied utility routes related to user management, releases, versio
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
 from functools import partial
 from typing import Literal, TypeVar
 
@@ -194,14 +193,13 @@ async def get_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_us
     return UserRead.model_validate(user, from_attributes=True)
 
 
-@router.delete("/users/{user_id}", response_class=HTMLResponse)
-async def delete_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_user)) -> HTMLResponse:
+@router.delete("/users/{user_id}")
+async def delete_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_user)) -> None:
     """Delete a user by ID"""
     await delete_user_by_id(user_id)
     # NOTE is there a way to get number of affected rows from the result? Except for running two selects...
     # if not user:
     #    raise HTTPException(status_code=404, detail="User not found")
-    return HTMLResponse(content="User deleted successfully", status_code=200)
 
 
 @router.put("/users/{user_id}", response_model=UserRead)
@@ -217,19 +215,22 @@ async def update_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead | N
     return UserRead.model_validate(user, from_attributes=True)
 
 
-@router.patch("/users/{user_id}", response_class=HTMLResponse)
-async def patch_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead = Depends(get_admin_user)) -> HTMLResponse:
+@router.patch("/users/{user_id}", response_model=UserRead)
+async def patch_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead = Depends(get_admin_user)) -> UserRead:
     """Patch a user by ID. Only the fields of `UserUpdate` that are set are applied."""
     update_dict = user_data.model_dump(exclude_unset=True, exclude_none=True)
     if "password" in update_dict:
         raise HTTPException(status_code=404, detail="Password update not supported")
     if update_dict:
         await patch_user_by_id(user_id, update_dict)
-    return HTMLResponse(content="User updated successfully", status_code=200)
+    # NOTE little dirty, ideally would be returned within the db session
+    user = await get_user_by_id(user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return UserRead.model_validate(user, from_attributes=True)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
-class ConfigResponse:
+class ConfigResponse(FiabBaseModel, frozen=True):
     language_iso639_1: str
     authType: Literal["anonymous", "authenticated"]
     loginEndpoint: str | None  # is None <=> authType is anonymous

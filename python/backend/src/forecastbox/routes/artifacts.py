@@ -13,6 +13,7 @@ Artifacts routes — /artifacts/*. Corresponds to the `domain.artifact` domain.
 Contains CRUD routes for artifacts (models): list, get, download (which is effectively a create), delete.
 """
 
+from enum import Enum
 from functools import partial
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,8 +24,31 @@ from forecastbox.domain.artifact.manager import delete_model, get_model_details,
 from forecastbox.domain.auth.users import UserRead, get_admin_user
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ROUTE_PREFIX, ConcurrentPools
+from forecastbox.utility.pydantic import FiabBaseModel
 
 PREFIX = f"{ROUTE_PREFIX}/artifacts"
+
+
+class DownloadStatus(str, Enum):
+    available = "available"
+    submitted = "download submitted"
+    in_progress = "download in progress"
+
+
+class DownloadModelResponse(FiabBaseModel):
+    status: DownloadStatus
+    progress: int
+    composite_id: str
+
+
+class DeleteStatus(str, Enum):
+    deleted = "deleted"
+
+
+class DeleteModelResponse(FiabBaseModel):
+    status: DeleteStatus
+    composite_id: str
+
 
 router = APIRouter(
     tags=["artifacts"],
@@ -58,22 +82,22 @@ async def download_model_endpoint(
     composite_id: CompositeArtifactId,
     retry: bool = False,
     admin: UserRead | None = Depends(get_admin_user),
-) -> dict[str, str | int]:
+) -> DownloadModelResponse:
     """Submit a download request for a specific ML model or get status of ongoing download."""
     result = submit_artifact_download(composite_id, retry=retry)
     if result.t is not None:
         if result.t == 100:
-            return {"status": "available", "progress": 100, "composite_id": str(composite_id)}
+            return DownloadModelResponse(status=DownloadStatus.available, progress=100, composite_id=str(composite_id))
         elif result.t == 0:
-            return {"status": "download submitted", "progress": 0, "composite_id": str(composite_id)}
+            return DownloadModelResponse(status=DownloadStatus.submitted, progress=0, composite_id=str(composite_id))
         else:
-            return {"status": "download in progress", "progress": result.t, "composite_id": str(composite_id)}
+            return DownloadModelResponse(status=DownloadStatus.in_progress, progress=result.t, composite_id=str(composite_id))
     else:
         raise HTTPException(status_code=400, detail=result.e)
 
 
 @router.post("/delete_model")
-async def delete_model_endpoint(composite_id: CompositeArtifactId, admin: UserRead | None = Depends(get_admin_user)) -> dict[str, str]:
+async def delete_model_endpoint(composite_id: CompositeArtifactId, admin: UserRead | None = Depends(get_admin_user)) -> DeleteModelResponse:
     """Delete a locally available ML model."""
     try:
         result = await execution_manager.awaitable_submit(
@@ -87,6 +111,6 @@ async def delete_model_endpoint(composite_id: CompositeArtifactId, admin: UserRe
     except ArtifactNotFound:
         raise HTTPException(status_code=404, detail=f"Model {composite_id} not found")
     if result.t is not None:
-        return {"status": "deleted", "composite_id": str(composite_id)}
+        return DeleteModelResponse(status=DeleteStatus.deleted, composite_id=str(composite_id))
     else:
         raise HTTPException(status_code=400, detail=result.e)

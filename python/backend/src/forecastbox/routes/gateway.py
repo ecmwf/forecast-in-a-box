@@ -14,7 +14,7 @@ Gateway operations routes — /gateway/*. Corresponds to operational functions i
 All routes are purely operational, no ids -- gateway start, status, kill.
 """
 
-from functools import partial
+from enum import Enum
 
 from fastapi import APIRouter, HTTPException
 
@@ -31,6 +31,15 @@ from forecastbox.utility.config import ROUTE_PREFIX, ConcurrentPools, UnmanagedG
 
 PREFIX = f"{ROUTE_PREFIX}/gateway"
 
+
+class GatewayStartResult(str, Enum):
+    started = "started"
+
+
+class GatewayKillResult(str, Enum):
+    stopping = "stopping"
+
+
 router = APIRouter(
     tags=["gateway"],
     responses={404: {"description": "Not found"}},
@@ -38,19 +47,20 @@ router = APIRouter(
 
 
 @router.post("/start")
-async def start_gateway() -> str:
+async def start_gateway() -> GatewayStartResult:
     if isinstance(config.cascade.gateway, UnmanagedGateway):
         raise HTTPException(400, "This instance does not manage the gateway")
     try:
         await execution_manager.awaitable_submit(ConcurrentPools.General, TaskName("gateway.start"), launch_gateway)
     except GatewayAlreadyRunning:
         raise HTTPException(400, "Process already running.")
-    return "started"
+    return GatewayStartResult.started
 
 
 @router.get("/status")
 async def get_status() -> str:
     """Get the status of the Cascade Gateway process."""
+    # NOTE this cannot be an enum because the values include dynamic ones ("exited with <code>", "error: <detail>")
     if isinstance(config.cascade.gateway, UnmanagedGateway):
         return "not managed"
     try:
@@ -62,7 +72,7 @@ async def get_status() -> str:
 
 
 @router.post("/kill")
-async def kill_gateway() -> str:
+async def kill_gateway() -> GatewayKillResult:
     """Request the gateway to be stopped. The stop happens in the background and reports its outcome through a notification."""
     if isinstance(config.cascade.gateway, UnmanagedGateway):
         raise HTTPException(400, "This instance does not manage the gateway")
@@ -74,4 +84,4 @@ async def kill_gateway() -> str:
         raise HTTPException(409, "Gateway stop already in progress")
     except SubmissionRejected as e:
         raise HTTPException(503, f"Gateway stop could not be enqueued: {e}")
-    return "stopping"
+    return GatewayKillResult.stopping

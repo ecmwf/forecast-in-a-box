@@ -10,7 +10,6 @@
 """Root status route — contains /status of the backend, not related to any domain entities"""
 
 import logging
-from dataclasses import dataclass
 
 import httpx
 from cascade.gateway import api, client
@@ -22,6 +21,7 @@ from forecastbox.domain.plugin.status import status_brief
 from forecastbox.utility.concurrency.manager import ExecutionStatus, SubmissionRejected, TaskName, execution_manager
 from forecastbox.utility.config import ROUTE_PREFIX, ConcurrentPools, config
 from forecastbox.utility.http_pools import HttpProfile, get_async
+from forecastbox.utility.pydantic import FiabBaseModel
 
 PREFIX = f"{ROUTE_PREFIX}/status"
 
@@ -30,8 +30,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["status"])
 
 
-@dataclass(frozen=True, eq=True, slots=True)
-class StatusResponse:
+class StatusResponse(FiabBaseModel, frozen=True):
     api: str
     cascade: str
     ecmwf: str
