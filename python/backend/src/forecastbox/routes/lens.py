@@ -22,6 +22,7 @@ time.
 import json
 import logging
 import pathlib
+from enum import Enum
 from functools import partial
 from typing import TYPE_CHECKING, Annotated, Any, Self, cast, get_args
 
@@ -109,6 +110,10 @@ class LensInstanceDetailResponse(FiabBaseModel):
         )
 
 
+class LensStopResult(str, Enum):
+    ok = "ok"
+
+
 class SupportedLensDetail(FiabBaseModel):
     name: str
     route: str
@@ -152,7 +157,7 @@ async def get_lens_status(
 
 
 @router.delete("/stop")
-async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext = Depends(get_auth_context)) -> str:
+async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext = Depends(get_auth_context)) -> LensStopResult:
     """Stop and remove a lens instance."""
     try:
         await execution_manager.awaitable_submit(ConcurrentPools.General, TaskName("lens.stop"), partial(stop_instance, lens_instance_id))
@@ -160,7 +165,7 @@ async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext 
         raise HTTPException(status_code=404, detail=f"Lens instance {lens_instance_id!r} not found")
     except LensManagerBusy:
         raise HTTPException(status_code=503, detail="Lens manager is busy")
-    return "ok"
+    return LensStopResult.ok
 
 
 @router.get("/list")

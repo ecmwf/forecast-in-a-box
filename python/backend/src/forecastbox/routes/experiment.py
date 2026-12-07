@@ -18,7 +18,7 @@ Contains three categories of routes:
 
 import datetime as dt
 import logging
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends
 from fastapi.exceptions import HTTPException
@@ -131,10 +131,13 @@ class ExperimentDeleteRequest(FiabBaseModel):
     version: int
 
 
+ExperimentRunStatus = Literal["submitted", "preparing", "running", "stopping", "stopped", "completed", "failed", "unknown"]
+
+
 class ExperimentRunDetail(FiabBaseModel):
     run_id: RunId
     attempt_count: int
-    status: str
+    status: ExperimentRunStatus
     created_at: str
     updated_at: str
     experiment_context: str | None
@@ -308,7 +311,7 @@ async def list_experiment_runs(
         ExperimentRunDetail(
             run_id=RunId(str(ex.run_id)),
             attempt_count=ex.attempt_count,
-            status=cast(str, ex.status),
+            status=ex.status,
             created_at=value_dt2str(ex.created_at),
             updated_at=value_dt2str(ex.updated_at),
             experiment_context=ex.experiment_context,
@@ -324,6 +327,7 @@ async def get_next_experiment_run(
     auth_context: AuthContext = Depends(get_auth_context),
 ) -> str:
     """Return the next scheduled run time, or 'not scheduled currently'."""
+    # NOTE this cannot be an enum because the value is either a timestamp or the sentinel
     try:
         return await service.get_next_run(auth_context, spec.experiment_id)
     except ExperimentNotFound as e:
