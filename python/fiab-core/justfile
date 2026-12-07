@@ -53,13 +53,13 @@ pluginPerf baseline="":
         dist=$(basename "$plugin_dir")
         module=${dist//-/_}
         echo "running perf suite for $dist" >&2
-        uv run --isolated --script --with-editable "$plugin_dir" \
+        uv run --script --with-editable "$plugin_dir" \
             {{perfScripts}}/performanceSuite/pluginPerf.py "$perf_dir" --module "$module" --artifacts "$artifacts" --label "$dist" > "$tmp/current.tsv"
         if [ -z "{{baseline}}" ]; then
             cat "$tmp/current.tsv"
         else
             echo "running baseline perf suite for $dist=={{baseline}}" >&2
-            uv run --isolated --script --with "$dist=={{baseline}}" \
+            uv run --script --with "$dist=={{baseline}}" \
                 {{perfScripts}}/performanceSuite/pluginPerf.py "$perf_dir" --module "$module" --artifacts "$artifacts" --label "$dist" > "$tmp/baseline.tsv"
             join -t $'\t' -a 1 -e '-' -o auto <(sort -t $'\t' -k1,1 "$tmp/current.tsv") <(sort -t $'\t' -k1,1 "$tmp/baseline.tsv")
         fi
