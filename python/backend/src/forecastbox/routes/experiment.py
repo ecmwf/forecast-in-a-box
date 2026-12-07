@@ -18,7 +18,7 @@ Contains three categories of routes:
 
 import datetime as dt
 import logging
-from typing import Annotated, Literal, cast
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends
 from fastapi.exceptions import HTTPException
@@ -41,6 +41,7 @@ from forecastbox.domain.experiment.exceptions import (
 )
 from forecastbox.domain.experiment.scheduling.runtime import restart_scheduler as restart_scheduler_sync
 from forecastbox.domain.run.types import ExperimentDefinitionId, RunId
+from forecastbox.routes.run import RunDetailStatus
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ROUTE_PREFIX, ConcurrentPools
@@ -131,13 +132,10 @@ class ExperimentDeleteRequest(FiabBaseModel):
     version: int
 
 
-ExperimentRunStatus = Literal["submitted", "preparing", "running", "stopping", "stopped", "completed", "failed", "unknown"]
-
-
 class ExperimentRunDetail(FiabBaseModel):
     run_id: RunId
     attempt_count: int
-    status: ExperimentRunStatus
+    status: RunDetailStatus
     created_at: str
     updated_at: str
     experiment_context: str | None
