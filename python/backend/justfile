@@ -57,4 +57,7 @@ pluginPerf baseline="":
 # Runs in the regular venv. Extra args are passed on, eg `--profiler cprofile` (gives call counts), `--warmup`, `--out-dir`.
 # Results are written to profiles/ and their paths printed.
 pluginProf target *args:
-    PYTHONPATH={{perfScripts}} uv run python -m performanceSuite.pluginProf {{target}} --packages-dir .. --artifacts {{perfArtifacts}} {{args}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    plugin="{{target}}"; plugin="${plugin%%/*}"
+    PYTHONPATH={{perfScripts}} uv run --with-editable "../$plugin" python -m performanceSuite.pluginProf {{target}} --packages-dir .. --artifacts {{perfArtifacts}} {{args}}

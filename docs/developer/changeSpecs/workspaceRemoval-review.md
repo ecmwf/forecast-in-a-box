@@ -22,31 +22,6 @@ relevant commands, except where marked "not run".
 Overall fine: `just val` (root and per package), `just test`, and `just dev` work. Every package gets its own venv, which
 sync on first use, and the editable `fiab-core` source means local changes to `fiab-core` are picked up everywhere.
 
-### 1.1 `python/backend/tests/adhoc/README.md`: the "directly" command does not work
-
-`uv run python python/backend/tests/adhoc/run_scenarios.py` is meant to be run from the repository root. There is no
-`pyproject.toml` at the root, so uv does not find the backend project, and `forecastbox` cannot be imported
-(`ModuleNotFoundError`). On `main` this worked because of `--project python/workspace`. Fix: `uv run --project python/backend python python/backend/tests/adhoc/run_scenarios.py`,
-or `cd python/backend && uv run python tests/adhoc/run_scenarios.py`. The `just val` route in that README still works.
-
-### 1.2 `just pluginProf` in `python/backend` fails for plugins that are not installed in the backend venv
-
-The recipe runs `uv run python -m performanceSuite.pluginProf ...` in the backend venv, and the tool requires that the plugin
-"is importable in the current environment". The workspace venv used to contain `fiab-plugin-ecmwf` and `fiab-plugin-test`. The
-backend venv does not, unless they were installed through the plugin API by `just dev` or by the integration tests (only
-`fiab-plugin-test`). Example: `just pluginProf fiab-plugin-ecmwf/ifsOperational2select2mapAndGrib/source/validate` fails with
-`ModuleNotFoundError: No module named 'fiab_plugin_ecmwf'`.
-
-Simple fix (verified to work): add the plugin as an overlay, for example
-```just
-pluginProf target *args:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    plugin="{{target}}"; plugin="${plugin%%/*}"
-    PYTHONPATH={{perfScripts}} uv run --with-editable "../$plugin" python -m performanceSuite.pluginProf {{target}} --packages-dir .. --artifacts {{perfArtifacts}} {{args}}
-```
-(`pluginPerf` is not affected, it already uses `--isolated --with-editable`.)
-
 ### 1.3 `deployment/v2/Dockerfile-dev` (`just buildDev`) is broken
 
 It still `COPY`s `python/workspace/pyproject.toml` and `python/workspace/uv.lock`, runs `uv sync` in `python/workspace`, and sets
