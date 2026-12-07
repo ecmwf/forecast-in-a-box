@@ -418,19 +418,69 @@ Expected magnitude with defaults: about 28 files per 1x8 job, so `max_file_count
 # Open Questions, Trade Offs, Unknowns, Potential Issues
 
 * **Default root: `/tmp/fiabLogs` vs `<fiab_home>/logs`.** You suggested `/tmp/fiabLogs`. I propose `fiab_home / "logs"` (ie `~/.fiab/logs`, or `$FIAB_ROOT/logs`): (a) a shared `/tmp/fiabLogs` created by one OS user blocks other users' backends from starting (FileHandler permission error); (b) backends with different `FIAB_ROOT` (parallel integration tests, multiple installs) would share and rotate each other's files; (c) `/tmp` is often tmpfs or cleaned by `systemd-tmpfiles`, defeating "persistent"; (d) in Docker, `fiab_home` is the persisted volume. Downside: logs now consume space in the user's home, and the location is less discoverable than `/tmp`. Which do you want?
+
+Response: ok, lets go with .fiab/logs. Either way, make sure you check for the location existing and being writable -- a good place for that is the runtime validation of the config object
+
 * **Flat directory vs per-session subdirectories.** You asked for one flat directory; I followed that and encode the session in the file name. An equally valid alternative is `<root>/<sid>/...` (today's layout, just under a fixed root): simpler rotation (delete whole dirs) and simpler names, but the count limit then needs to recurse and the job->session lookup needs a glob over subdirectories. Is flat a hard requirement?
+
+Response: actually subdirectory per job sounds like a good idea, would that work? Subdirectory per backend launch is undesired -- the `/logs` for jobId X would be complicated, we would need to first search which session owned X. And subdirectory per gateway session would also be odd -- we will need to later generalize for long lived unmanaged gateways (but dont worry about that now). The name of the dir would be (jobCreationTime)-(jobId)-(backendId). The log deletion can operate on dirs (time-based rotation deletes the dir based on it, count-based deletion would not operate on files but top level entities, ie, backend logs, lens directories (ie lens would also become directories keyed by lens id + backend id), job directories; not on individual file counts. This assumes no directory has unbound file count -- but that is our case.
+
 * **Prefixing cascade files via `path_base`.** Job/gateway files get `<sid>.<gwid>.` on disk, which is what makes the lookup exact. Anyone grepping the disk for `job_<id>*` must now use `*job_<id>*`. Acceptable?
+
+Response: in general acceptable, but I dont think we should put the gateway id into the job name, backend id would be sufficient. We should instead utilize gateway id from the db (currently we have gateway proc there, but I think we should refactor that into gateway id -- investigate that, the proc has always been quite dubious). 
+
 * **Count limit unit.** 1024 files is about 35 jobs of 1 host x 8 workers (28 files each), fewer with more workers. Options: raise the default (eg 10000), count jobs/groups instead of files, or add a byte-size limit (`max_total_bytes`) which is what actually protects the disk. Preference?
+
+Response: since the limit would now apply not to files but to directories we should be fine with 1024
+
 * **Unbounded current backend log.** A long-running operational backend writes one ever-growing file that rotation never deletes (it is the current session) and that the bundle ships whole (the frontend refuses > 100 MiB per file). Options: size/time-based rotation of the backend file itself (`RotatingFileHandler` -> extra `.N` suffix in the naming scheme), or slicing the backend log in the bundle to a time window around the run. In scope now or follow-up?
+
+Response: to be addressed later, ignore completely for now
+
 * **Which backend sessions to bundle.** Plan includes current + submission session + session active at `updated_at`. The third is beyond your list; it helps when a run outlived a backend restart but may add one more large file. Keep it?
+
+Response: only current + submission for now
+
 * **Lens logs in the bundle.** Today all lens logs of the (only) session are shipped; lens instances are not tied to runs. Plan ships only the current session's lens logs. Alternatively ship none, or wait for lens files to be keyed by run (the existing TODO). Preference?
+
+Response: discovery via backend -- for each backend that is included in the bundle, include all lenses that are tied to that backend's id
+
 * **Legacy directories.** Old `fiabLogs-*` temp dirs and per-run subdirectories inside a legacy `cascade_logging_base` are never touched by rotation. Should rotation also clean those (one-off, by name pattern and age), or leave them to the OS / admin?
+
+Response: dont worry about legacy, simply assume that every deployment would start in a clean state
+
 * **Legacy `cascade_logging_base` fallback for the local root.** Plan honours it when `backend.logs.directory` is unset and the gateway is local. Alternatively ignore it for local logging entirely (simpler, but admins who set it would see their logs move). Which?
+
+Response: backend.logs.directory must resolve to some value, to be enforced by runtime validate of that config. No need for any fallabck
+
 * **Rotation grace period.** Hard-coded 1h protection for recently modified groups of other sessions. Should it be configurable, or is a constant fine?
+
+Response: Hard-coded 1h is ok
+
 * **Rotation at startup.** Plan runs a pass immediately when the thread starts (unlike the GC prototype). A large backlog on first start after upgrade could mean thousands of unlinks at startup; it runs in its own thread, so it does not block startup, but it does add IO. OK?
+
+Response: make it similar to the GC prototype, I want the first run to be delayed (say, by 20 minutes, hardcoded), then every 6 hours
+
 * **Admin trigger route.** Plan adds `POST /admin/logs/rotate`. Needed, or is the periodic thread enough? Should rotation status be exposed beyond the generic `/status` concurrency section?
+
+Response: yes, good idea to include the endpoint, that way we will be able to verify via integration tests (for similar reason the gc prototype exposes an endpoint too I believe). No need for any involved rotation status exposure
+
 * **Remote gateway logs.** Still not bundled (they live on the remote host). Out of scope for now, or should we at least fetch the remote gateway's `gwstdouterr` via the tunnel?
+
+Response: out of scope now
+
 * **Runtime change of `backend.logs.directory`.** Plan applies it only at next backend start (snapshot). It is visible and editable in the admin settings UI; should it be hidden from `ExposedSettings` to avoid confusion, or documented as restart-required?
+
+Response: actually, we should first handle the admin route which is overall unfortunate. Do it as follows: the admin route changes the settings on disk but not on live backend. And leave there a "# TODO restart the backend automatically"
+
 * **Integration test for restart persistence.** The pytest integration fixture is session-scoped; a real "restart the backend and fetch old logs" test either needs a dedicated fixture or belongs in the `tests/runner` scenario suite (which can restart via `BackendSupervisor`). Where do you want it?
+
+Response: the tests/runner is not ready yet for this. It should go to tests/integration, in a similar manner like the GC prototype is done. We can do it as follows: the integration scenario would run a job, fetch its logs bundle, then run the logrotation, and ensure the /logs result is empty. You can start globally the backend with the entity count 0 to ensure it would always be deleted. Leave there a `# TODO very fragile and affecting others -- pay exclusive care and attention when migratitng to tests/runner` at that integration tests' beginning.
+
 * **Unifying backend vs cascade logging dict.** The backend uses `cascade.executor.config.logging_config`, cascade processes use `cascade.deployment.logging.defaults` (slightly different logger levels). Fold into this change or leave?
+
+Response: leave
+
 * **Multi-host local-gateway infra.** Remote executors write to the same absolute root path on their own hosts; unchanged from today, but with a fixed root it now makes sense to document "pre-create on all hosts or use a shared FS". Worth addressing?
+
+Response: leave
