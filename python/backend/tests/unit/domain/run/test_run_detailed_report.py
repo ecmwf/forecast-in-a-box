@@ -16,7 +16,7 @@ from forecastbox.domain.run.exceptions import CompilationDetailNotFound
 from forecastbox.domain.run.service import RunDetail
 from forecastbox.domain.run.types import RunId
 from forecastbox.routes.run import RunLookup, get_run, list_runs
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.pagination import PaginationSpec
 
 
@@ -184,10 +184,10 @@ async def test_get_run_asks_for_detailed_report_while_list_runs_does_not() -> No
         patch("forecastbox.routes.run.db.count_runs", new=AsyncMock(return_value=1)),
         patch("forecastbox.routes.run.db.list_runs", new=AsyncMock(return_value=[execution])),
     ):
-        response = await get_run(RunLookup(run_id=RunId("run-1")), AuthContext(user_id="user", is_admin=True))
+        response = await get_run(RunLookup(run_id=RunId("run-1")), AuthContext(user_id=UserId("user"), is_admin=True))
         assert response.completed_block_ids == [BlockInstanceId("block-a")]
         assert response.planned_block_ids == [BlockInstanceId("block-b")]
         assert mock_poll.call_args_list[0].args[1] is True
 
-        await list_runs(PaginationSpec(page=1, page_size=10), AuthContext(user_id="user", is_admin=True))
+        await list_runs(PaginationSpec(page=1, page_size=10), AuthContext(user_id=UserId("user"), is_admin=True))
         assert mock_poll.call_args_list[1].args[1] is False

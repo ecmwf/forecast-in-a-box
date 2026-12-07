@@ -16,7 +16,7 @@ single connection pool and in-process tests can monkeypatch a single attribute.
 import datetime as dt
 import uuid
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, NewType, cast
 
 from sqlalchemy import delete, func, select, update
 
@@ -27,10 +27,13 @@ from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentNext
 from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
 from forecastbox.utility.time import current_time
 
+ExperimentNextId = NewType("ExperimentNextId", str)
+"""Primary key of a scheduled-run row, distinct from the experiment id."""
+
 
 @dataclass(frozen=True, eq=True, slots=True)
 class ExperimentNextRecord:
-    experiment_next_id: str
+    experiment_next_id: ExperimentNextId
     experiment_id: ExperimentDefinitionId
     scheduled_at: dt.datetime
     updated_at: dt.datetime
@@ -38,7 +41,7 @@ class ExperimentNextRecord:
 
 def _to_experiment_next_record(row: ExperimentNext) -> ExperimentNextRecord:
     return ExperimentNextRecord(
-        experiment_next_id=str(cast(Any, row.experiment_next_id)),
+        experiment_next_id=ExperimentNextId(str(cast(Any, row.experiment_next_id))),
         experiment_id=ExperimentDefinitionId(str(cast(Any, row.experiment_id))),
         scheduled_at=cast(dt.datetime, row.scheduled_at),
         updated_at=cast(dt.datetime, row.updated_at),
@@ -61,7 +64,7 @@ def upsert_experiment_next(*, experiment_id: ExperimentDefinitionId, scheduled_a
             else:
                 session.add(
                     ExperimentNext(
-                        experiment_next_id=str(uuid.uuid4()),
+                        experiment_next_id=ExperimentNextId(str(uuid.uuid4())),
                         experiment_id=experiment_id,
                         scheduled_at=scheduled_at,
                         updated_at=ref_time,

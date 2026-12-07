@@ -12,19 +12,20 @@
 import pytest
 from fastapi.exceptions import HTTPException
 
+from forecastbox.domain.lens.types import LensId
 from forecastbox.routes import lens as lens_routes
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 
-_AUTH = AuthContext(user_id="u", is_admin=False)
+_AUTH = AuthContext(user_id=UserId("u"), is_admin=False)
 
 
 def test_validate_lens_id_accepts_supported() -> None:
-    lens_routes._validate_lens_id("skinnyWMS")  # should not raise
+    lens_routes._validate_lens_id(LensId("skinnyWMS"))  # should not raise
 
 
 def test_validate_lens_id_rejects_unsupported() -> None:
     with pytest.raises(HTTPException) as exc_info:
-        lens_routes._validate_lens_id("notALens")
+        lens_routes._validate_lens_id(LensId("notALens"))
     assert exc_info.value.status_code == 404
 
 

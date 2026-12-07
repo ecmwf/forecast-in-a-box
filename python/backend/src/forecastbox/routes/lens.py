@@ -54,6 +54,7 @@ from forecastbox.domain.lens.manager import (
     start_skinny_wms,
     stop_instance,
 )
+from forecastbox.domain.lens.types import LensId, LensMetadataId
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.concurrency.ports import NoFreePortsException
@@ -241,7 +242,7 @@ async def list_supported_lenses() -> list[SupportedLensDetail]:
 #  - delete always targets the caller's own row only, regardless of admin status.
 
 
-def _validate_lens_id(lens_id: str) -> None:
+def _validate_lens_id(lens_id: LensId) -> None:
     if lens_id not in SUPPORTED_LENS_IDS:
         raise HTTPException(status_code=404, detail=f"Lens {lens_id!r} is not supported.")
 
@@ -249,8 +250,8 @@ def _validate_lens_id(lens_id: str) -> None:
 class LensMetadataResponse(FiabBaseModel):
     """Detail of a single lens metadata row, returned by list and post endpoints."""
 
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
     metadata_content: Any
     public: bool
     created_by: str
@@ -270,15 +271,15 @@ class LensMetadataListResponse(FiabBaseModel):
 class LensMetadataListFilters(FiabBaseModel):
     """Query-parameter filters for the lens metadata list endpoint."""
 
-    lens_id: str
-    lens_metadata_id: str | None = None
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId | None = None
 
 
 class LensMetadataPostRequest(FiabBaseModel):
     """Request body for creating or updating the caller's lens metadata row."""
 
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
     metadata_content: Any
     public: bool = False
 
@@ -286,8 +287,8 @@ class LensMetadataPostRequest(FiabBaseModel):
 class LensMetadataDeleteRequest(FiabBaseModel):
     """Identifies the caller's own lens metadata row to delete."""
 
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
 
 
 def _row_to_metadata_response(row: metadata_db.LensMetadataRecord) -> LensMetadataResponse:

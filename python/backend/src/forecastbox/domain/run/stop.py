@@ -47,12 +47,12 @@ def ensure_deletable(record: db.RunRecord) -> None:
         raise RunNotDeletable(f"Run {record.run_id!r} has status {record.status!r}, only completed, failed or stopped runs can be deleted.")
 
 
-def stop_cascade_job(cascade_job_id: str) -> ShutdownResponse:
+def stop_cascade_job(cascade_job_id: JobId) -> ShutdownResponse:
     """Ask the gateway to terminate the single given job. The gateway itself keeps running.
 
     Not to be confused with a `ShutdownRequest` without `only_these`, which shuts down the whole gateway.
     """
-    request = ShutdownRequest(only_these=[JobId(cascade_job_id)])
+    request = ShutdownRequest(only_these=[cascade_job_id])
     # TODO current gateway's shutdown is heavy and blocking, thus a long timeout. Remove once improved.
     # Note that even once the gateway responds fast, the termination itself may fail or take long, so the
     # reconciliation of the `stopping` status in `service.poll_and_update` is to stay.
@@ -101,7 +101,7 @@ def soft_delete_run_cas(run_id: RunId, attempt_count: int, *, auth_context: Auth
     raise RunNotDeletable(f"Run {run_id!r} is being modified concurrently, retry later.")
 
 
-def stop_cascade_and_mark(run_id: RunId, attempt_count: int, cascade_job_id: str) -> None:
+def stop_cascade_and_mark(run_id: RunId, attempt_count: int, cascade_job_id: JobId) -> None:
     """Issue the stop of the job to the gateway, and on success transition the Run from ``stopping`` to ``stopped``.
 
     Blocking, intended for a worker thread. Failures are only logged: the Run stays ``stopping``
@@ -122,7 +122,7 @@ def stop_cascade_and_mark(run_id: RunId, attempt_count: int, cascade_job_id: str
         logger.warning(f"cascade stop of {get_id()} failed with {e!r}. Leaving the run as stopping.")
 
 
-def submit_stop_cascade(run_id: RunId, attempt_count: int, cascade_job_id: str) -> None:
+def submit_stop_cascade(run_id: RunId, attempt_count: int, cascade_job_id: JobId) -> None:
     """Enqueue `stop_cascade_and_mark` on the general pool, monitored by the execution manager.
 
     Raises ``SubmissionRejected`` if the pool does not accept the task.

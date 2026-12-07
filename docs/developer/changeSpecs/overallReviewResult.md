@@ -31,24 +31,6 @@ guideline in `routes/__init__.py`.
 
 ---
 
-## 13. Missing `NewType`s for semantically restricted primitives
-
-**Guideline**: "when using a primitive type in a semantically restricted context, utilize typing.NewType".
-
-**Breach**:
-* user ids: `utility/auth.py::AuthContext.user_id: str`, and every `created_by: str` in the db records
-  (`domain/run/db.py`, `domain/blueprint/db.py`, `domain/experiment/db.py`, `domain/glyphs/global_db.py`,
-  `domain/lens/metadata_db.py`, `domain/experiment/scheduling/job_utils.py`). Note that `created_by` holds either a user id
-  or a stringified `PluginCompositeId` (plugin templates), so a `UserId`/`OwnerId` type should capture that.
-* cascade job id: `cascade_job_id: str` throughout `domain/run/*` (`db.py`, `service.py`, `stop.py`, `logs.py`,
-  `cascade.py`) -- cascade's own `JobId` could be used.
-* plugin ids: `plugin_id: str` (stringified `PluginCompositeId`) in `domain/plugin/db.py` and `domain/plugin/events.py`,
-  with `PluginCompositeId.to_str/from_str` scattered over routes and domain.
-* `BlueprintRecord.parent_id: str | None` and the `parent_id` request fields (presumably a `BlueprintId`),
-  `ExperimentNextRecord.experiment_next_id: str`, `lens_id`/`lens_metadata_id: str` in `domain/lens/metadata_db.py`.
-
----
-
 ## 14. Untyped persisted JSON instead of contracts
 
 **Guideline**: "prioritize using pydantic BaseModel or dataclasses.dataclass object for capturing contracts and interfaces".

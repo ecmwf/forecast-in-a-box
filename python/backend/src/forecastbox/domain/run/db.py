@@ -24,6 +24,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
 
+from cascade.controller.report import JobId
 from fiab_core.fable import BlockInstanceId, ConfigurationOptionId
 from pydantic import Field
 from sqlalchemy import func, select, update
@@ -33,7 +34,7 @@ from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.run.exceptions import RunAccessDenied, RunNotFound
 from forecastbox.domain.run.types import ExperimentDefinitionId, RunId
 from forecastbox.schemata.run import Run, RunStatus
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
 from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.time import current_time
@@ -58,7 +59,7 @@ class CompilerRuntimeContext(FiabBaseModel):
 class RunRecord:
     run_id: RunId
     attempt_count: int
-    created_by: str
+    created_by: UserId
     created_at: dt.datetime
     updated_at: dt.datetime
     blueprint_id: BlueprintId
@@ -71,7 +72,7 @@ class RunRecord:
     outputs: dict[str, Any] | None
     error: str | None
     progress: str | None
-    cascade_job_id: str | None
+    cascade_job_id: JobId | None
     cascade_proc: int | None
     is_deleted: bool
 
@@ -80,7 +81,7 @@ def _to_run_record(row: Run) -> RunRecord:
     return RunRecord(
         run_id=RunId(str(cast(Any, row.run_id))),
         attempt_count=cast(int, row.attempt_count),
-        created_by=cast(str, row.created_by),
+        created_by=cast(UserId, row.created_by),
         created_at=cast(dt.datetime, row.created_at),
         updated_at=cast(dt.datetime, row.updated_at),
         blueprint_id=BlueprintId(str(cast(Any, row.blueprint_id))),
@@ -93,7 +94,7 @@ def _to_run_record(row: Run) -> RunRecord:
         outputs=cast(dict[str, Any] | None, dict(cast(Any, row.outputs)) if row.outputs is not None else None),
         error=cast(str | None, row.error),
         progress=cast(str | None, row.progress),
-        cascade_job_id=cast(str | None, row.cascade_job_id),
+        cascade_job_id=cast(JobId | None, row.cascade_job_id),
         cascade_proc=cast(int | None, row.cascade_proc),
         is_deleted=cast(bool, row.is_deleted),
     )
@@ -104,7 +105,7 @@ def upsert_run(
     run_id: RunId | None = None,
     blueprint_id: BlueprintId,
     blueprint_version: int,
-    created_by: str,
+    created_by: UserId,
     status: RunStatus,
     experiment_id: ExperimentDefinitionId | None = None,
     experiment_version: int | None = None,

@@ -241,7 +241,7 @@ def execute_background(
                 outputs=compilation_result.run_outputs.model_dump(),
             )
             get_id = lambda: f"{run_id=}, {attempt_count=}, {auth_context=}, cascade_job_id={response.job_id}"
-            job_id = cast(str, response.job_id)  # NOTE cast due to ty being confused
+            job_id = response.job_id
 
             # NOTE the stop endpoint cannot issue a cascade call before the cascade_job_id is persisted, so we check
             # for the stopping status here, after the persist, and do the stop on our own. Similarly for the deletion.
