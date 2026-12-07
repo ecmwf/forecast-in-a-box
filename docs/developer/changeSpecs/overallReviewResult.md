@@ -20,16 +20,22 @@ language/host boundaries go with pydantic".
 
 **Breach** (types defined in domain/utility modules are covered in `backend-leaking_entities.md`; this is about the
 form of the contract):
-* `routes/status.py::StatusResponse` and `routes/admin.py::ConfigResponse` are `@dataclass`es.
+* `routes/status.py::StatusResponse` and `routes/admin.py::ConfigResponse` are `@dataclass`es. Replace with pdydantic.
 * `routes/artifacts.py::download_model_endpoint` / `delete_model_endpoint` return ad hoc `dict[str, str | int]` /
-  `dict[str, str]` with an implicit `status` enum.
+  `dict[str, str]` with an implicit `status` enum. Make the status an enum, replace the dict with pydantic class.
 * `routes/gateway.py` and `routes/lens.py::stop_lens`, `routes/experiment.py::get_next_experiment_run` return bare
-  strings whose values are effectively enums (`"started"`, `"not managed"`, `"not scheduled currently"`, ...).
+  strings whose values are effectively enums (`"started"`, `"not managed"`, `"not scheduled currently"`, ...). Replace with properly declared enum.
 * `routes/experiment.py::ExperimentRunDetail.status: str` -- should be a `Literal` (cf. `RunDetailStatus` in
   `routes/run.py`).
-* `routes/admin.py` user routes return `HTMLResponse` with prose content for success.
+* `routes/admin.py` user routes return `HTMLResponse` with prose content for success. Replace as follows:
+  - failures should be an exception, not a HTMLResponse with error code
+  - patch/update should return the new state of the UserRead, not HTMLResponse
+  - delete can return None, like other deletes in the codebase.
 
 All of these are frontend-visible: coordinate the change with the frontend (keep `/api/v1` per `routes/__init__.py`).
+Ideally, all the changes you do would be transparent -- check that the frontend does not rely on the precise prose formatting
+in the admin user routes. The pydantic/dataclass/enum/literal changes are not expected to cause any difference.
+Do not make an edit to the frontend unless absolutely necessary.
 
 ---
 
