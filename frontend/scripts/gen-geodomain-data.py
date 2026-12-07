@@ -1,4 +1,16 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#    "fiab-plugin-ecmwf[runtime]",
+#    "cartopy",
+#    "pyyaml",
+#    "shapely",
+# ]
+#
+# [tool.uv.sources]
+# fiab-plugin-ecmwf = { path = "../../python/fiab-plugin-ecmwf", editable = true }
+# ///
 # (C) Copyright 2026- ECMWF.
 #
 # This software is licensed under the terms of the Apache Licence Version 2.0
@@ -14,10 +26,10 @@ never offer a name the backend resolves differently (or not at all):
 - ``countries.json`` -- the searchable country list, grouped by continent.
 - ``countries.geo.json`` -- simplified country polygons for the map.
 
-Run once (this is NOT part of the build) with a Python that has cartopy + earthkit-plots
-installed, e.g. the backend venv::
+Run once (this is NOT part of the build). Dependencies are declared inline (PEP 723), with
+fiab-plugin-ecmwf and its ``runtime`` extra taken from the local checkout::
 
-    python/workspace/.venv/bin/python frontend/scripts/gen-geodomain-data.py
+    uv run --script frontend/scripts/gen-geodomain-data.py
 
 Country names come from Natural Earth 110m ``admin_0_map_units`` ``NAME_LONG`` -- the source
 earthkit-plots' ``NaturalEarthDomain`` matches first (case insensitively) -- so the polygon
