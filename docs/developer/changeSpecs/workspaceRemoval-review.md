@@ -31,11 +31,7 @@ for the dependency layer, then `cd python/backend && uv sync --frozen` after cop
 from the warmup line. The image then no longer preinstalls `fiab-plugin-ecmwf[runtime]`. The warmup installs the plugins from
 `config.toml-dev`, as in a production install.
 
-### 1.4 Stale path in `frontend/scripts/gen-geodomain-data.py`
-
-The docstring says to run it with `python/workspace/.venv/bin/python`. It needs cartopy and earthkit-plots, which are now in the
-`fiab-plugin-ecmwf` venv with the `runtime` extra: `(cd python/fiab-plugin-ecmwf && uv sync --extra runtime)`, then
-`python/fiab-plugin-ecmwf/.venv/bin/python frontend/scripts/gen-geodomain-data.py`.
+**VERDICT**: lets fix with a move to v3
 
 ### 1.5 Minor: a plain `uv sync` in `python/backend` removes plugins installed by `just dev`
 
@@ -45,16 +41,15 @@ installed. Previously they were members of the workspace venv and survived. `uv 
 inexactly and is not affected, and `just dev reinstall` drops the database as well, so it stays consistent. Worth one line in
 `python/backend/README.md`: use `uv sync --inexact`, or re-install the plugins.
 
+**VERDICT**: this will become a non-issue with venv-per-plugin, and until then we can live with this because the backend itself
+is robust and syncs the venv wrt db
+
 ## 2. CI (`ci.yml`)
 
 No crashing issues found. The `ubuntu` job passes as is (replayed, see above). The `macos` job runs the same commands with
 the runner's uv. The removal of `actions/setup-node` from both jobs is harmless, since nothing in `just val` uses node. Exporting
 `UV_PYTHON` now actually makes the `python_version` matrix effective (previously every cell ended up on 3.13), so 3.11/3.12-only
 failures may appear in CI that were never seen before. In the replay on 3.11 there were none.
-
-Not crashing, but inconsistent: `ci.yml` was bumped to uv `0.13.12`, while all `cd-*.yml` still pin `0.12.23`, despite the
-NOTE "bump in all workflows together". The committed locks pass `uv lock --check` on both versions, so either bump the `cd-*`
-pins or leave them, but the NOTE is currently not followed.
 
 ## 3. CD (`cd-*.yml`)
 
