@@ -223,6 +223,7 @@ async def patch_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead = De
         raise HTTPException(status_code=404, detail="Password update not supported")
     if update_dict:
         await patch_user_by_id(user_id, update_dict)
+    # NOTE little dirty, ideally would be returned within the db session
     user = await get_user_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
