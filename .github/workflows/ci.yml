@@ -42,6 +42,7 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend || steps.all-true.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend || steps.all-true.outputs.frontend }}
+      frontend_scripts: ${{ steps.filter.outputs.frontend_scripts || steps.all-true.outputs.frontend_scripts }}
       cli: ${{ steps.filter.outputs.cli || steps.all-true.outputs.cli }}
       cicd_scripts: ${{ steps.filter.outputs.cicd_scripts || steps.all-true.outputs.cicd_scripts }}
     steps:
@@ -59,6 +60,10 @@ jobs:
             frontend:
               - 'frontend/**'
               - '.github/workflows/ci.yml'
+            frontend_scripts:
+              - 'frontend/scripts/*.py'
+              - 'frontend/justfile'
+              - '.github/workflows/ci.yml'
             cli:
               - 'cli/**'
               - '.github/workflows/ci.yml'
@@ -72,6 +77,7 @@ jobs:
         run: |
           echo "backend=true" >> "$GITHUB_OUTPUT"
           echo "frontend=true" >> "$GITHUB_OUTPUT"
+          echo "frontend_scripts=true" >> "$GITHUB_OUTPUT"
           echo "cli=true" >> "$GITHUB_OUTPUT"
           echo "cicd_scripts=true" >> "$GITHUB_OUTPUT"
 
@@ -180,6 +186,25 @@ jobs:
 
       - name: Check if build succeeds
         run: npm run build
+
+  frontend-scripts:
+    name: frontend scripts
+    needs: changes
+    # NOTE: Run when the python helper scripts of the frontend change
+    if: needs.changes.outputs.frontend_scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@v3
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.12" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
+      - run: just -f frontend/justfile -d frontend val
 
   cli:
     name: cli
