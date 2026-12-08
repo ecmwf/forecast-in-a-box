@@ -32,6 +32,8 @@ The files are written unformatted; format them from ``frontend/`` before committ
 
     npx prettier --write src/components/base/fields/data/*.json src/lib/map/data/countries.geo.json
 
+``just gen-geodomain-data`` in ``frontend/`` runs both steps.
+
 Country names come from Natural Earth 110m ``admin_0_map_units`` ``NAME_LONG`` -- the source
 earthkit-plots' ``NaturalEarthDomain`` matches first (case insensitively) -- so the polygon
 shown in the picker is the domain the backend resolves (e.g. "France" = metropolitan). Every

@@ -1,0 +1,22 @@
+# Python helper scripts only; the frontend itself is checked with npm (see package.json).
+
+# Type-checks each top-level script against its own PEP 723 script environment.
+val:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shopt -s nullglob
+    for script in scripts/*.py ; do
+        uv sync -q --script "$script"
+        uvx ty@1.0.0 check --python "$(uv python find --script "$script")" "$script"
+    done
+
+# Regenerates the geodomain picker data and formats it with prettier.
+gen-geodomain-data:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -x node_modules/.bin/prettier ]] ; then
+        echo "prettier is not installed: run 'npm ci' in frontend/ first" >&2
+        exit 1
+    fi
+    uv run --script scripts/gen-geodomain-data.py
+    node_modules/.bin/prettier --write src/components/base/fields/data/*.json src/lib/map/data/countries.geo.json
