@@ -12,7 +12,7 @@ Open questions for all stages are collected in `logPersistence-openQuestions.md`
 
 Scope: `python/backend`, one line in `frontend`, docs.
 
-Depends on: 01 (live config never mutated), 02 (`GatewayId` stored per run, time token helpers), 03a (released earthkit-workflows with `gateway_path` / `job_path_template`). Stage 04 builds on this one.
+Depends on: 01 (live config never mutated), 02 (`GatewayId` stored per run, time token helpers), 03a (released earthkit-workflows with `gateway_path_template` / `job_path_template`). Stage 04 builds on this one.
 
 ## 1. Goal
 
@@ -53,11 +53,12 @@ The implementer must not attempt any of these:
 | Entity | Kind | Name |
 | --- | --- | --- |
 | backend log | file | `backend-<backendId>.logs.txt` |
-| gateway log | file | `gateway-<gatewayLaunchToken>-<backendId>.logs.txt` |
+| gateway log | file | `gateway-<gatewayLaunchToken>-<backendId>.<gatewayCreatedAt>.logs.txt` |
 | job | directory | `job-<jobCreationTime>-<jobId>-<backendId>/` |
 | lens instance | directory | `lens-<lensInstanceId>-<backendId>/` |
 
 * `jobCreationTime` is cascade's `createdAt` for jobs: the gateway's UTC enqueue time, `YYYYmmddTHHMMSSZ`.
+* `gatewayCreatedAt` is cascade's `createdAt` for the gateway: its UTC start time, imputed by the gateway itself. `gatewayLaunchToken` is the launch time from the gateway id, imputed by the backend; it is what the bundle and rotation match on, since it is what the run row stores.
 * `backendId` in gateway and job names is the backend that launched the gateway, which is the backend that submitted the job.
 * Job directory content (names from cascade, template key `{hostAndRole}`): `controller.logs.txt`, `host_<i>.executor.logs.txt`, `host_<i>.shm.logs.txt`, `host_<i>.dsr.logs.txt`, `host_<i>.worker_<w>.{logs,stdout,stderr}.txt`. Bounded by hosts x workers.
 * Lens directory content: `stdout.txt`, `stderr.txt`.
@@ -66,7 +67,7 @@ Parsing (single source of truth in `utility/logs.py`; `TS = LOG_TOKEN_TIMESTAMP_
 
 ```
 backend: ^backend-(?P<backend>TS)\.logs\.txt$                         (regular file)
-gateway: ^gateway-(?P<gateway>TS)-(?P<backend>TS)\.logs\.txt$         (regular file)
+gateway: ^gateway-(?P<gateway>TS)-(?P<backend>TS)\.(?P<started>TS)\.logs\.txt$  (regular file)
 job:     ^job-(?P<created>TS)-(?P<job>.+)-(?P<backend>TS)$           (directory)
 lens:    ^lens-(?P<lens>.+)-(?P<backend>TS)$                         (directory)
 ```
@@ -100,13 +101,13 @@ class BackendSettings(FiabBaseModel):
 | --- | --- | --- |
 | main launcher, warmup | stdout | unchanged |
 | backend | `<root>/backend-<backendId>.logs.txt` + stdout | `setup_process(log_path=...)` |
-| local gateway | `<root>/gateway-<launchToken>-<backendId>.logs.txt` | `LoggingConfig.gateway_path`, serialized into the spawned process args (forkserver/spawn does not inherit module state) |
+| local gateway | `<root>/gateway-<launchToken>-<backendId>.<createdAt>.logs.txt` | `LoggingConfig.gateway_path_template`, serialized into the spawned process args (forkserver/spawn does not inherit module state) |
 | controller, executors, shm, dsr, workers | `<root>/job-<createdAt>-<jobId>-<backendId>/<hostAndRole>...` | `LoggingConfig.job_path_template` of the same config, propagated by cascade |
 | lens (skinnywms) | `<root>/lens-<instance>-<backendId>/{stdout,stderr}.txt` | `Popen` stdout/stderr redirection in the backend |
 | uv/pip, ssh tunnel, nvidia-smi | backend log | output captured by the backend |
 | remote gateway and its jobs | same layout under the remote root, on the remote host | same `LoggingConfig` construction, 4.5 |
 
-* `FIAB_LOGSTDOUT=yea` keeps its meaning: the local gateway gets `gateway_path=None, job_path_template=None`; the backend still writes its file.
+* `FIAB_LOGSTDOUT=yea` keeps its meaning: the local gateway gets `gateway_path_template=None, job_path_template=None`; the backend still writes its file.
 
 ### 4.5 Cascade logging config passed by the backend
 
@@ -115,13 +116,14 @@ One `LoggingConfig` per gateway launch, built by the same helper for local and r
 ```python
 LoggingConfig(
     formatter="line",
-    gateway_path=f"{R}/gateway-{G}-{B}",
+    gateway_path_template=f"{R}/gateway-{G}-{B}.{{createdAt}}",
     job_path_template=f"{R}/job-{{createdAt}}-{{jobId}}-{B}/{{hostAndRole}}",
 )
 ```
 
+* The gateway name carries both the backend-imputed launch token `G` (exact match against the stored gateway id) and the gateway-imputed `{createdAt}` (safe against reuse of the same path).
 * Local gateway: `R` is the session root.
-* Remote gateway: `R` is the remote root, `startup_params.cascade_logging_base` if set, else `/tmp/fiabLogs`. The backend runs `mkdir -p R` on the remote host before launching, and redirects the remote process output (`gwstdouterr` today) to `f"{R}/gateway-{G}-{B}.stdouterr.txt"`. So the remote host gets the same layout as the local root; it is just never scanned, bundled or rotated by the backend.
+* Remote gateway: `R` is the remote root, `startup_params.cascade_logging_base` if set, else `/tmp/fiabLogs`. The backend runs `mkdir -p R` on the remote host before launching, and redirects the remote process output (`gwstdouterr` today) to `f"{R}/gateway-{G}-{B}.stdouterr.txt"` (written by the shell before the gateway starts, so it carries no `createdAt`). So the remote host gets the same layout as the local root; it is just never scanned, bundled or rotated by the backend.
 
 ### 4.6 Bundle selection
 
@@ -266,7 +268,7 @@ Unit:
 * `select_log_files`, table-driven on synthetic entities: complete case; job directory missing but gateway present (submission backend from the gateway name); both missing; null gateway id; non-local gateway id (`host:unmanaged`, `host:<ts>`); submission backend equal to current (no duplicates); lens directories of both backends included, of a third excluded; job directory of another job excluded.
 * `build_logs_archive` with a `tmp_path` root and initialised session: archive names per 4.6, manifest content, a file removed between scan and zip is reported and the rest archived.
 * `tests/unit/entrypoint/test_config.py`: `LogSettings.validate_runtime` (relative, existing file instead of directory, unwritable existing directory, missing with writable ancestor, missing with unwritable ancestor).
-* `tests/unit/domain/gateway/test_service.py`: the config passed to the local gateway process carries the expected `gateway_path` and `job_path_template`; `FIAB_LOGSTDOUT=yea` yields both None; the remote branch uses the remote root (default and `cascade_logging_base`), issues the `mkdir -p` and the `.stdouterr.txt` redirection.
+* `tests/unit/domain/gateway/test_service.py`: the config passed to the local gateway process carries the expected `gateway_path_template` and `job_path_template`; `FIAB_LOGSTDOUT=yea` yields both None; the remote branch uses the remote root (default and `cascade_logging_base`), issues the `mkdir -p` and the `.stdouterr.txt` redirection.
 * Remove `get_logs_directory` patches from `tests/unit/domain/run/test_logs.py`.
 
 Integration:

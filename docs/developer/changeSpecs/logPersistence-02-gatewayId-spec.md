@@ -23,7 +23,7 @@ Replace the "cascade proc" value stored per run (gateway pid or ad hoc string) w
 * An API for externally managed (unmanaged) gateways to report their own id. Unmanaged gateways get a derived placeholder id (3.1) until such an API exists.
 * Any change to the run polling semantics beyond replacing the compared value.
 * Changing the user-visible lost-output reason `"Gateway Proc changed"`: it is part of the `lost_task_ids` API response and asserted by `tests/integration/test_blueprint.py`.
-* Any database migration or compatibility shim for existing `job.db` files (3.3).
+* Any database migration, compatibility shim or startup detection for existing `job.db` files (3.3). Crashing with a 500 on the first run query against a stale database is accepted.
 * Distinguishing managed from unmanaged gateways by the id. Today the `unmanaged` qualifier happens to make them distinguishable; once unmanaged gateways report their own launch time this will no longer hold, which is intended.
 
 ## 3. Design
