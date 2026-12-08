@@ -2,14 +2,11 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#    "fiab-plugin-ecmwf[runtime]",
+#    "earthkit-plots==0.6.1",  # match the runtime version in python/backend/uv.lock
 #    "cartopy",
 #    "pyyaml",
 #    "shapely",
 # ]
-#
-# [tool.uv.sources]
-# fiab-plugin-ecmwf = { path = "../../python/fiab-plugin-ecmwf", editable = true }
 # ///
 # (C) Copyright 2026- ECMWF.
 #
@@ -27,9 +24,15 @@ never offer a name the backend resolves differently (or not at all):
 - ``countries.geo.json`` -- simplified country polygons for the map.
 
 Run once (this is NOT part of the build). Dependencies are declared inline (PEP 723), with
-fiab-plugin-ecmwf and its ``runtime`` extra taken from the local checkout::
+earthkit-plots pinned to the version in ``python/backend/uv.lock``::
 
     uv run --script frontend/scripts/gen-geodomain-data.py
+
+The files are written unformatted; format them from ``frontend/`` before committing::
+
+    npx prettier --write src/components/base/fields/data/*.json src/lib/map/data/countries.geo.json
+
+``just gen-geodomain-data`` in ``frontend/`` runs both steps.
 
 Country names come from Natural Earth 110m ``admin_0_map_units`` ``NAME_LONG`` -- the source
 earthkit-plots' ``NaturalEarthDomain`` matches first (case insensitively) -- so the polygon
