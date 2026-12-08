@@ -53,12 +53,12 @@ The implementer must not attempt any of these:
 | Entity | Kind | Name |
 | --- | --- | --- |
 | backend log | file | `backend-<backendId>.logs.txt` |
-| gateway log | file | `gateway-<gatewayLaunchToken>-<backendId>.<gatewayCreatedAt>.logs.txt` |
+| gateway log | file | `gateway-<gatewayLaunchToken>-<backendId>.logs.txt` |
 | job | directory | `job-<jobCreationTime>-<jobId>-<backendId>/` |
 | lens instance | directory | `lens-<lensInstanceId>-<backendId>/` |
 
 * `jobCreationTime` is cascade's `createdAt` for jobs: the gateway's UTC enqueue time, `YYYYmmddTHHMMSSZ`.
-* `gatewayCreatedAt` is cascade's `createdAt` for the gateway: its UTC start time, imputed by the gateway itself. `gatewayLaunchToken` is the launch time from the gateway id, imputed by the backend; it is what the bundle and rotation match on, since it is what the run row stores.
+* `gatewayLaunchToken` is the launch time from the gateway id, imputed by the backend; the bundle and rotation match on it, since it is what the run row stores.
 * `backendId` in gateway and job names is the backend that launched the gateway, which is the backend that submitted the job.
 * Job directory content (names from cascade, template key `{hostAndRole}`): `controller.logs.txt`, `host_<i>.executor.logs.txt`, `host_<i>.shm.logs.txt`, `host_<i>.dsr.logs.txt`, `host_<i>.worker_<w>.{logs,stdout,stderr}.txt`. Bounded by hosts x workers.
 * Lens directory content: `stdout.txt`, `stderr.txt`.
@@ -67,7 +67,7 @@ Parsing (single source of truth in `utility/logs.py`; `TS = LOG_TOKEN_TIMESTAMP_
 
 ```
 backend: ^backend-(?P<backend>TS)\.logs\.txt$                         (regular file)
-gateway: ^gateway-(?P<gateway>TS)-(?P<backend>TS)\.(?P<started>TS)\.logs\.txt$  (regular file)
+gateway: ^gateway-(?P<gateway>TS)-(?P<backend>TS)\.logs\.txt$         (regular file)
 job:     ^job-(?P<created>TS)-(?P<job>.+)-(?P<backend>TS)$           (directory)
 lens:    ^lens-(?P<lens>.+)-(?P<backend>TS)$                         (directory)
 ```
@@ -101,7 +101,7 @@ class BackendSettings(FiabBaseModel):
 | --- | --- | --- |
 | main launcher, warmup | stdout | unchanged |
 | backend | `<root>/backend-<backendId>.logs.txt` + stdout | `setup_process(log_path=...)` |
-| local gateway | `<root>/gateway-<launchToken>-<backendId>.<createdAt>.logs.txt` | `LoggingConfig.gateway_path_template`, serialized into the spawned process args (forkserver/spawn does not inherit module state) |
+| local gateway | `<root>/gateway-<launchToken>-<backendId>.logs.txt` | `LoggingConfig.gateway_path_template`, serialized into the spawned process args (forkserver/spawn does not inherit module state) |
 | controller, executors, shm, dsr, workers | `<root>/job-<createdAt>-<jobId>-<backendId>/<hostAndRole>...` | `LoggingConfig.job_path_template` of the same config, propagated by cascade |
 | lens (skinnywms) | `<root>/lens-<instance>-<backendId>/{stdout,stderr}.txt` | `Popen` stdout/stderr redirection in the backend |
 | uv/pip, ssh tunnel, nvidia-smi | backend log | output captured by the backend |
@@ -116,14 +116,15 @@ One `LoggingConfig` per gateway launch, built by the same helper for local and r
 ```python
 LoggingConfig(
     formatter="line",
-    gateway_path_template=f"{R}/gateway-{G}-{B}.{{createdAt}}",
+    # TODO replace the hardcoded launch token with {createdAt} once the gateway supports reporting its launch timestamp, and retrieve the real value via the gateway status call
+    gateway_path_template=f"{R}/gateway-{G}-{B}",
     job_path_template=f"{R}/job-{{createdAt}}-{{jobId}}-{B}/{{hostAndRole}}",
 )
 ```
 
-* The gateway name carries both the backend-imputed launch token `G` (exact match against the stored gateway id) and the gateway-imputed `{createdAt}` (safe against reuse of the same path).
+* The gateway template deliberately does not use cascade's `{createdAt}`: the bundle and rotation must match the file against the stored gateway id, whose launch time the backend knows before the gateway process exists, while `{createdAt}` is only known inside the gateway. The backend therefore hardcodes its launch token `G` into the template. The TODO above (to be placed in the code verbatim next to the template) marks the switch to `{createdAt}` once gateways can report their launch time, which is also what unmanaged gateway ids need.
 * Local gateway: `R` is the session root.
-* Remote gateway: `R` is the remote root, `startup_params.cascade_logging_base` if set, else `/tmp/fiabLogs`. The backend runs `mkdir -p R` on the remote host before launching, and redirects the remote process output (`gwstdouterr` today) to `f"{R}/gateway-{G}-{B}.stdouterr.txt"` (written by the shell before the gateway starts, so it carries no `createdAt`). So the remote host gets the same layout as the local root; it is just never scanned, bundled or rotated by the backend.
+* Remote gateway: `R` is the remote root, `startup_params.cascade_logging_base` if set, else `/tmp/fiabLogs`. The backend runs `mkdir -p R` on the remote host before launching, and redirects the remote process output (`gwstdouterr` today) to `f"{R}/gateway-{G}-{B}.stdouterr.txt"`. So the remote host gets the same layout as the local root; it is just never scanned, bundled or rotated by the backend.
 
 ### 4.6 Bundle selection
 
