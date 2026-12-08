@@ -4,7 +4,7 @@ Part of the log persistence series:
 
 * 01 admin settings apply on restart only
 * 02 gateway id instead of cascade proc
-* 03a cascade logging path templates (earthkit-workflows)
+* 03a cascade logging paths (earthkit-workflows)
 * 03b log unification (this document)
 * 04 log rotation
 
@@ -12,7 +12,7 @@ Open questions for all stages are collected in `logPersistence-openQuestions.md`
 
 Scope: `python/backend`, one line in `frontend`, docs.
 
-Depends on: 01 (live config never mutated), 02 (`GatewayId` stored per run, time token helpers), 03a (released earthkit-workflows with logging path templates). Stage 04 builds on this one.
+Depends on: 01 (live config never mutated), 02 (`GatewayId` stored per run, time token helpers), 03a (released earthkit-workflows with `gateway_path` / `job_path_template`). Stage 04 builds on this one.
 
 ## 1. Goal
 
@@ -26,7 +26,7 @@ Depends on: 01 (live config never mutated), 02 (`GatewayId` stored per run, time
 The implementer must not attempt any of these:
 
 * bounding the size of the current backend log file (no `RotatingFileHandler`, no slicing in the bundle);
-* bundling remote gateway logs (they stay on the remote host; the remote gateway branch is only adapted to the 03a API);
+* bundling remote gateway logs (they stay on the remote host; the remote gateway only follows the same layout there, 4.5);
 * migrating, cleaning or reading legacy log directories (`/tmp/fiabLogs-*`, subdirectories of `cascade_logging_base`); deployments are assumed to start clean;
 * unifying the backend logging dict (`cascade.executor.config.logging_config`) with cascade's `cascade.deployment.logging.defaults`;
 * anything about multi-host local-gateway infrastructure (executors on other hosts write to the same absolute path on their own hosts, unchanged);
@@ -43,8 +43,8 @@ The implementer must not attempt any of these:
 
 ### 4.1 Ids
 
-* `BackendId` (`NewType`, in `utility/logs.py`): UTC start time of the backend process, `YYYYmmddTHHMMSSZ` (`utility/time.py::log_token_timestamp`, stage 02). Uniqueness: `init_log_session` checks that `backend-<id>.logs.txt` does not yet exist; if it does, it sleeps until the next second and regenerates (at most 5 attempts, then raises).
-* `GatewayId` (stage 02): `localhost:<launch time>` for the local gateway. On disk only the `<launch time>` token is used (`local_gateway_launch_token`); the full id is written into the backend log at launch (stage 02) and into the bundle manifest.
+* `BackendId` (`NewType`, in `utility/logs.py`): UTC start time of the backend process, `YYYYmmddTHHMMSSZ` (`utility/time.py::log_token_timestamp`, stage 02). Two backends started within the same second against the same root would collide; this is accepted (backend start takes seconds, and `previous_cleanup` stops other backends of the same `FIAB_ROOT`). `init_log_session` carries the comment `# TODO race condition: two backends starting within the same second share the backend id and the log file`.
+* `GatewayId` (stage 02): `localhost:<launch time>` for the local gateway, `<host>:<launch time>` for the remote one. On disk only the `<launch time>` token is used (`gateway_launch_token`); the full id, including the host, is written into the backend log at launch (stage 02) and into the bundle manifest, so the bundle shows which gateway was the relevant one even if the gateway config changed between backend restarts.
 * Cascade job id: assigned by the gateway, stored as `run.cascade_job_id`.
 * Lens instance id: uuid4 (`domain/lens/manager.py::LensInstanceId`).
 
@@ -59,7 +59,7 @@ The implementer must not attempt any of these:
 
 * `jobCreationTime` is cascade's `createdAt` for jobs: the gateway's UTC enqueue time, `YYYYmmddTHHMMSSZ`.
 * `backendId` in gateway and job names is the backend that launched the gateway, which is the backend that submitted the job.
-* Job directory content (names from cascade, template `{host}.{role}`): `controller.logs.txt`, `host_<i>.executor.logs.txt`, `host_<i>.shm.logs.txt`, `host_<i>.dsr.logs.txt`, `host_<i>.worker_<w>.{logs,stdout,stderr}.txt`. Bounded by hosts x workers.
+* Job directory content (names from cascade, template key `{hostAndRole}`): `controller.logs.txt`, `host_<i>.executor.logs.txt`, `host_<i>.shm.logs.txt`, `host_<i>.dsr.logs.txt`, `host_<i>.worker_<w>.{logs,stdout,stderr}.txt`. Bounded by hosts x workers.
 * Lens directory content: `stdout.txt`, `stderr.txt`.
 
 Parsing (single source of truth in `utility/logs.py`; `TS = LOG_TOKEN_TIMESTAMP_PATTERN`):
@@ -88,7 +88,7 @@ class BackendSettings(FiabBaseModel):
 * Env form `fiab__backend__logs__directory`. Stage 04 adds rotation fields to `LogSettings`.
 * `LogSettings.validate_runtime()` (collected by `utility/config.py::validate_runtime`, which runs in the main launcher before forking and in warmup), without side effects: `directory` is absolute; if it exists it is a directory with `os.access(W_OK | X_OK)`; if it does not exist, its nearest existing ancestor is writable.
 * Creation: `init_log_session` (in `launch_backend`) does `root.mkdir(parents=True, exist_ok=True)` and a write probe (create and delete a temporary file via `tempfile.NamedTemporaryFile(dir=root)`), raising `LogDirectoryUnusable` (new, `utility/logs.py`) with the underlying error. The backend process then exits with the stacktrace, before uvicorn starts.
-* `cascade_logging_base` is no longer used for local logging; its docstring is reduced to the remote gateway meaning.
+* `cascade_logging_base` is no longer used for local logging; its docstring becomes "log root on the remote host for a remote gateway, default `/tmp/fiabLogs`".
 
 ### 4.4 Single resolution point and process consistency
 
@@ -100,26 +100,28 @@ class BackendSettings(FiabBaseModel):
 | --- | --- | --- |
 | main launcher, warmup | stdout | unchanged |
 | backend | `<root>/backend-<backendId>.logs.txt` + stdout | `setup_process(log_path=...)` |
-| local gateway | `<root>/gateway-<launchToken>-<backendId>.logs.txt` | gateway `LoggingConfig` serialized into the spawned process args (forkserver/spawn does not inherit module state) |
-| controller, executors, shm, dsr, workers | `<root>/job-<createdAt>-<jobId>-<backendId>/<host>.<role>...` | job `LoggingConfig` passed to the gateway, propagated by cascade |
+| local gateway | `<root>/gateway-<launchToken>-<backendId>.logs.txt` | `LoggingConfig.gateway_path`, serialized into the spawned process args (forkserver/spawn does not inherit module state) |
+| controller, executors, shm, dsr, workers | `<root>/job-<createdAt>-<jobId>-<backendId>/<hostAndRole>...` | `LoggingConfig.job_path_template` of the same config, propagated by cascade |
 | lens (skinnywms) | `<root>/lens-<instance>-<backendId>/{stdout,stderr}.txt` | `Popen` stdout/stderr redirection in the backend |
 | uv/pip, ssh tunnel, nvidia-smi | backend log | output captured by the backend |
-| remote gateway and its jobs | remote host | adapted to templates, location unchanged |
+| remote gateway and its jobs | same layout under the remote root, on the remote host | same `LoggingConfig` construction, 4.5 |
 
-* `FIAB_LOGSTDOUT=yea` keeps its meaning: both gateway configs get `path_template=None`; the backend still writes its file.
+* `FIAB_LOGSTDOUT=yea` keeps its meaning: the local gateway gets `gateway_path=None, job_path_template=None`; the backend still writes its file.
 
-### 4.5 Cascade configs passed by the backend
+### 4.5 Cascade logging config passed by the backend
 
-For a local gateway with launch token `G`, session root `R` (braces in `R` escaped by doubling) and backend id `B`:
+One `LoggingConfig` per gateway launch, built by the same helper for local and remote gateways. For a log root `R` (braces escaped by doubling), gateway launch token `G` and backend id `B`:
 
 ```python
-gateway_logging = LoggingConfig(formatter="line", path_template=f"{R}{os.sep}gateway-{G}-{B}")
-job_logging = LoggingConfig(formatter="line", path_template=f"{R}{os.sep}job-{{createdAt}}-{{jobId}}-{B}{os.sep}{{host}}.{{role}}")
+LoggingConfig(
+    formatter="line",
+    gateway_path=f"{R}/gateway-{G}-{B}",
+    job_path_template=f"{R}/job-{{createdAt}}-{{jobId}}-{B}/{{hostAndRole}}",
+)
 ```
 
-The gateway template deliberately omits `{role}`: the gateway process has a single role, and the name already says `gateway`.
-
-Remote gateway (location unchanged in spirit, adapted to the new API): with `prefix = f"{cascade_logging_base or '/tmp/'}fiabLogs{uuid4()}"`, a single config `path_template=f"{prefix}{os.sep}{{createdAt}}.{{jobId}}.{{host}}.{{role}}"`, the `mkdir -p` on the remote host targets `prefix`, and `gwstdouterr` goes to `f"{prefix}{os.sep}gwstdouterr"`.
+* Local gateway: `R` is the session root.
+* Remote gateway: `R` is the remote root, `startup_params.cascade_logging_base` if set, else `/tmp/fiabLogs`. The backend runs `mkdir -p R` on the remote host before launching, and redirects the remote process output (`gwstdouterr` today) to `f"{R}/gateway-{G}-{B}.stdouterr.txt"`. So the remote host gets the same layout as the local root; it is just never scanned, bundled or rotated by the backend.
 
 ### 4.6 Bundle selection
 
@@ -136,7 +138,7 @@ if not job_dirs: notes.append("job directory not found (never spawned, stdout lo
 for d in job_dirs: files += all regular files under d (recursive, sorted)
 
 # 2. gateway log: by the stored gateway id
-token = local_gateway_launch_token(run.cascade_gateway_id) if run.cascade_gateway_id else None
+token = gateway_launch_token(run.cascade_gateway_id) if run.cascade_gateway_id and is_local_gateway_id(run.cascade_gateway_id) else None
 if token is None: notes.append(f"gateway {run.cascade_gateway_id} is not a local gateway, its logs are not available")
 gateways = [e for e in entities if e.kind == gateway and e.gateway_token == token] if token else []
 if token and not gateways: notes.append("gateway log not found (stdout logging or rotated)")
@@ -207,10 +209,10 @@ class LogEntity:
 
 Functions (docstrings per guidelines):
 
-* `init_log_session(root: pathlib.Path) -> LogSession` -- creates the root, write probe, backend id with the collision guard, stores the session in a module-level holder; raises `LogDirectoryUnusable`, or a `RuntimeError` if called twice in a process.
+* `init_log_session(root: pathlib.Path) -> LogSession` -- creates the root, write probe, backend id (with the race-condition TODO from 4.1), stores the session in a module-level holder; raises `LogDirectoryUnusable`, or a `RuntimeError` if called twice in a process.
 * `get_log_session() -> LogSession` -- raises `LogSessionNotInitialized`.
 * `backend_log_path(session) -> pathlib.Path`
-* `gateway_logging_template(session, launch_token: str) -> str` and `job_logging_template(session) -> str` -- 4.5, with brace escaping of the root.
+* `gateway_log_path(root: str, launch_token: str, backend_id: BackendId) -> str` and `job_logging_template(root: str, backend_id: BackendId) -> str` -- 4.5, with brace escaping of the root in the template. They take the root as a string so the remote gateway branch reuses them with the remote root.
 * `lens_log_dir(session, instance_id: str) -> pathlib.Path`
 * `parse_log_entity(entry: os.DirEntry) -> LogEntity | None` -- 4.2.
 * `scan_log_root(root: pathlib.Path) -> list[LogEntity]` -- one `os.scandir`; entries vanishing during the scan are skipped.
@@ -218,7 +220,7 @@ Functions (docstrings per guidelines):
 
 ### Step 3 -- config and entrypoint
 
-* `utility/config.py`: `LogSettings`, `BackendSettings.logs`, `LogSettings.validate_runtime`; remove `BACKEND_LOG_DIRECTORY_ENV` and `get_backend_log_directory`; reduce the `cascade_logging_base` docstring to its remote meaning.
+* `utility/config.py`: `LogSettings`, `BackendSettings.logs`, `LogSettings.validate_runtime`; remove `BACKEND_LOG_DIRECTORY_ENV` and `get_backend_log_directory`; update the `cascade_logging_base` docstring (remote log root, 4.5).
 * `entrypoint/bootstrap/config.py`: delete `init_logging_base` and its imports.
 * `utility/time.py`: delete `log_directory_timestamp`.
 * `entrypoint/bootstrap/launchers.py::launch_backend`:
@@ -235,8 +237,9 @@ Functions (docstrings per guidelines):
 
 * `domain/gateway/service.py`:
   * remove `LogDirectory`, `LocalProcess.logs_directory`, `get_logs_directory`;
-  * local branch of `launch_gateway`: build `gateway_logging` and `job_logging` (4.5) after generating the gateway id (stage 02), or both with `path_template=None` under `FIAB_LOGSTDOUT=yea`; `_local_process_entrypoint(cascade_url, gateway_logging_ser, job_logging_ser, max_concurrent_jobs, shared_path)` forwards both to `serve(loggingConfigSer=..., jobLoggingConfigSer=...)`;
-  * remote branch: adapt to templates per 4.5;
+  * a helper `_gateway_logging_config(root: str, gateway_id: GatewayId) -> LoggingConfig` building the config of 4.5;
+  * local branch of `launch_gateway`: after generating the gateway id (stage 02), build the config with the session root, or `LoggingConfig(formatter="line")` (both paths None) under `FIAB_LOGSTDOUT=yea`; `_local_process_entrypoint(cascade_url, logging_config_ser, max_concurrent_jobs, shared_path)` forwards it to `serve(loggingConfigSer=...)`;
+  * remote branch: build the config with the remote root (4.5), `mkdir -p` the remote root, redirect the process output to the `.stdouterr.txt` path; drop the `uuid4`-based prefix;
   * gateway domain docstring: depends on `utility.logs`.
 * `domain/lens/manager.py`: `log_dir = lens_log_dir(get_log_session(), instance_id)`, `log_dir.mkdir()`, open `log_dir / "stdout.txt"` and `log_dir / "stderr.txt"`; errors flow into the existing `failed` handling (`LensStartFailed`).
 
@@ -259,11 +262,11 @@ Functions (docstrings per guidelines):
 ## 6. Tests
 
 Unit:
-* `utility/logs.py`: name round trips for all four kinds; foreign names and wrong entry types rejected; symlinks ignored; templates with a root containing braces; `init_log_session` creates a missing nested root, raises `LogDirectoryUnusable` on an unwritable root, applies the collision guard (patch the clock and pre-create a backend file), raises when called twice.
+* `utility/logs.py`: name round trips for all four kinds; foreign names and wrong entry types rejected; symlinks ignored; templates with a root containing braces; `init_log_session` creates a missing nested root, raises `LogDirectoryUnusable` on an unwritable root, raises when called twice.
 * `select_log_files`, table-driven on synthetic entities: complete case; job directory missing but gateway present (submission backend from the gateway name); both missing; null gateway id; non-local gateway id (`host:unmanaged`, `host:<ts>`); submission backend equal to current (no duplicates); lens directories of both backends included, of a third excluded; job directory of another job excluded.
 * `build_logs_archive` with a `tmp_path` root and initialised session: archive names per 4.6, manifest content, a file removed between scan and zip is reported and the rest archived.
 * `tests/unit/entrypoint/test_config.py`: `LogSettings.validate_runtime` (relative, existing file instead of directory, unwritable existing directory, missing with writable ancestor, missing with unwritable ancestor).
-* `tests/unit/domain/gateway/test_service.py`: the configs passed to the gateway process carry the expected templates; `FIAB_LOGSTDOUT=yea` yields `path_template=None`; remote branch template.
+* `tests/unit/domain/gateway/test_service.py`: the config passed to the local gateway process carries the expected `gateway_path` and `job_path_template`; `FIAB_LOGSTDOUT=yea` yields both None; the remote branch uses the remote root (default and `cascade_logging_base`), issues the `mkdir -p` and the `.stdouterr.txt` redirection.
 * Remove `get_logs_directory` patches from `tests/unit/domain/run/test_logs.py`.
 
 Integration:

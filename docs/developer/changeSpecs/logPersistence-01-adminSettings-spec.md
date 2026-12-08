@@ -4,7 +4,7 @@ Part of the log persistence series:
 
 * 01 admin settings apply on restart only (this document)
 * 02 gateway id instead of cascade proc
-* 03a cascade logging path templates (earthkit-workflows)
+* 03a cascade logging paths (earthkit-workflows)
 * 03b log unification (forecastbox)
 * 04 log rotation
 

@@ -4,7 +4,7 @@ Part of the log persistence series:
 
 * 01 admin settings apply on restart only
 * 02 gateway id instead of cascade proc
-* 03a cascade logging path templates (earthkit-workflows)
+* 03a cascade logging paths (earthkit-workflows)
 * 03b log unification (forecastbox)
 * 04 log rotation (this document)
 
@@ -64,8 +64,8 @@ Using modification time (not the creation time in the job name) keeps long-runni
 An entity is never deleted when any of these holds:
 
 1. it is the current backend's log file (`kind == backend and backend_id == session.backend_id`);
-2. it is the gateway log of the currently connected local gateway (`gateway_token == local_gateway_launch_token(get_current_gateway_id())`, if a local gateway is running);
-3. it is a job directory whose job id belongs to a run in a non-terminal status (anything other than `completed`, `failed`, `stopped`), per the jobs database;
+2. it is the gateway log of the currently connected local gateway (`is_local_gateway_id(current)` and `gateway_token == gateway_launch_token(current)` with `current = get_current_gateway_id()`, if a gateway is running);
+3. it is a job directory whose job id belongs to a run in a non-terminal status (anything other than `completed`, `failed`, `stopped`), per the jobs database. This explicitly includes `unknown`: it is not a final state, the backend is expected to eventually replace it with a final one, which then allows rotation;
 4. it is a lens directory of a lens instance currently known to the lens manager;
 5. it belongs to another backend (`backend_id != session.backend_id`) and its age is less than `FOREIGN_BACKEND_GRACE_SECONDS` -- protects processes of a previous, uncleanly terminated backend that may still be writing.
 
@@ -122,7 +122,7 @@ Exposed only through the generic `/status` concurrency section (`concurrency.thr
 1. `utility/config.py`: `ConcurrentThreads.LogRotation = "log-rotation"`; the two `LogSettings` fields.
 2. `domain/run/db.py`: `list_active_cascade_job_ids() -> frozenset[JobId]` -- synchronous, takes the jobs-db lock via `dbRetry` like every helper, returns cascade job ids of non-deleted runs in a non-terminal status. Reuse the terminal set from `domain/run/stop.py` (move `_TERMINAL_STATUSES` to a shared place in the run domain, eg `domain/run/types.py`, if needed to avoid importing a private name).
 3. `domain/lens/manager.py`: `list_live_lens_instance_ids() -> frozenset[LensInstanceId]` reading the pyrsistent `LensInstanceManager.instances` lock-free.
-4. `domain/maintenance/log_rotation.py` (new), structured like `garbage_collector.py`: `LogRotationRuntime` (wake event, status), `_publish`, `_protection_predicate()` (gathers session, current local gateway launch token via `local_gateway_launch_token(get_current_gateway_id())` with gateway exceptions mapped to "no current gateway", active job ids, live lens ids -- once per pass), `_rotate_once`, `log_rotation_entrypoint(stop_event)` (wait `INITIAL_DELAY_SECONDS` on the wake event, then loop), `log_rotation_stop_request`, `log_rotation_status`, `trigger_log_rotation` raising `LogRotationNotRunning` (add to `domain/maintenance/exceptions.py`). The thread calls the db helper directly on its own thread (allowed for background threads).
+4. `domain/maintenance/log_rotation.py` (new), structured like `garbage_collector.py`: `LogRotationRuntime` (wake event, status), `_publish`, `_protection_predicate()` (gathers session, current local gateway launch token via `gateway_launch_token(get_current_gateway_id())` when `is_local_gateway_id` holds with gateway exceptions mapped to "no current gateway", active job ids, live lens ids -- once per pass), `_rotate_once`, `log_rotation_entrypoint(stop_event)` (wait `INITIAL_DELAY_SECONDS` on the wake event, then loop), `log_rotation_stop_request`, `log_rotation_status`, `trigger_log_rotation` raising `LogRotationNotRunning` (add to `domain/maintenance/exceptions.py`). The thread calls the db helper directly on its own thread (allowed for background threads).
 5. `entrypoint/initializers.py`: `_register_log_rotation()` next to `_register_garbage_collector`, `stage=2`, called from `_start_execution_runtime`.
 6. `routes/admin.py`: `POST /triggerLogRotation` mirroring `trigger_cleanup_endpoint` (consult the `routes/__init__.py` docstring; new route, no contract change elsewhere).
 7. Docstrings: `domain/maintenance/__init__.py` (now also log rotation; depends on Run, Lens and Gateway domains and `utility.logs`); `domain/lens/__init__.py` ("depended on by Maintenance"); run and gateway domain docstrings ("depended on by Maintenance"). Check acyclicity: none of run, lens, gateway depend on maintenance.
