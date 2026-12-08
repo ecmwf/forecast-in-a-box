@@ -65,7 +65,7 @@ Directions this change deliberately excludes, kept as prose because nothing cite
 
 ## Decision ledger
 
-Everything this document commits to, named rather than numbered, in one list: the goals it is judged by, the decisions it takes and the constraint it imposes. Naming is not agreement. A `proposed` entry is a choice the design intends to hold and argues below, but something outside this repository has to accept it first, and the note after `|` says whose agreement is missing; a `pending` entry has no answer yet and carries its options. [Non-goals](#what-this-document-deliberately-does-not-specify) are deliberately not named: nothing cites them.
+Everything this document commits to, named rather than numbered, in one list: the goals it is judged by, the decisions it takes and the constraint it imposes. Naming is not agreement. A `proposed` entry is a choice the design intends to hold and argues below, but something outside this repository has to accept it first, and the note after `|` says whose agreement is missing; a `pending` entry has no answer yet and lists its options in its notes as `opts: a, b`, where amending them survives the day it is answered. [Non-goals](#what-this-document-deliberately-does-not-specify) are deliberately not named: nothing cites them.
 
 - `[goal:self-running]` - pursuing - the installed application starts, warms up and configures itself with no external launcher script | a condition on the world, not a mechanism: realised by `runtime-bootstrap`, `release-identity`, `warmup-split`
 - `[goal:one-runtime]` - pursuing - containers, development, standalone installs and the legacy launcher share one runtime behaviour | realised by `runtime-bootstrap`, `dev-workflow`
@@ -86,11 +86,11 @@ Everything this document commits to, named rather than numbered, in one list: th
 - `[dec:versioned-code-dir]` - proposed - `v<version>/venv` plus a `current` link is the only code layout a standalone install writes | needs every deployment owner; consumed by `installer`, `fiab-upgrade`
 - `[dec:lock-in-wheel]` - proposed - `pylock.toml` and the default `config.toml` ship as package data inside the wheel | conditional on `[dec:release-hosting]`, which decides what the index is; consumed by `installer`, `config-layering`
 - `[constr:forge-free-serving]` - binding - a released application resolves everything it installs without reaching a forge | answered by `[dec:release-hosting]`, implemented by `catalog-hosting` and `cd-workflows`
-- `[dec:code-in-image]` - pending (opts: baked into the image, installed onto a mounted volume at first run) - where container code and the plugin environment live | needs the Spark, EWC and DestinE operators; gates `docker-v3`
-- `[dec:workstation-defaults]` - pending (opts: XDG bases, one self-contained root) - what an unconfigured workstation derives each class from | needs the team, and hubs and shared servers inherit it
-- `[dec:bootstrap-lifetime]` - pending (opts: one long-lived script, a fresh copy stamped per release) - how long the published bootstrap is promised to work | needs the team plus whoever agrees to keep its address alive, see `[dec:release-hosting]`; consumed by `installer`, `fiab-upgrade`, `launcher-retire`
-- `[dec:release-hosting]` - pending (opts: a package index alone, project-owned object storage, a partner-hosted mirror) - where published files are served from and which address the bootstrap carries | needs the team plus the owners of the hosting; gates `catalog-hosting`, `installer`
-- `[dec:core-pinning]` - pending (opts: exact pin in the lock, major-version range outside it) - how tightly a backend release binds `fiab-core` | ours to take, but it gates every Track B plan; implemented by the `core-locking` change-set
+- `[dec:code-in-image]` - pending - where container code and the plugin environment live | opts: baked into the image, installed onto a mounted volume at first run; needs the Spark, EWC and DestinE operators; gates `docker-v3`
+- `[dec:workstation-defaults]` - pending - what an unconfigured workstation derives each class from | opts: XDG bases, one self-contained root; needs the team, and hubs and shared servers inherit it
+- `[dec:bootstrap-lifetime]` - pending - how long the published bootstrap is promised to work | opts: one long-lived script, a fresh copy stamped per release; needs the team plus whoever agrees to keep its address alive, see `[dec:release-hosting]`; consumed by `installer`, `fiab-upgrade`, `launcher-retire`
+- `[dec:release-hosting]` - pending - where published files are served from and which address the bootstrap carries | opts: a package index alone, project-owned object storage, a partner-hosted mirror; needs the team plus the owners of the hosting; gates `catalog-hosting`, `installer`
+- `[dec:core-pinning]` - pending - how tightly a backend release binds `fiab-core` | opts: exact pin in the lock, major-version range outside it; ours to take, but it gates every Track B plan; implemented by the `core-locking` change-set
 
 ## Governing decisions
 
