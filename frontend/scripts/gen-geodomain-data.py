@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.11,<3.14"  # fiona 1.10.1 (via earthkit-plots) ships wheels up to cp313
 # dependencies = [
 #    "earthkit-plots==0.6.1",  # match the runtime version in python/backend/uv.lock
 #    "cartopy",
