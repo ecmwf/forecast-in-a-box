@@ -59,6 +59,8 @@ jobs:
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
+              # NOTE the frontend tests read the types conformance corpus
+              - 'python/fiab-core/tests/conformance/**'
               - '.github/workflows/ci.yml'
             frontend_scripts:
               - 'frontend/scripts/*.py'
