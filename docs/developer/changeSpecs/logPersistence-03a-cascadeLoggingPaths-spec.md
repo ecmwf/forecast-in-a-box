@@ -8,9 +8,7 @@ Part of the log persistence series:
 * 03b log unification (forecastbox)
 * 04 log rotation
 
-Open questions for all stages are collected in `logPersistence-openQuestions.md`.
-
-Scope: the `cascade` package of the `earthkit-workflows` repository, including its tests. Independently shippable (01, 02 and 03a have no mutual dependencies). Prerequisite of 03b, which bumps the dependency and adapts forecastbox.
+Scope: the `cascade` package of the `earthkit-workflows` repository, including its tests.
 
 File paths below are relative to `src/cascade/` of earthkit-workflows (in the forecastbox venv: `.venv/lib/python3.13/site-packages/cascade/`).
 

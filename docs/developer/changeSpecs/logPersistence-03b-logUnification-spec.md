@@ -8,8 +8,6 @@ Part of the log persistence series:
 * 03b log unification (this document)
 * 04 log rotation
 
-Open questions for all stages are collected in `logPersistence-openQuestions.md`.
-
 Scope: `python/backend`, one line in `frontend`, docs.
 
 Depends on: 01 (live config never mutated), 02 (`GatewayId` stored per run, time token helpers), 03a (released earthkit-workflows with `gateway_path_template` / `job_path_template`). Stage 04 builds on this one.
