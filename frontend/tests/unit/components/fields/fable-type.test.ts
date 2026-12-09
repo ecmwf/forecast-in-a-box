@@ -232,6 +232,12 @@ describe('parseFableType', () => {
     )
   })
 
+  it('reads a datetime item with a lower-case t, as the backend does', () => {
+    expect(parseFableType('enumClosed[datetime](2026-01-01t00:00:00)')).toEqual(
+      closedEnum(['2026-01-01t00:00:00'], datetimeType),
+    )
+  })
+
   it('reads only canonically spelled numeric items as numbers', () => {
     expect(parseFableType('enumClosed[float](1.0,2.5,1e3)')).toEqual(
       closedEnum(['1.0', 2.5, '1e3'], floatType),
@@ -248,6 +254,7 @@ describe('parseFableType', () => {
     expect(parseFableType('enumClosed[datetime](2026-01-01)')).toBeNull()
     expect(parseFableType('enumClosed[timedelta](P1M)')).toBeNull()
     expect(parseFableType('enumOpen[grid](O97)')).toBeNull()
+    expect(parseFableType("enumClosed[grid](' O96 ')")).toBeNull()
     // The subtype's traits apply to the items too.
     expect(parseFableType('enumClosed[int{positive}](1,0)')).toBeNull()
     expect(
@@ -312,6 +319,9 @@ describe('acceptsValue', () => {
     expect(accepts('datetime', '2026-05-08T10:30:45.5-0130')).toBe(true)
     expect(accepts('datetime', '2026-05-08T24:00:00')).toBe(false)
     expect(accepts('datetime', '2026-05-08 10:30:45')).toBe(false)
+    // The T reads in either case, the Z in upper case only.
+    expect(accepts('datetime', '2026-05-08t10:30:45')).toBe(true)
+    expect(accepts('datetime', '2026-05-08T10:30:45z')).toBe(false)
     // An offset stays under 24 hours.
     expect(accepts('datetime', '2026-05-08T10:30:45-23:59:59.999999')).toBe(
       true,
@@ -381,6 +391,13 @@ describe('acceptsValue', () => {
 
   it('rejects a long malformed number without backtracking', () => {
     expect(accepts('float', `${'1'.repeat(200_000)}x`)).toBe(false)
+  })
+
+  it('strips whitespace around a grid resolution only', () => {
+    expect(accepts('grid', ' 0.25 ')).toBe(true)
+    expect(accepts('grid', '0.25 / 0.5')).toBe(true)
+    expect(accepts('grid', ' O96 ')).toBe(false)
+    expect(accepts('grid', ' auto ')).toBe(false)
   })
 
   it('takes a grid as numbers too', () => {

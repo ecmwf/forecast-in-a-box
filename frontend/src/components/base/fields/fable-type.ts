@@ -205,10 +205,11 @@ function durationMicros(raw: string): bigint | 'inexact' | null {
 
 const DATE = String.raw`(\d{4})-(\d{1,2})-(\d{1,2})`
 const PY_DATE = new RegExp(`^${DATE}$`)
-/** An offset stays under 24 hours. */
+/** An offset stays under 24 hours; `strptime` reads the Z in upper case only. */
 const PY_UTC_OFFSET = String.raw`Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d(?::?[0-5]\d(?:\.\d{1,6})?)?`
+/** `strptime` reads the T in either case. */
 const PY_DATETIME = new RegExp(
-  String.raw`^${DATE}T(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.\d{1,6})?(?:${PY_UTC_OFFSET})?$`,
+  String.raw`^${DATE}[Tt](\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.\d{1,6})?(?:${PY_UTC_OFFSET})?$`,
 )
 
 function isCalendarDate(year: number, month: number, day: number): boolean {
@@ -229,6 +230,12 @@ function isDateOrDatetime(raw: string, withTime: boolean): boolean {
   return (
     isCalendarDate(year, month, day) && hour < 24 && minute < 60 && second < 60
   )
+}
+
+/** Only a resolution may carry whitespace, which Python's float strips. */
+function isGridString(value: string): boolean {
+  const parsed = parseGrid(value)
+  return parsed.ok && (parsed.spec.kind === 'latlon' || value === value.trim())
 }
 
 /** GridType also takes a resolution, or a pair of them, as numbers. */
@@ -317,7 +324,7 @@ function convert(kind: FableType['kind'], value: unknown): Amount | Verdict {
       return isDateOrDatetime(value, kind === 'datetime')
     // Python's float also reads `_` between a resolution's digits.
     default:
-      return value.includes('_') ? null : parseGrid(value).ok
+      return value.includes('_') ? null : isGridString(value)
   }
 }
 
