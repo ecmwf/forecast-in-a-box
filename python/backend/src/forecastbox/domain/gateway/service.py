@@ -18,6 +18,7 @@ import time
 import urllib.parse
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from multiprocessing.process import BaseProcess
 from typing import cast
 
@@ -34,10 +35,12 @@ from forecastbox.domain.gateway.exceptions import (
     GatewayNotStarted,
     GatewayStopInProgress,
 )
+from forecastbox.domain.gateway.types import GatewayId, local_gateway_id, remote_gateway_id, unmanaged_gateway_id
 from forecastbox.utility import tunnel
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools, LocalGateway, RemoteGateway, UnmanagedGateway, config, get_backend_log_directory
 from forecastbox.utility.dispatcher import Event, EventName, submit_event
+from forecastbox.utility.time import current_time, log_token_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -58,16 +61,20 @@ class LocalProcess:
     logs_directory: LogDirectory
     process: BaseProcess
     gateway_url: str
+    gateway_id: GatewayId
+    launched_at: datetime
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class RemoteTunnel:
     handle: tunnel.ConnectionHandle
+    gateway_id: GatewayId
+    launched_at: datetime
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class RemoteUrl:
-    pass
+    gateway_id: GatewayId
 
 
 GatewayConnection = LocalProcess | RemoteTunnel | RemoteUrl
@@ -75,7 +82,7 @@ GatewayConnection = LocalProcess | RemoteTunnel | RemoteUrl
 
 def _initial_connection() -> GatewayConnection | None:
     if isinstance(config.cascade.gateway, UnmanagedGateway):
-        return RemoteUrl()
+        return RemoteUrl(gateway_id=unmanaged_gateway_id(config.cascade.gateway.cascade_url))
     return None
 
 
@@ -84,6 +91,8 @@ class GatewayConnectionManager:
     stop_lock: threading.Lock = threading.Lock()
     """Held for the duration of a background `stop_gateway`, acquired non-blockingly by `submit_stop_gateway`."""
     gateway_connection: GatewayConnection | None = _initial_connection()
+    last_launched_at: datetime | None = None
+    """Launch time of the most recent launch; unlike the connection, not reset on stop."""
 
 
 def _remote_tunnel_target() -> tuple[str, int | None]:
@@ -113,6 +122,20 @@ def _get_mp_ctx() -> mp.context.SpawnContext | mp.context.ForkServerContext:
     return mp.get_context("spawn") if sys.platform == "darwin" else mp.get_context("forkserver")
 
 
+def _launch_time() -> datetime:
+    """Return the current time, waiting out the second of the previous launch so that launch ids are distinct.
+
+    Must be called under `GatewayConnectionManager.lock`.
+    """
+    now = current_time("gateway_launch")
+    last = GatewayConnectionManager.last_launched_at
+    if last is not None and log_token_timestamp(now) == log_token_timestamp(last):
+        time.sleep(1)
+        now = current_time("gateway_launch")
+    GatewayConnectionManager.last_launched_at = now
+    return now
+
+
 def launch_gateway() -> None:
     with GatewayConnectionManager.lock:
         gateway = config.cascade.gateway
@@ -134,6 +157,8 @@ def launch_gateway() -> None:
             # NOTE similarly to cascade, we always spawn on MacOS because xpc_connection_invalid tends
             # to pop up otherwise. On Linux, we cannot fork because we may already have bunch of threads,
             # http clients, subprocess, etc running
+            launched_at = _launch_time()
+            gateway_id = local_gateway_id(launched_at)
             process = _get_mp_ctx().Process(
                 target=_local_process_entrypoint,
                 args=(gateway_url, logs_base, max_concurrent_jobs, shared_path),
@@ -144,13 +169,18 @@ def launch_gateway() -> None:
                 logs_directory=logs_directory,
                 process=process,
                 gateway_url=gateway_url,
+                gateway_id=gateway_id,
+                launched_at=launched_at,
             )
+            logger.info(f"launched gateway {gateway_id} with pid {process.pid}")
         elif isinstance(gateway, RemoteGateway):
             startup_params = gateway.startup_params
             max_concurrent_jobs = startup_params.max_concurrent_jobs
             cascade_logging_base = startup_params.cascade_logging_base
             shared_path = startup_params.shared_path
             host, remote_port = _remote_tunnel_target()
+            launched_at = _launch_time()
+            gateway_id = remote_gateway_id(cast(str, urllib.parse.urlparse(gateway.cascade_url).hostname), launched_at)
             handle = tunnel.setup(host=host, remote_port=remote_port)
             log_base = f"{cascade_logging_base or '/tmp/'}fiabLogs{uuid.uuid4()}."
             logger.debug(f"logging base for tunnel gateway is {log_base}")
@@ -175,7 +205,8 @@ def launch_gateway() -> None:
                 cmd.extend(["--shared_path", shared_path])
             tunnel.execute(handle, ["mkdir", "-p", log_base])
             tunnel.execute(handle, cmd, output_path=log_base + "gwstdouterr")
-            GatewayConnectionManager.gateway_connection = RemoteTunnel(handle=handle)
+            GatewayConnectionManager.gateway_connection = RemoteTunnel(handle=handle, gateway_id=gateway_id, launched_at=launched_at)
+            logger.info(f"launched gateway {gateway_id} with tunnel target {host}")
         else:
             assert_never(gateway)
 
@@ -265,24 +296,21 @@ def ensure_gateway(attempts: int = 30, interval_seconds: float = 0.5) -> None:
     raise GatewayNotRunning(f"gateway did not report running status within {attempts * interval_seconds:.1f}s") from last_error
 
 
-def get_current_cascade_proc() -> int | str:
-    """Return an id of the currently active and connected gateway process."""
+def get_current_gateway_id() -> GatewayId:
+    """Return the id of the currently active and connected gateway."""
     gateway_connection = GatewayConnectionManager.gateway_connection
     if gateway_connection is None:
         raise GatewayNotStarted("Gateway was not started")
     if isinstance(gateway_connection, LocalProcess):
         if gateway_connection.process.exitcode is not None:
             raise GatewayExited(gateway_connection.process.exitcode)
-        if gateway_connection.process.pid is None:
-            raise GatewayNotStarted("Gateway process has no pid")
-        return gateway_connection.process.pid
+        return gateway_connection.gateway_id
     elif isinstance(gateway_connection, RemoteTunnel):
         if tunnel.status(gateway_connection.handle):
-            return uuid.uuid5(uuid.NAMESPACE_OID, repr(gateway_connection.handle)).hex[:8]
+            return gateway_connection.gateway_id
         raise GatewayExited(255)
     elif isinstance(gateway_connection, RemoteUrl):
-        # TODO put something better here
-        return "unmanaged"
+        return gateway_connection.gateway_id
     else:
         assert_never(gateway_connection)
 
