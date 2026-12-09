@@ -8,8 +8,6 @@ Part of the log persistence series:
 * 03b log unification (forecastbox)
 * 04 log rotation (this document)
 
-Open questions for all stages are collected in `logPersistence-openQuestions.md`.
-
 Scope: `python/backend` only. Depends on stage 03b (root layout, `utility/logs.py`) and stage 02 (gateway ids).
 
 ## 1. Goal

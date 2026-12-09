@@ -8,9 +8,7 @@ Part of the log persistence series:
 * 03b log unification (forecastbox)
 * 04 log rotation
 
-Open questions for all stages are collected in `logPersistence-openQuestions.md`.
-
-Scope: `python/backend` only. Independently shippable (01, 02 and 03a have no mutual dependencies). Prerequisite of 03b: the logs bundle finds the run's gateway log via the stored gateway id.
+Scope: `python/backend` only.
 
 Design-phase exception: this stage deliberately changes an existing schemata class and renames a database column without any migration, breaking existing `job.db` files (section 3.3). These are the only breaches of the "do not change existing schemata classes" / database compatibility guidelines allowed for this stage; the implementer must not introduce any further ones.
 

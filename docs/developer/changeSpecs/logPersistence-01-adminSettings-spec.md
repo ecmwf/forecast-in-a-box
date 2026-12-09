@@ -8,9 +8,7 @@ Part of the log persistence series:
 * 03b log unification (forecastbox)
 * 04 log rotation
 
-Open questions for all stages are collected in `logPersistence-openQuestions.md`.
-
-Scope: `python/backend` only. Independently shippable (01, 02 and 03a have no mutual dependencies). Stage 03b relies on the invariant established here: the live config never changes during a backend lifetime.
+Scope: `python/backend` only.
 
 ## 1. Goal
 
