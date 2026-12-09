@@ -40,7 +40,8 @@ import forecastbox.domain.run.db as run_db
 from forecastbox.domain.blueprint.db import BlueprintRecord
 from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.gateway.exceptions import GatewayExited, GatewayNotStarted
-from forecastbox.domain.gateway.service import get_current_cascade_proc, get_gateway_url
+from forecastbox.domain.gateway.service import get_current_gateway_id, get_gateway_url
+from forecastbox.domain.gateway.types import GatewayId
 from forecastbox.domain.run.background import execute_background
 from forecastbox.domain.run.cascade import RunOutputCharacteristic, RunOutputs, stored_output_max_length
 from forecastbox.domain.run.db import CompilerRuntimeContext, RunRecord
@@ -259,9 +260,9 @@ class _StaleRecord(Exception):
 _POLL_ATTEMPTS = 3
 
 
-def _current_cascade_proc_or_none() -> int | str | None:
+def _current_gateway_id_or_none() -> GatewayId | None:
     try:
-        return get_current_cascade_proc()
+        return get_current_gateway_id()
     except (GatewayExited, GatewayNotStarted):
         return None
 
@@ -326,15 +327,15 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
     status = execution.status
 
     # Derive available_task_ids from stored outputs without calling cascade for terminal states:
-    # completed → assume all outputs are available while the same gateway process is active;
+    # completed → assume all outputs are available while the same gateway is active;
     # failed → only those with a locally cached value.
     raw_outputs = execution.outputs
-    stored_cascade_proc = execution.cascade_proc
+    stored_gateway_id = execution.cascade_gateway_id
     available_task_ids: list[TaskId] | None
     lost_task_ids: dict[TaskId, str] = {}
     if status == "completed":
-        current_cascade_proc = _current_cascade_proc_or_none()
-        if current_cascade_proc is not None and stored_cascade_proc == current_cascade_proc:
+        current_gateway_id = _current_gateway_id_or_none()
+        if current_gateway_id is not None and stored_gateway_id == current_gateway_id:
             available_task_ids = [TaskId(k) for k in (raw_outputs or {}).get("outputs", {}).keys()]
         elif raw_outputs:
             try:
@@ -389,7 +390,7 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
         if not updated:
             raise _StaleRecord
 
-    # TODO handle jobs with inactive cascade_proc_id -- either in poll_and_update, or in a db tombstone cleaner
+    # TODO handle jobs with a gateway id other than the current one -- either in poll_and_update, or in a db tombstone cleaner
     if status in ("submitted", "preparing", "running", "stopping", "unknown") and cascade_job_id:
         job_id = cascade_job_id
         warning_error: str | None = None

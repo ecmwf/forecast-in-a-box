@@ -31,6 +31,7 @@ from sqlalchemy import func, select, update
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.types import BlueprintId
+from forecastbox.domain.gateway.types import GatewayId
 from forecastbox.domain.run.exceptions import RunAccessDenied, RunNotFound
 from forecastbox.domain.run.types import ExperimentDefinitionId, RunId
 from forecastbox.schemata.run import Run, RunStatus
@@ -73,7 +74,7 @@ class RunRecord:
     error: str | None
     progress: str | None
     cascade_job_id: JobId | None
-    cascade_proc: int | None
+    cascade_gateway_id: GatewayId | None
     is_deleted: bool
 
 
@@ -95,7 +96,7 @@ def _to_run_record(row: Run) -> RunRecord:
         error=cast(str | None, row.error),
         progress=cast(str | None, row.progress),
         cascade_job_id=cast(JobId | None, row.cascade_job_id),
-        cascade_proc=cast(int | None, row.cascade_proc),
+        cascade_gateway_id=GatewayId(str(row.cascade_gateway_id)) if row.cascade_gateway_id is not None else None,
         is_deleted=cast(bool, row.is_deleted),
     )
 

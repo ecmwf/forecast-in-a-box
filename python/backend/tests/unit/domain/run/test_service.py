@@ -19,7 +19,7 @@ def test_get_characteristic_of_output_returns_declared_mime() -> None:
         RunRecord,
         SimpleNamespace(
             run_id="run-1",
-            cascade_proc=None,
+            cascade_gateway_id=None,
             outputs=RunOutputs(
                 outputs={
                     TaskId("task-a"): RunOutputCharacteristic(
@@ -43,7 +43,7 @@ def test_get_characteristic_of_output_rejects_unknown_task() -> None:
         RunRecord,
         SimpleNamespace(
             run_id="run-1",
-            cascade_proc=None,
+            cascade_gateway_id=None,
             outputs=RunOutputs(
                 outputs={
                     TaskId("task-a"): RunOutputCharacteristic(
@@ -80,7 +80,7 @@ def _make_running_execution(outputs: RunOutputs | None) -> SimpleNamespace:
         error=None,
         progress=None,
         cascade_job_id="job-1",
-        cascade_proc=None,
+        cascade_gateway_id=None,
         outputs=outputs.model_dump() if outputs is not None else None,
         compiler_runtime_context={},
     )
@@ -257,7 +257,7 @@ def test_poll_and_update_failed_job_exposes_cached_values_as_available() -> None
             error="evicted from gateway",
             progress=None,
             cascade_job_id="job-1",
-            cascade_proc=None,
+            cascade_gateway_id=None,
             outputs=outputs.model_dump(),
             compiler_runtime_context={},
         ),
@@ -281,9 +281,9 @@ def test_poll_and_update_completed_job_with_changed_gateway_exposes_cached_value
     )
     execution = _make_running_execution(outputs)
     execution.status = "completed"
-    execution.cascade_proc = 41
+    execution.cascade_gateway_id = "localhost:20260101T000000Z"
 
-    with patch("forecastbox.domain.run.service.get_current_cascade_proc", return_value=42):
+    with patch("forecastbox.domain.run.service.get_current_gateway_id", return_value="localhost:20260101T000001Z"):
         detail = service.poll_and_update(cast(RunRecord, execution))
 
     assert detail.status == "completed"

@@ -22,6 +22,7 @@ For how to collect full logs, see [How to get logs](tuningAndConfiguration.md#ho
 * `ExecutorFailure(host='h0', detail="ValueError('process on h0.w0 failed to terminate correctly: 1814799 -> -11')")` -- this is likely due to venv incompatibility, for example when submittiing a different venv from that which executors are using, leading to unstable cloudpickle behaviour. Make sure the venvs are the same, or use JobInstances without cloudpickle.
 * **[macOS]** `zmq.error.ZMQError: Operation not supported by device` -- issue with incorrect self-host detection, should be covered by cascade's platform module
 * **[Linux] [containers]** `CascadeUserError('host=h0; process on h0.w0 failed to terminate correctly: 1859 -> -7')` -- the `-7` stands for `SIGBUS`, which often (though not always) suggests lack of `/dev/shm` memory, which is used by both cascade itself and by particular libraries such as `torch`. If you would see `df -h /dev/shm` returning particularly low values (like megabytes), ramp it up significantly (see for example `deployment/v2/justfile` for how we execute docker with extra shm)
+* `sqlite3.OperationalError: no such column: run.cascade_gateway_id` (surfacing as a 500 on run queries) -- the `job.db` file was created by an older version, in which runs stored `cascade_proc` instead of `cascade_gateway_id`. There is no migration; delete `job.db` (this removes the stored runs).
 
 ## Model checkpoints
 

@@ -29,7 +29,7 @@ from forecastbox.domain.artifact.base import CompositeArtifactId
 from forecastbox.domain.artifact.manager import get_download_status, submit_artifact_download
 from forecastbox.domain.blueprint.db import BlueprintRecord
 from forecastbox.domain.blueprint.service import BlueprintBuilder
-from forecastbox.domain.gateway.service import get_current_cascade_proc
+from forecastbox.domain.gateway.service import get_current_gateway_id
 from forecastbox.domain.glyphs import global_db
 from forecastbox.domain.glyphs.global_db import GlyphResolutionBuckets
 from forecastbox.domain.glyphs.resolution import (
@@ -237,7 +237,7 @@ def execute_background(
                 run_id,
                 attempt_count,
                 cascade_job_id=response.job_id,
-                cascade_proc=get_current_cascade_proc(),
+                cascade_gateway_id=get_current_gateway_id(),
                 outputs=compilation_result.run_outputs.model_dump(),
             )
             get_id = lambda: f"{run_id=}, {attempt_count=}, {auth_context=}, cascade_job_id={response.job_id}"
