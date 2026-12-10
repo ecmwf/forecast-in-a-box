@@ -269,6 +269,13 @@ See [Internationalization (i18n)](#internationalization-i18n) for the full mecha
 2. No code change: the Overview fetches the file at runtime and validates it
    against the schema in `src/features/dashboard/hooks/useCommunityNews.ts`.
 
+### Follow a fiab-core type grammar change
+
+1. When `tests/unit/components/fields/fable-type-conformance.test.ts` fails on
+   a new corpus row, update `src/components/base/fields/fable-type.ts`, and
+   `value-type-parser.ts` next to it if the type needs its own field.
+2. Do not edit the corpus or the skip list to make the test pass.
+
 ## Reference Docs
 
 - [development_guidelines/TESTING.md](./development_guidelines/TESTING.md) — Test patterns and strategy
