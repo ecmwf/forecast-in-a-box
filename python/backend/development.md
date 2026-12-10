@@ -10,7 +10,7 @@
   * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related or affecting your current task, do not fix it, but instead make a note of it by append to the file `docs/developer/vent.md`
 * when you are creating a new package, create it in `python/<package-name>`, initialize it with uv, and create there a basic justfile with the `val` recipe -- similarly to other packages. If there are any dependencies between this package and others, edit `[tool.uv.sources]` in the respective pyprojects -- we prefer local editable installs for development. Don't forget to update all respective `uv.locks`.
 * there is a high coupling with the `cascade` module from the `earthkit-workflows` project -- when needing to understand that project, consult its `docs/cascade/architecture.md` file, which you can either find on https://github.com/ecmwf/earthkit-workflows/blob/<tag>/docs/cascade/architecture.md, or if the project is installed editably, in the respective location.
-* the Fable type language in fiab-core (`python/fiab-core/src/fiab_core/types`) has a second implementation in the frontend (`frontend/src/components/base/fields/fable-type.ts`) -- when changing the grammar, a trait or value validation, add rows to `python/fiab-core/tests/conformance/*.jsonl`. The frontend runs that corpus in its own tests and needs an update when a new row fails there
+* a lot of code documentation and guidelines is located at the top-level docstring of python submodules. When making any change, consult **all** top-level docstrings recursively from your location of change up to the root, and make sure your change is compliant with them.
 
 # General Code Guidelines
 * always use type annotations -- it is enforced
@@ -62,7 +62,7 @@ In particular, the hierarchy within domains must stay acyclic. If the design see
 This application is deployed at multiple machines owned by users, over which we have no control. Changes you make need to preserve compatibility:
 * when adding new fields to config.py, make sure they contain defaults -- we need to be backwards compatible wrt users configs. Do not change existing fields -- there are currently no means for migrations.
 * there is currently no mechanism for handling migrations -- do not change existing classes in the schemata module. You can add new classes
-* when changing anything in the `routes` submodule, consult its docstring for mandatory guidelines
+* changing the http routes or the contracts they expose, mostly contained within `routes` submodule, affect clients -- all are located in this repository, in `/frontend` and in `/cli`. It is possible to make backwards incompatible changes as the deployment is coupled, but any such change must be isolated to a single PR
 
 # Concurrency Considerations
 There is currently async loop which serves all the requests to the FastAPI app, as well as managed long-lived threads (event dispatcher, scheduler, database garbage collector -- currently a read-only proof of concept in `domain/maintenance`) and named bounded thread pools (`ConcurrentPools` in `utility/config.py`). Particular care must be paid to handling things correctly -- we don't necessarily aim to maximize throughput, but we do not want to block the user-facing async loop for long as we need to keep the backend responsiveness high. Additionally, we want some sort of fairness -- one long operation should not starve other short operations.
