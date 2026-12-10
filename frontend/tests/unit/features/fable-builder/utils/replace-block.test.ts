@@ -243,6 +243,66 @@ describe('replaceBlockInstance', () => {
     expect(instance.configuration_values.operator).toBe('min,max')
     expect(kept).toEqual(['operator'])
   })
+
+  // fiab-core spells a float item `1.0`; the fields hold it as `1`.
+  it('keeps a number the new float enum lists in another spelling', () => {
+    const one = moveOperator('1', 'enumClosed[float](1.0,2.0)')
+    expect(one.instance.configuration_values.operator).toBe('1')
+    expect(one.kept).toEqual(['operator'])
+    const several = moveOperator('1,2', 'list[enumClosed[float](1.0,2.0)]')
+    expect(several.instance.configuration_values.operator).toBe('1,2')
+    const other = moveOperator('3', 'enumClosed[float](1.0,2.0)')
+    expect(other.dropped).toEqual(['operator'])
+  })
+
+  it('keeps a float the new enum spells in scientific notation', () => {
+    const one = moveOperator('1e-07', 'enumClosed[float](1e-07,2e-07)')
+    expect(one.instance.configuration_values.operator).toBe('1e-07')
+    const several = moveOperator(
+      '1e-07,2e-07',
+      'list[enumClosed[float](1e-07,2e-07)]',
+    )
+    expect(several.kept).toEqual(['operator'])
+  })
+
+  it('drops a value between two types that both fail to parse', () => {
+    const move = (from: string, to: string) =>
+      replaceBlockInstance(
+        { ...fable.blocks.thr, configuration_values: { operator: '6' } },
+        {
+          ...factories.threshold,
+          configuration_options: { operator: option(from) },
+        },
+        id('quantiles'),
+        {
+          ...factories.quantiles,
+          configuration_options: { operator: option(to, '9') },
+        },
+      )
+    expect(move('int{even}', 'enumClosed[float{even}](9.0)').dropped).toEqual([
+      'operator',
+    ])
+    // The same unparsed type on both sides still keeps it.
+    expect(move('int{even}', 'int{even}').kept).toEqual(['operator'])
+  })
+
+  it('reads a legacy type spelling as the fields do', () => {
+    const move = (to: string) =>
+      replaceBlockInstance(
+        { ...fable.blocks.thr, configuration_values: { operator: '7' } },
+        {
+          ...factories.threshold,
+          configuration_options: { operator: option('Integer') },
+        },
+        id('quantiles'),
+        {
+          ...factories.quantiles,
+          configuration_options: { operator: option(to, '0') },
+        },
+      )
+    expect(move('int').kept).toEqual(['operator'])
+    expect(move('String').dropped).toEqual(['operator'])
+  })
 })
 
 describe('sameBlockInstance', () => {

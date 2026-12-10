@@ -10,6 +10,7 @@
   * don't change formatting on a whim. When you notice a bug or breach of guidelines that is not related or affecting your current task, do not fix it, but instead make a note of it by append to the file `docs/developer/vent.md`
 * when you are creating a new package, create it in `python/<package-name>`, initialize it with uv, and create there a basic justfile with the `val` recipe -- similarly to other packages. If there are any dependencies between this package and others, edit `[tool.uv.sources]` in the respective pyprojects -- we prefer local editable installs for development. Don't forget to update all respective `uv.locks`.
 * there is a high coupling with the `cascade` module from the `earthkit-workflows` project -- when needing to understand that project, consult its `docs/cascade/architecture.md` file, which you can either find on https://github.com/ecmwf/earthkit-workflows/blob/<tag>/docs/cascade/architecture.md, or if the project is installed editably, in the respective location.
+* the Fable type language in fiab-core (`python/fiab-core/src/fiab_core/types`) has a second implementation in the frontend (`frontend/src/components/base/fields/fable-type.ts`) -- when changing the grammar, a trait or value validation, add rows to `python/fiab-core/tests/conformance/*.jsonl`. The frontend runs that corpus in its own tests and needs an update when a new row fails there
 
 # General Code Guidelines
 * always use type annotations -- it is enforced

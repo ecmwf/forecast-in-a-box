@@ -25,7 +25,8 @@ import {
   getFactory,
   pluginIdToDisplayKey,
 } from '@/api/types/fable.types'
-import { parseFableType } from '@/components/base/fields/fable-type'
+import { enumValues } from '@/components/base/fields/fable-type'
+import { parseFableTypeLenient } from '@/components/base/fields/value-type-parser'
 import {
   collidingTitles,
   qualifiedFactoryTitle,
@@ -100,10 +101,10 @@ function baseKind(type: FableType | null): string | undefined {
 function valueFits(value: string, from: string, to: string): boolean {
   if (value === '') return false
   if (from === to) return true
-  const target = parseFableType(to)
+  const target = parseFableTypeLenient(to)
   // One choice: the whole value is an item.
   if (target?.kind === 'enum' && target.closed) {
-    return target.items.map(String).includes(value)
+    return enumValues(target).includes(value)
   }
   // Several choices: each comma-separated part is an item.
   if (
@@ -111,10 +112,12 @@ function valueFits(value: string, from: string, to: string): boolean {
     target.item.kind === 'enum' &&
     target.item.closed
   ) {
-    const items = new Set(target.item.items.map(String))
+    const items = new Set(enumValues(target.item))
     return value.split(',').every((item) => items.has(item.trim()))
   }
-  return baseKind(parseFableType(from)) === baseKind(target)
+  // Two types that both fail to parse are not known to be alike.
+  const kind = baseKind(parseFableTypeLenient(from))
+  return kind !== undefined && kind === baseKind(target)
 }
 
 export interface Replacement {
