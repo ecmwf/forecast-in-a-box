@@ -24,6 +24,11 @@ Provides parsing, validation, and conversion for a small set of type expressions
   - geodomain (bounding box or region/country names; the frontend renders a map/region picker)
 - traits: extra validations mixed into any type via a ``{}`` suffix, e.g. ``int{positive}`` or
   ``float{finite, nonNegative, divisibleBy(3)}`` (see fiab_core.types.traits)
+
+There is a second implementation of the Fable type language in the frontend, in
+`<repo-root>/frontend/src/components/base/fields/fable-type.ts`. When changing the grammar,
+a trait or value validation, add rows to `python/fiab-core/tests/conformance/*.jsonl`.
+The frontend runs that corpus in its own tests and needs an update when a new row fails there.
 """
 
 from fiab_core.types.definitions import *
