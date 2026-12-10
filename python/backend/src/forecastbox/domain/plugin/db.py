@@ -28,7 +28,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, cast
 
-from fiab_core.fable import PluginCompositeId
+from fiab_core.fable import PluginCompositeId, PluginCompositeIdStr
 from sqlalchemy import delete, select, update
 
 import forecastbox.schemata.jobs as _jobs_module
@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, eq=True, slots=True)
 class PluginStateRecord:
-    plugin_id: str
+    plugin_id: PluginCompositeIdStr
     plugin_version: str
     pip_source: str
     module_name: str
@@ -64,7 +64,7 @@ class PluginStateRecord:
 
 def _to_plugin_state_record(row: PluginState) -> PluginStateRecord:
     return PluginStateRecord(
-        plugin_id=cast(str, row.plugin_id),
+        plugin_id=cast(PluginCompositeIdStr, row.plugin_id),
         plugin_version=cast(str, row.plugin_version),
         pip_source=cast(str, row.pip_source),
         module_name=cast(str, row.module_name),
@@ -81,7 +81,7 @@ def _to_plugin_state_record(row: PluginState) -> PluginStateRecord:
 
 def upsert_plugin_state(
     *,
-    plugin_id: str,
+    plugin_id: PluginCompositeIdStr,
     version: str | None = None,
     pip_source: str | None = None,
     module_name: str | None = None,
@@ -175,7 +175,7 @@ def upsert_plugin_state(
     dbRetry(function)
 
 
-def get_plugin_state(plugin_id: str) -> PluginStateRecord | None:
+def get_plugin_state(plugin_id: PluginCompositeIdStr) -> PluginStateRecord | None:
     """Return the PluginState row for ``plugin_id``, or ``None`` if not yet installed."""
     query = select(PluginState).where(PluginState.plugin_id == plugin_id)
     return querySingle(query, _jobs_module.sync_session_maker, _to_plugin_state_record)
@@ -211,7 +211,7 @@ def get_all_plugin_states_by_id() -> dict[PluginCompositeId, PluginStateRecord]:
     return states
 
 
-def update_template_errors(*, plugin_id: str, template_errors: dict[str, str]) -> None:
+def update_template_errors(*, plugin_id: PluginCompositeIdStr, template_errors: dict[str, str]) -> None:
     """Persist per-template validation errors for ``plugin_id``.
 
     An empty dict clears any recorded errors (all templates passed).  A non-empty
@@ -232,7 +232,7 @@ def update_template_errors(*, plugin_id: str, template_errors: dict[str, str]) -
     dbRetry(function)
 
 
-def clear_asset_ingest_needed(*, plugin_id: str) -> None:
+def clear_asset_ingest_needed(*, plugin_id: PluginCompositeIdStr) -> None:
     """Clear the ``asset_ingest_needed`` flag immediately before starting template ingestion.
 
     Clearing before (not after) ingestion means a partial failure does not leave the
@@ -248,7 +248,7 @@ def clear_asset_ingest_needed(*, plugin_id: str) -> None:
     dbRetry(function)
 
 
-def delete_plugin_state(*, plugin_id: str) -> None:
+def delete_plugin_state(*, plugin_id: PluginCompositeIdStr) -> None:
     """Removes the state row from the database. Raises PluginNotFound if there is no such row."""
 
     def function(i: int) -> None:

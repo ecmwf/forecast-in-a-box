@@ -1,7 +1,11 @@
+/* React Flow's layer comes last, so its styles win over Tailwind classes on its elements. */
+@layer theme, base, components, utilities, xyflow;
+
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/ibm-plex-sans';
+@import '@xyflow/react/style.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -363,6 +367,12 @@
   50% {
     box-shadow: 0 0 0 7px var(--fable-handle-glow);
   }
+}
+
+/* Canvases stay transparent with light-grey edges in both themes. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: #b1b1b7;
 }
 
 .react-flow__handle.dnd-droppable {

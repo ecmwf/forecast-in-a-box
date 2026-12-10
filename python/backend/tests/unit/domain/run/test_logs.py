@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import orjson
 import pytest
+from cascade.controller.report import JobId
 from cascade.low.func import Either
 
 from forecastbox.domain.run import logs
@@ -20,7 +21,7 @@ def test_fetch_gateway_job_state_timeout() -> None:
         patch.object(logs.client, "request_response", side_effect=TimeoutError()),
         patch.object(logs, "get_gateway_url", return_value="tcp://gw"),
     ):
-        assert logs.fetch_gateway_job_state("j1") == {"progresses": {}, "datasets": {}, "error": "TimeoutError"}
+        assert logs.fetch_gateway_job_state(JobId("j1")) == {"progresses": {}, "datasets": {}, "error": "TimeoutError"}
 
 
 def test_fetch_gateway_job_state_generic_error() -> None:
@@ -28,7 +29,7 @@ def test_fetch_gateway_job_state_generic_error() -> None:
         patch.object(logs.client, "request_response", side_effect=ValueError("boom")),
         patch.object(logs, "get_gateway_url", return_value="tcp://gw"),
     ):
-        state = logs.fetch_gateway_job_state("j1")
+        state = logs.fetch_gateway_job_state(JobId("j1"))
     assert state["error"] == repr(ValueError("boom"))
 
 
@@ -36,14 +37,14 @@ def test_build_logs_archive_contents(tmp_path: Path) -> None:
     for name in ("backend.logs.txt", "gateway.log", "job_j1.log", "job_j2.log", "other.txt"):
         (tmp_path / name).write_text(name)
     with patch.object(logs, "get_logs_directory", return_value=Either.ok(SimpleNamespace(name=str(tmp_path)))):
-        data = logs.build_logs_archive("j1", b"{}", {"a": 1})
+        data = logs.build_logs_archive(JobId("j1"), b"{}", {"a": 1})
     names = set(zipfile.ZipFile(io.BytesIO(data)).namelist())
     assert names == {"db_entity.json", "gw_state.json", "backend.logs.txt", "gateway.log", "job_j1.log"}
 
 
 def test_build_logs_archive_missing_directory() -> None:
     with patch.object(logs, "get_logs_directory", return_value=Either.error("nope")):
-        data = logs.build_logs_archive("j1", b"{}", {})
+        data = logs.build_logs_archive(JobId("j1"), b"{}", {})
     assert zipfile.ZipFile(io.BytesIO(data)).read("logs_directory.error.txt") == b"logs directory missing: nope"
 
 

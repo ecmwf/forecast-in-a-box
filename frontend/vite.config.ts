@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
+    // A second server needs its own cache, which also holds Vite's process lock.
+    ...(env.VITE_CACHE_DIR && { cacheDir: env.VITE_CACHE_DIR }),
     plugins: [
       tanstackRouter({
         target: 'react',

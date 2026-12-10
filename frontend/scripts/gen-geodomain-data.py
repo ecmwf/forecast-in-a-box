@@ -1,4 +1,13 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11,<3.14"  # fiona 1.10.1 (via earthkit-plots) ships wheels up to cp313
+# dependencies = [
+#    "earthkit-plots==0.6.1",  # match the runtime version in python/backend/uv.lock
+#    "cartopy",
+#    "pyyaml",
+#    "shapely",
+# ]
+# ///
 # (C) Copyright 2026- ECMWF.
 #
 # This software is licensed under the terms of the Apache Licence Version 2.0
@@ -14,10 +23,16 @@ never offer a name the backend resolves differently (or not at all):
 - ``countries.json`` -- the searchable country list, grouped by continent.
 - ``countries.geo.json`` -- simplified country polygons for the map.
 
-Run once (this is NOT part of the build) with a Python that has cartopy + earthkit-plots
-installed, e.g. the backend venv::
+Run once (this is NOT part of the build). Dependencies are declared inline (PEP 723), with
+earthkit-plots pinned to the version in ``python/backend/uv.lock``::
 
-    python/workspace/.venv/bin/python frontend/scripts/gen-geodomain-data.py
+    uv run --script frontend/scripts/gen-geodomain-data.py
+
+The files are written unformatted; format them from ``frontend/`` before committing::
+
+    npx prettier --write src/components/base/fields/data/*.json src/lib/map/data/countries.geo.json
+
+``just gen-geodomain-data`` in ``frontend/`` runs both steps.
 
 Country names come from Natural Earth 110m ``admin_0_map_units`` ``NAME_LONG`` -- the source
 earthkit-plots' ``NaturalEarthDomain`` matches first (case insensitively) -- so the polygon

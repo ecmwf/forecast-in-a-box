@@ -142,16 +142,16 @@ def execute_cascade(spec: ExecutionSpecification) -> SubmitJobResponse:
     return submit_job_response
 
 
-def delete_cascade_datasets(cascade_job_id: str) -> None:
+def delete_cascade_datasets(cascade_job_id: JobId) -> None:
     """Delete all datasets of the given job in the gateway. Errors reported by the gateway are ignored."""
-    request = ResultDeletionRequest(datasets={JobId(cascade_job_id): []})
+    request = ResultDeletionRequest(datasets={cascade_job_id: []})
     request_response(request, get_gateway_url())
 
 
-def retrieve_output_bytes(cascade_job_id: str, dataset: DatasetId) -> bytes:
+def retrieve_output_bytes(cascade_job_id: JobId, dataset: DatasetId) -> bytes:
     """Blocking gateway retrieval and decode of a dataset. Raises RunOutputRetrievalFailed with a user-facing message on failure."""
     response = request_response(
-        api.ResultRetrievalRequest(job_id=JobId(cascade_job_id), dataset_id=dataset),
+        api.ResultRetrievalRequest(job_id=cascade_job_id, dataset_id=dataset),
         get_gateway_url(),
     )
     response = cast(api.ResultRetrievalResponse, response)

@@ -35,7 +35,7 @@ from forecastbox.domain.blueprint.service import (
     validate_expand_sync,
 )
 from forecastbox.domain.plugin.service import begin_template_ingest, record_template_errors
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def ingest_plugin_templates(plugin_id: PluginCompositeId) -> None:
         logger.debug(f"skipping template ingestion for {plugin_id_str!r}: not needed")
         return
 
-    auth = AuthContext(user_id=plugin_id_str, is_admin=True)
+    auth = AuthContext(user_id=UserId(plugin_id_str), is_admin=True)
     excluded_set = spec.excluded_templates
     glyph_remapping = spec.glyph_remapping
     template_errors: dict[str, str] = {}

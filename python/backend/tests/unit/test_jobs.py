@@ -38,7 +38,7 @@ from forecastbox.domain.run.db import CompilerRuntimeContext
 from forecastbox.domain.run.exceptions import RunAccessDenied, RunNotDeletable, RunNotFound, RunNotStoppable
 from forecastbox.domain.run.types import ExperimentDefinitionId, RunId
 from forecastbox.schemata.jobs import Base
-from forecastbox.utility.auth import PASSTHROUGH_USER_ID, AuthContext
+from forecastbox.utility.auth import PASSTHROUGH_USER_ID, AuthContext, UserId
 
 
 @pytest.fixture
@@ -70,9 +70,9 @@ def mem_session_maker_both(
 mem_session_maker_all = mem_session_maker_both
 
 
-_admin = AuthContext(user_id="admin", is_admin=True)
-_user1 = AuthContext(user_id="user1", is_admin=False)
-_user2 = AuthContext(user_id="user2", is_admin=False)
+_admin = AuthContext(user_id=UserId("admin"), is_admin=True)
+_user1 = AuthContext(user_id=UserId("user1"), is_admin=False)
+_user2 = AuthContext(user_id=UserId("user2"), is_admin=False)
 _anon = AuthContext(user_id=PASSTHROUGH_USER_ID, is_admin=True)
 
 
@@ -85,7 +85,7 @@ def test_jobs_blueprint_insert_and_get(mem_session_maker_both: sessionmaker[Sess
     job_id, v1 = blueprint_db.upsert_blueprint(
         auth_context=_user1,
         source="user_defined",
-        created_by="user1",
+        created_by=UserId("user1"),
         display_name="My job",
         builder={"blocks": {"source1": {}}, "environment": None, "local_glyphs": {}},
         tags=[{"tag1": None}],
@@ -102,9 +102,9 @@ def test_jobs_blueprint_insert_and_get(mem_session_maker_both: sessionmaker[Sess
 
 
 def test_jobs_blueprint_latest_version(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, v1 = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    _, v2 = blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by="user1")
-    _, v3 = blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by="user1")
+    job_id, v1 = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    _, v2 = blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by=UserId("user1"))
+    _, v3 = blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by=UserId("user1"))
 
     assert v1 == 1
     assert v2 == 2
@@ -120,7 +120,7 @@ def test_jobs_blueprint_latest_version(mem_session_maker_both: sessionmaker[Sess
 
 
 def test_jobs_blueprint_soft_delete(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     blueprint_db.soft_delete_blueprint(job_id, expected_version=1, auth_context=_user1)
 
@@ -131,11 +131,11 @@ def test_jobs_blueprint_soft_delete(mem_session_maker_both: sessionmaker[Session
 
 
 def test_jobs_list_blueprints_latest_only(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by="user1")
-    blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by="user1")
+    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by=UserId("user1"))
+    blueprint_db.upsert_blueprint(auth_context=_user1, blueprint_id=job_id, source="user_defined", created_by=UserId("user1"))
 
-    other_id, _ = blueprint_db.upsert_blueprint(auth_context=_user2, source="oneoff_execution", created_by="user2")
+    other_id, _ = blueprint_db.upsert_blueprint(auth_context=_user2, source="oneoff_execution", created_by=UserId("user2"))
 
     definitions = list(blueprint_db.list_blueprints(auth_context=_admin))
     ids = [d.blueprint.blueprint_id for d in definitions]
@@ -149,9 +149,9 @@ def test_jobs_list_blueprints_latest_only(mem_session_maker_both: sessionmaker[S
 
 def test_jobs_list_blueprints_ownership_filter(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Non-admin users see only their own definitions and plugin templates."""
-    id_u1, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    id_u2, _ = blueprint_db.upsert_blueprint(auth_context=_user2, source="user_defined", created_by="user2")
-    id_tmpl, _ = blueprint_db.upsert_blueprint(auth_context=_admin, source="plugin_template", created_by="admin")
+    id_u1, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    id_u2, _ = blueprint_db.upsert_blueprint(auth_context=_user2, source="user_defined", created_by=UserId("user2"))
+    id_tmpl, _ = blueprint_db.upsert_blueprint(auth_context=_admin, source="plugin_template", created_by=UserId("admin"))
 
     u1_defs = {d.blueprint.blueprint_id for d in blueprint_db.list_blueprints(auth_context=_user1)}
     assert id_u1 in u1_defs
@@ -170,39 +170,39 @@ def test_jobs_list_blueprints_ownership_filter(mem_session_maker_both: sessionma
 def test_jobs_upsert_blueprint_unknown_id_raises(mem_session_maker_both: sessionmaker[Session]) -> None:
     with pytest.raises(BlueprintNotFound):
         blueprint_db.upsert_blueprint(
-            auth_context=_user1, blueprint_id=BlueprintId("nonexistent-id"), source="user_defined", created_by="user1"
+            auth_context=_user1, blueprint_id=BlueprintId("nonexistent-id"), source="user_defined", created_by=UserId("user1")
         )
 
 
 def test_jobs_upsert_blueprint_wrong_owner_raises(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Non-owner cannot update a blueprint they don't own."""
-    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     with pytest.raises(BlueprintAccessDenied):
         blueprint_db.upsert_blueprint(
             auth_context=_user2,
             blueprint_id=job_id,
             source="user_defined",
-            created_by="user2",
+            created_by=UserId("user2"),
         )
 
 
 def test_jobs_upsert_blueprint_admin_can_update_any(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Admin can update a blueprint owned by another user."""
-    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     _, v2 = blueprint_db.upsert_blueprint(
         auth_context=_admin,
         blueprint_id=job_id,
         source="user_defined",
-        created_by="admin",
+        created_by=UserId("admin"),
     )
     assert v2 == 2
 
 
 def test_jobs_soft_delete_wrong_owner_raises(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Non-owner cannot delete a blueprint they don't own."""
-    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     with pytest.raises(BlueprintAccessDenied):
         blueprint_db.soft_delete_blueprint(job_id, expected_version=1, auth_context=_user2)
@@ -219,14 +219,14 @@ def test_jobs_soft_delete_not_found_raises(mem_session_maker_both: sessionmaker[
 
 
 def test_jobs_experiment_definition_versioning(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     exp_id, v1 = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
         experiment_definition={"cron": "0 * * * *"},
     )
     assert v1 == 1
@@ -237,7 +237,7 @@ def test_jobs_experiment_definition_versioning(mem_session_maker_both: sessionma
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
         experiment_definition={"cron": "30 * * * *"},
     )
     assert v2 == 2
@@ -249,13 +249,13 @@ def test_jobs_experiment_definition_versioning(mem_session_maker_both: sessionma
 
 
 def test_jobs_experiment_definition_soft_delete(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
 
     experiment_db.soft_delete_experiment_definition(exp_id, expected_version=1, auth_context=_user1)
@@ -267,7 +267,7 @@ def test_jobs_experiment_definition_soft_delete(mem_session_maker_both: sessionm
 
 def test_experiment_create_anon_allowed(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Passthrough callers may create experiments; created_by is stored as the passthrough sentinel."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, v1 = experiment_db.upsert_experiment_definition(
         auth_context=_anon,
         blueprint_id=job_id,
@@ -282,13 +282,13 @@ def test_experiment_create_anon_allowed(mem_session_maker_both: sessionmaker[Ses
 
 
 def test_experiment_update_non_owner_raises(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     with pytest.raises(ExperimentAccessDenied):
         experiment_db.upsert_experiment_definition(
@@ -297,18 +297,18 @@ def test_experiment_update_non_owner_raises(mem_session_maker_both: sessionmaker
             blueprint_id=job_id,
             blueprint_version=job_v,
             experiment_type="cron_schedule",
-            created_by="user2",
+            created_by=UserId("user2"),
         )
 
 
 def test_experiment_update_admin_bypasses_ownership(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     _, v2 = experiment_db.upsert_experiment_definition(
         auth_context=_admin,
@@ -316,40 +316,40 @@ def test_experiment_update_admin_bypasses_ownership(mem_session_maker_both: sess
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     assert v2 == 2
 
 
 def test_experiment_delete_non_owner_raises(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     with pytest.raises(ExperimentAccessDenied):
         experiment_db.soft_delete_experiment_definition(exp_id, expected_version=1, auth_context=_user2)
 
 
 def test_experiment_list_filters_by_actor(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     experiment_db.upsert_experiment_definition(
         auth_context=_user2,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user2",
+        created_by=UserId("user2"),
     )
 
     user1_exps = list(experiment_db.list_experiment_definitions(auth_context=_user1))
@@ -370,9 +370,9 @@ def test_experiment_list_filters_by_actor(mem_session_maker_both: sessionmaker[S
 
 def test_anon_list_blueprints_sees_all(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Passthrough caller sees all blueprints, not only plugin templates."""
-    id_u1, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    id_u2, _ = blueprint_db.upsert_blueprint(auth_context=_user2, source="user_defined", created_by="user2")
-    id_tmpl, _ = blueprint_db.upsert_blueprint(auth_context=_admin, source="plugin_template", created_by="admin")
+    id_u1, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    id_u2, _ = blueprint_db.upsert_blueprint(auth_context=_user2, source="user_defined", created_by=UserId("user2"))
+    id_tmpl, _ = blueprint_db.upsert_blueprint(auth_context=_admin, source="plugin_template", created_by=UserId("admin"))
 
     anon_defs = {d.blueprint.blueprint_id for d in blueprint_db.list_blueprints(auth_context=_anon)}
     assert {id_u1, id_u2, id_tmpl}.issubset(anon_defs)
@@ -380,7 +380,7 @@ def test_anon_list_blueprints_sees_all(mem_session_maker_both: sessionmaker[Sess
 
 def test_anon_update_blueprint_bypasses_ownership(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Passthrough caller may update a blueprint owned by another user."""
-    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, _ = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     _, v2 = blueprint_db.upsert_blueprint(
         auth_context=_anon,
         blueprint_id=job_id,
@@ -392,20 +392,20 @@ def test_anon_update_blueprint_bypasses_ownership(mem_session_maker_both: sessio
 
 def test_anon_list_experiments_sees_all(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Passthrough caller sees all experiments, not an empty result."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     experiment_db.upsert_experiment_definition(
         auth_context=_user2,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user2",
+        created_by=UserId("user2"),
     )
     anon_exps = list(experiment_db.list_experiment_definitions(auth_context=_anon))
     assert len(anon_exps) == 2
@@ -413,13 +413,13 @@ def test_anon_list_experiments_sees_all(mem_session_maker_both: sessionmaker[Ses
 
 def test_anon_update_experiment_bypasses_ownership(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Passthrough caller may update an experiment owned by another user."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     _, v2 = experiment_db.upsert_experiment_definition(
         auth_context=_anon,
@@ -434,13 +434,13 @@ def test_anon_update_experiment_bypasses_ownership(mem_session_maker_both: sessi
 
 def test_anon_delete_experiment_bypasses_ownership(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Passthrough caller may delete an experiment owned by another user."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
     experiment_db.soft_delete_experiment_definition(exp_id, expected_version=1, auth_context=_anon)
     assert experiment_db.get_experiment_definition(exp_id) is None
@@ -452,12 +452,12 @@ def test_anon_delete_experiment_bypasses_ownership(mem_session_maker_both: sessi
 
 
 def test_jobs_run_latest_attempt(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     exec_id, a1, _ = run_db.upsert_run(
         blueprint_id=job_id,
         blueprint_version=job_v,
-        created_by="user1",
+        created_by=UserId("user1"),
         status="submitted",
     )
     assert a1 == 1
@@ -466,7 +466,7 @@ def test_jobs_run_latest_attempt(mem_session_maker_both: sessionmaker[Session]) 
         run_id=exec_id,
         blueprint_id=job_id,
         blueprint_version=job_v,
-        created_by="user1",
+        created_by=UserId("user1"),
         status="submitted",
     )
     assert a2 == 2
@@ -483,11 +483,11 @@ def test_jobs_run_latest_attempt(mem_session_maker_both: sessionmaker[Session]) 
 
 
 def test_jobs_update_run_runtime(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exec_id, attempt, _ = run_db.upsert_run(
         blueprint_id=job_id,
         blueprint_version=job_v,
-        created_by="user1",
+        created_by=UserId("user1"),
         status="submitted",
     )
 
@@ -503,11 +503,11 @@ def test_jobs_update_run_runtime(mem_session_maker_both: sessionmaker[Session]) 
 
 
 def test_jobs_run_soft_delete(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exec_id, _, __ = run_db.upsert_run(
         blueprint_id=job_id,
         blueprint_version=job_v,
-        created_by="user1",
+        created_by=UserId("user1"),
         status="submitted",
     )
 
@@ -521,8 +521,8 @@ def test_jobs_run_soft_delete(mem_session_maker_both: sessionmaker[Session]) -> 
 
 
 def test_jobs_list_runs_latest_only(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
 
     executions = list(run_db.list_runs(auth_context=_admin))
     matching = [e for e in executions if e.run_id == exec_id]
@@ -536,13 +536,13 @@ def test_jobs_list_runs_latest_only(mem_session_maker_both: sessionmaker[Session
 
 
 def test_jobs_experiment_next_upsert(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     exp_id, _ = experiment_db.upsert_experiment_definition(
         auth_context=_user1,
         blueprint_id=job_id,
         blueprint_version=job_v,
         experiment_type="cron_schedule",
-        created_by="user1",
+        created_by=UserId("user1"),
     )
 
     t1 = dt.datetime(2026, 1, 1, 12, 0, tzinfo=dt.timezone.utc)
@@ -571,7 +571,7 @@ def test_jobs_experiment_next_upsert(mem_session_maker_both: sessionmaker[Sessio
 
 
 def test_jobs_upsert_experiment_definition_unknown_id_raises(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     with pytest.raises(ExperimentNotFound):
         experiment_db.upsert_experiment_definition(
@@ -580,27 +580,27 @@ def test_jobs_upsert_experiment_definition_unknown_id_raises(mem_session_maker_b
             blueprint_id=job_id,
             blueprint_version=job_v,
             experiment_type="cron_schedule",
-            created_by="user1",
+            created_by=UserId("user1"),
         )
 
 
 def test_jobs_upsert_run_pregenerated_id(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Supplying a run_id that does not exist raises RunNotFound."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
 
     with pytest.raises(RunNotFound, match="pregenerated-id"):
         run_db.upsert_run(
             run_id=RunId("pregenerated-id"),
             blueprint_id=job_id,
             blueprint_version=job_v,
-            created_by="user1",
+            created_by=UserId("user1"),
             status="submitted",
         )
 
 
 def test_jobs_run_compiler_runtime_context_roundtrip(mem_session_maker_both: sessionmaker[Session]) -> None:
     """compiler_runtime_context is persisted and retrieved as a CompilerRuntimeContext."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
     context = CompilerRuntimeContext(
         glyphs={"runId": "test-run-id", "date": "20260101T00"},
     )
@@ -608,7 +608,7 @@ def test_jobs_run_compiler_runtime_context_roundtrip(mem_session_maker_both: ses
     exec_id, attempt, _ = run_db.upsert_run(
         blueprint_id=job_id,
         blueprint_version=job_v,
-        created_by="user1",
+        created_by=UserId("user1"),
         status="submitted",
         compiler_runtime_context=context,
     )
@@ -630,8 +630,8 @@ def test_jobs_run_compiler_runtime_context_roundtrip(mem_session_maker_both: ses
 
 def test_run_get_own(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Owner can retrieve their own execution."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     result = run_db.get_run(exec_id, auth_context=_user1)
     assert result is not None
     assert result.run_id == exec_id
@@ -639,24 +639,24 @@ def test_run_get_own(mem_session_maker_both: sessionmaker[Session]) -> None:
 
 def test_run_get_other_user_denied(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Non-owner cannot access another user's execution."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     with pytest.raises(RunAccessDenied):
         run_db.get_run(exec_id, auth_context=_user2)
 
 
 def test_run_get_admin_sees_all(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Admin can access any execution."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     result = run_db.get_run(exec_id, auth_context=_admin)
     assert result is not None
 
 
 def test_run_get_anon_sees_all(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Anonymous actor (unauthenticated regime) can access all executions."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     result = run_db.get_run(exec_id, auth_context=_anon)
     assert result is not None
 
@@ -669,9 +669,9 @@ def test_run_get_not_found(mem_session_maker_both: sessionmaker[Session]) -> Non
 
 def test_run_list_filters_by_owner(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Non-admin users see only their own executions in list."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_u1, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
-    exec_u2, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user2", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_u1, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
+    exec_u2, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user2"), status="submitted")
 
     u1_execs = {e.run_id for e in run_db.list_runs(auth_context=_user1)}
     assert exec_u1 in u1_execs
@@ -684,8 +684,8 @@ def test_run_list_filters_by_owner(mem_session_maker_both: sessionmaker[Session]
 
 def test_run_delete_own(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Owner can delete their own execution."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     run_db.update_run_runtime(exec_id, 1, expected_status="submitted", status="failed")
     stop.soft_delete_run_cas(exec_id, 1, auth_context=_user1)
     with pytest.raises(RunNotFound):
@@ -694,16 +694,16 @@ def test_run_delete_own(mem_session_maker_both: sessionmaker[Session]) -> None:
 
 def test_run_delete_other_user_denied(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Non-owner cannot delete another user's execution."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     with pytest.raises(RunAccessDenied):
         stop.soft_delete_run_cas(exec_id, 1, auth_context=_user2)
 
 
 def test_run_delete_admin_can_delete_any(mem_session_maker_both: sessionmaker[Session]) -> None:
     """Admin can delete any execution."""
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="submitted")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="submitted")
     run_db.update_run_runtime(exec_id, 1, expected_status="submitted", status="completed")
     stop.soft_delete_run_cas(exec_id, 1, auth_context=_admin)
     with pytest.raises(RunNotFound):
@@ -711,8 +711,8 @@ def test_run_delete_admin_can_delete_any(mem_session_maker_both: sessionmaker[Se
 
 
 def _new_run(status: str = "submitted") -> RunId:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status=cast(Any, status))
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status=cast(Any, status))
     return exec_id
 
 
@@ -783,8 +783,8 @@ def test_run_delete_refused_for_non_terminal(mem_session_maker_both: sessionmake
 
 
 def test_run_delete_keeps_non_terminal_attempts(mem_session_maker_both: sessionmaker[Session]) -> None:
-    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by="user1")
-    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="completed")
-    run_db.upsert_run(run_id=exec_id, blueprint_id=job_id, blueprint_version=job_v, created_by="user1", status="running")
+    job_id, job_v = blueprint_db.upsert_blueprint(auth_context=_user1, source="user_defined", created_by=UserId("user1"))
+    exec_id, _, __ = run_db.upsert_run(blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="completed")
+    run_db.upsert_run(run_id=exec_id, blueprint_id=job_id, blueprint_version=job_v, created_by=UserId("user1"), status="running")
     stop.soft_delete_run_cas(exec_id, 1, auth_context=_user1)
     assert run_db.get_run(exec_id, auth_context=_admin).attempt_count == 2

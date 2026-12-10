@@ -22,31 +22,6 @@ relevant commands, except where marked "not run".
 Overall fine: `just val` (root and per package), `just test`, and `just dev` work. Every package gets its own venv, which
 sync on first use, and the editable `fiab-core` source means local changes to `fiab-core` are picked up everywhere.
 
-### 1.1 `python/backend/tests/adhoc/README.md`: the "directly" command does not work
-
-`uv run python python/backend/tests/adhoc/run_scenarios.py` is meant to be run from the repository root. There is no
-`pyproject.toml` at the root, so uv does not find the backend project, and `forecastbox` cannot be imported
-(`ModuleNotFoundError`). On `main` this worked because of `--project python/workspace`. Fix: `uv run --project python/backend python python/backend/tests/adhoc/run_scenarios.py`,
-or `cd python/backend && uv run python tests/adhoc/run_scenarios.py`. The `just val` route in that README still works.
-
-### 1.2 `just pluginProf` in `python/backend` fails for plugins that are not installed in the backend venv
-
-The recipe runs `uv run python -m performanceSuite.pluginProf ...` in the backend venv, and the tool requires that the plugin
-"is importable in the current environment". The workspace venv used to contain `fiab-plugin-ecmwf` and `fiab-plugin-test`. The
-backend venv does not, unless they were installed through the plugin API by `just dev` or by the integration tests (only
-`fiab-plugin-test`). Example: `just pluginProf fiab-plugin-ecmwf/ifsOperational2select2mapAndGrib/source/validate` fails with
-`ModuleNotFoundError: No module named 'fiab_plugin_ecmwf'`.
-
-Simple fix (verified to work): add the plugin as an overlay, for example
-```just
-pluginProf target *args:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    plugin="{{target}}"; plugin="${plugin%%/*}"
-    PYTHONPATH={{perfScripts}} uv run --with-editable "../$plugin" python -m performanceSuite.pluginProf {{target}} --packages-dir .. --artifacts {{perfArtifacts}} {{args}}
-```
-(`pluginPerf` is not affected, it already uses `--isolated --with-editable`.)
-
 ### 1.3 `deployment/v2/Dockerfile-dev` (`just buildDev`) is broken
 
 It still `COPY`s `python/workspace/pyproject.toml` and `python/workspace/uv.lock`, runs `uv sync` in `python/workspace`, and sets
@@ -56,11 +31,7 @@ for the dependency layer, then `cd python/backend && uv sync --frozen` after cop
 from the warmup line. The image then no longer preinstalls `fiab-plugin-ecmwf[runtime]`. The warmup installs the plugins from
 `config.toml-dev`, as in a production install.
 
-### 1.4 Stale path in `frontend/scripts/gen-geodomain-data.py`
-
-The docstring says to run it with `python/workspace/.venv/bin/python`. It needs cartopy and earthkit-plots, which are now in the
-`fiab-plugin-ecmwf` venv with the `runtime` extra: `(cd python/fiab-plugin-ecmwf && uv sync --extra runtime)`, then
-`python/fiab-plugin-ecmwf/.venv/bin/python frontend/scripts/gen-geodomain-data.py`.
+**VERDICT**: lets fix with a move to v3
 
 ### 1.5 Minor: a plain `uv sync` in `python/backend` removes plugins installed by `just dev`
 
@@ -70,16 +41,15 @@ installed. Previously they were members of the workspace venv and survived. `uv 
 inexactly and is not affected, and `just dev reinstall` drops the database as well, so it stays consistent. Worth one line in
 `python/backend/README.md`: use `uv sync --inexact`, or re-install the plugins.
 
+**VERDICT**: this will become a non-issue with venv-per-plugin, and until then we can live with this because the backend itself
+is robust and syncs the venv wrt db
+
 ## 2. CI (`ci.yml`)
 
 No crashing issues found. The `ubuntu` job passes as is (replayed, see above). The `macos` job runs the same commands with
 the runner's uv. The removal of `actions/setup-node` from both jobs is harmless, since nothing in `just val` uses node. Exporting
 `UV_PYTHON` now actually makes the `python_version` matrix effective (previously every cell ended up on 3.13), so 3.11/3.12-only
 failures may appear in CI that were never seen before. In the replay on 3.11 there were none.
-
-Not crashing, but inconsistent: `ci.yml` was bumped to uv `0.13.12`, while all `cd-*.yml` still pin `0.12.23`, despite the
-NOTE "bump in all workflows together". The committed locks pass `uv lock --check` on both versions, so either bump the `cd-*`
-pins or leave them, but the NOTE is currently not followed.
 
 ## 3. CD (`cd-*.yml`)
 

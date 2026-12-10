@@ -498,6 +498,8 @@ def validate_runtime(config: FIABConfig) -> None:
 
 
 config = FIABConfig()
+"""The live config of this process. It is never mutated after process start; changes persisted via the
+admin settings route are written to a copy and apply on the next restart."""
 
 
 BACKEND_LOG_DIRECTORY_ENV = "FIAB_BACKEND_LOG_DIRECTORY"

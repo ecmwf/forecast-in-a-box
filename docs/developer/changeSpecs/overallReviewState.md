@@ -52,6 +52,10 @@ Documented here so they are not re-investigated:
   concurrency guideline.
 - **`routes/admin/.py` mutating shared object** -- mutations of the `config` object via this route,
   while unwelcome, is currently acknowledged, and the corresponding route is marked deprecated
+- **Bare `str` route returns with open value sets** -- `routes/gateway.py::get_status` (values include
+  `exited with <code>` and `error: <detail>`) and `routes/experiment.py::get_next_experiment_run` (a
+  timestamp or the `not scheduled currently` sentinel) cannot be enums, and are marked with
+  in-code `NOTE`s. Changing them would alter the wire format and require frontend changes.
 
 ## Known items tracked elsewhere
 

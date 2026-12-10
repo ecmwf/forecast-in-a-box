@@ -177,6 +177,36 @@ describe('parseValueType', () => {
       })
     })
 
+    // fiab-core spells a float item `1.0`; saved values hold it as `1`.
+    it('offers a plain decimal in its shortest spelling', () => {
+      expect(parseValueType('enumClosed[float](1.0,2.50,-3.0)')).toEqual({
+        type: 'enum',
+        options: ['1', '2.5', '-3'],
+        closed: true,
+      })
+      expect(
+        parseValueType('list[enumOpen[int](007,9007199254740993)]'),
+      ).toEqual({
+        type: 'enumList',
+        options: ['7', '9007199254740993'],
+        closed: false,
+      })
+    })
+
+    // Python's own spellings of small and large floats.
+    it('offers any other numeric item as spelled', () => {
+      expect(parseValueType('enumClosed[float](1e-07,1e+16,inf)')).toEqual({
+        type: 'enum',
+        options: ['1e-07', '1e+16', 'inf'],
+        closed: true,
+      })
+      expect(parseValueType('enumClosed[int](+7,1_000)')).toEqual({
+        type: 'enum',
+        options: ['+7', '1_000'],
+        closed: true,
+      })
+    })
+
     it('falls back to unknown for unsupported enum subtypes', () => {
       expect(
         parseValueType('enumClosed[datetime](2026-01-01T00:00:00)'),
@@ -204,6 +234,38 @@ describe('parseValueType', () => {
       expect(parseValueType('List[Str]')).toEqual({
         type: 'list',
         itemType: 'string',
+      })
+    })
+  })
+
+  describe('legacy spellings', () => {
+    it('respells keywords without touching enum items', () => {
+      expect(parseValueType("ENUM[String]('Integer','number')")).toEqual({
+        type: 'enum',
+        options: ['Integer', 'number'],
+        closed: false,
+      })
+      expect(parseValueType('List[EnumClosed[Integer](1,2)]')).toEqual({
+        type: 'enumList',
+        options: ['1', '2'],
+        closed: true,
+      })
+    })
+
+    it('reads legacy spellings under traits', () => {
+      expect(parseValueType('Integer{Positive,DivisibleBy(3)}')).toEqual({
+        type: 'int',
+      })
+    })
+
+    it('leaves a type the strict grammar rejects without a widget', () => {
+      expect(parseValueType('int{even}')).toEqual({
+        type: 'unknown',
+        raw: 'int{even}',
+      })
+      expect(parseValueType('enumClosed[int](a,b)')).toEqual({
+        type: 'unknown',
+        raw: 'enumClosed[int](a,b)',
       })
     })
   })

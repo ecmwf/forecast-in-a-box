@@ -12,6 +12,8 @@ Sources are read in this order. The first source that sets a key wins:
 3. A `.env` file in the working directory, using the same names as the environment variables.
 4. `config.toml` in the FIAB root.
 
+Settings edited via the admin settings route (`PATCH /api/v1/admin/settings`) are saved to `config.toml` and apply only after the backend is restarted. Environment variables override the saved file, so a saved change to a key that is also set via an environment variable has no effect.
+
 The FIAB root is `$FIAB_ROOT` if it is set. Otherwise it is `~/.fiab`. `fiab.sh` uses `~/.fiab` by default. `just dev` sets `FIAB_ROOT=.fiab` inside `python/backend/`, so its config file is `python/backend/.fiab/config.toml`. If `config.toml` is missing, `just dev` copies in [example_dev_config.toml](developer/guidelines/example_dev_config.toml).
 
 ```toml

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session, aliased
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.exceptions import BlueprintAccessDenied, BlueprintNotFound, BlueprintVersionConflict
-from forecastbox.domain.blueprint.types import BlueprintId
+from forecastbox.domain.blueprint.types import ActorId, BlueprintId
 from forecastbox.domain.plugin.compatibility import get_fiabcore_version
 from forecastbox.schemata.blueprint import Blueprint, BlueprintSource
 from forecastbox.utility.auth import AuthContext
@@ -37,10 +37,10 @@ from forecastbox.utility.time import current_time
 class BlueprintRecord:
     blueprint_id: BlueprintId
     version: int
-    created_by: str
+    created_by: ActorId
     created_at: dt.datetime
     source: BlueprintSource
-    parent_id: str | None
+    parent_id: BlueprintId | None
     display_name: str | None
     display_description: str | None
     tags: list[dict[str, Any]] | None
@@ -61,10 +61,10 @@ def _to_blueprint_record(row: Blueprint) -> BlueprintRecord:
     return BlueprintRecord(
         blueprint_id=BlueprintId(str(cast(Any, row.blueprint_id))),
         version=cast(int, row.version),
-        created_by=cast(str, row.created_by),
+        created_by=cast(ActorId, row.created_by),
         created_at=cast(dt.datetime, row.created_at),
         source=cast(BlueprintSource, row.source),
-        parent_id=cast(str | None, row.parent_id),
+        parent_id=cast(BlueprintId | None, row.parent_id),
         display_name=cast(str | None, row.display_name),
         display_description=cast(str | None, row.display_description),
         tags=cast(list[dict[str, Any]] | None, row.tags),
@@ -79,12 +79,12 @@ def upsert_blueprint(
     auth_context: AuthContext,
     blueprint_id: BlueprintId | None = None,
     source: BlueprintSource,
-    created_by: str,
+    created_by: ActorId,
     builder: dict | None = None,
     display_name: str | None = None,
     display_description: str | None = None,
     tags: list[dict] | None = None,
-    parent_id: str | None = None,
+    parent_id: BlueprintId | None = None,
     expected_version: int | None = None,
 ) -> tuple[BlueprintId, int]:
     """Insert a new version of a Blueprint and return ``(id, version)``.
@@ -117,7 +117,7 @@ def upsert_blueprint(
                 ).scalar_one()
                 if latest.is_deleted:
                     raise BlueprintNotFound(f"Blueprint {effective_blueprint_id!r} has been deleted; cannot add a new version.")
-                if not auth_context.allowed(cast(str, latest.created_by)):
+                if not auth_context.allowed(cast(ActorId, latest.created_by)):
                     raise BlueprintAccessDenied(
                         f"User {auth_context.user_id!r} is not allowed to modify Blueprint {effective_blueprint_id!r}."
                     )
@@ -179,7 +179,7 @@ def list_blueprints(
     auth_context: AuthContext,
     offset: int = 0,
     limit: int | None = None,
-    created_by: str | None = None,
+    created_by: ActorId | None = None,
     source: BlueprintSource | None = None,
     blueprint_id: BlueprintId | None = None,
     version: int | None = None,
@@ -293,7 +293,7 @@ def summarize_blueprint_storage() -> BlueprintStorageSummary:
     return dbRetry(function)
 
 
-def count_blueprints(*, auth_context: AuthContext, created_by: str | None = None, source: BlueprintSource | None = None) -> int:
+def count_blueprints(*, auth_context: AuthContext, created_by: ActorId | None = None, source: BlueprintSource | None = None) -> int:
     """Return the total number of distinct non-deleted Blueprint ids visible to the actor.
 
     ``created_by`` and ``source`` are optional caller-supplied filters.
@@ -330,7 +330,7 @@ def count_blueprints(*, auth_context: AuthContext, created_by: str | None = None
     return dbRetry(function)
 
 
-def find_plugin_template_id(*, created_by: str, display_name: str) -> BlueprintId | None:
+def find_plugin_template_id(*, created_by: ActorId, display_name: str) -> BlueprintId | None:
     """Return the blueprint_id of the latest non-deleted ``plugin_template`` row owned by a plugin.
 
     Returns ``None`` if no matching row exists. Used by template ingestion to
@@ -380,7 +380,7 @@ def soft_delete_blueprint(blueprint_id: BlueprintId, *, expected_version: int, a
                 raise BlueprintVersionConflict(
                     f"Version conflict for Blueprint {blueprint_id!r}: expected version {expected_version}, current is {latest.version}."
                 )
-            if not auth_context.allowed(cast(str, latest.created_by)):
+            if not auth_context.allowed(cast(ActorId, latest.created_by)):
                 raise BlueprintAccessDenied(f"User {auth_context.user_id!r} is not allowed to delete Blueprint {blueprint_id!r}.")
             session.add(_tombstone_of(latest, ref_time))
             session.commit()
@@ -436,7 +436,7 @@ def _soft_delete_latest_matching(*conditions: Any) -> None:
     dbRetry(function)
 
 
-def soft_delete_plugin_template(*, created_by: str, display_name: str) -> None:
+def soft_delete_plugin_template(*, created_by: ActorId, display_name: str) -> None:
     """Append a deleted version to every live ``plugin_template`` Blueprint owned by a plugin with a given display name.
 
     Performs one transaction keyed on ``(created_by, display_name)`` of the latest versions, without
@@ -449,7 +449,7 @@ def soft_delete_plugin_template(*, created_by: str, display_name: str) -> None:
     )
 
 
-def soft_delete_all_plugin_templates(*, created_by: str) -> None:
+def soft_delete_all_plugin_templates(*, created_by: ActorId) -> None:
     """Append a deleted version to every live ``plugin_template`` Blueprint owned by a plugin, regardless of display name.
 
     Used when a plugin is disabled to remove all its blueprint templates at once.

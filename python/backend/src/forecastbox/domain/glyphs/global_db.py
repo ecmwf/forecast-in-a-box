@@ -20,7 +20,7 @@ from sqlalchemy import Select, delete, func, or_, select, update
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.glyphs.types import GlobalGlyphId
 from forecastbox.schemata.glyphs import GlobalGlyph
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry, querySingle
 from forecastbox.utility.time import current_time
 
@@ -32,7 +32,7 @@ class GlobalGlyphRecord:
     value: str
     public: bool
     overriddable: bool | None
-    created_by: str
+    created_by: UserId
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -56,7 +56,7 @@ def _to_global_glyph_record(row: GlobalGlyph) -> GlobalGlyphRecord:
         value=cast(str, row.value),
         public=cast(bool, row.public),
         overriddable=cast(bool | None, row.overriddable),
-        created_by=cast(str, row.created_by),
+        created_by=cast(UserId, row.created_by),
         created_at=cast(dt.datetime, row.created_at),
         updated_at=cast(dt.datetime, row.updated_at),
     )

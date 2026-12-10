@@ -63,7 +63,7 @@ from forecastbox.domain.blueprint.service import (
     Tag,
     tag_name_errors,
 )
-from forecastbox.domain.blueprint.types import BlueprintId
+from forecastbox.domain.blueprint.types import ActorId, BlueprintId
 from forecastbox.domain.glyphs import global_db
 from forecastbox.domain.glyphs.intrinsic import AvailableIntrinsicGlyphs, get_values_and_examples
 from forecastbox.domain.glyphs.jinja_interpolation import get_custom_functions
@@ -115,7 +115,7 @@ class BlueprintCreateRequest(FiabBaseModel):
     display_name: str | None = None
     display_description: str | None = None
     tags: list[Tag] = []
-    parent_id: str | None = None
+    parent_id: BlueprintId | None = None
 
 
 class BlueprintCreateResponse(FiabBaseModel):
@@ -136,7 +136,7 @@ class BlueprintDetail(FiabBaseModel):
     display_name: str | None = None
     display_description: str | None = None
     tags: list[Tag] = []
-    parent_id: str | None = None
+    parent_id: BlueprintId | None = None
     source: BlueprintSource | None = None
     created_at: str
     updated_at: str
@@ -146,7 +146,7 @@ class BlueprintDetail(FiabBaseModel):
 class BlueprintListFilters(FiabBaseModel):
     """Optional query-parameter filters for the blueprint list endpoint."""
 
-    created_by: str | None = None
+    created_by: ActorId | None = None
     source: BlueprintSource | None = None
 
 
@@ -164,7 +164,7 @@ class BlueprintUpdateRequest(FiabBaseModel):
     display_name: str | None = None
     display_description: str | None = None
     tags: list[Tag] = []
-    parent_id: str | None = None
+    parent_id: BlueprintId | None = None
 
 
 class BlueprintUpdateResponse(FiabBaseModel):

@@ -21,7 +21,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from forecastbox.schemata.user import OAuthAccount, UserTable, async_session_maker
-from forecastbox.utility.auth import PASSTHROUGH_USER_ID, AuthContext
+from forecastbox.utility.auth import PASSTHROUGH_USER_ID, AuthContext, UserId
 from forecastbox.utility.config import config
 
 SECRET = config.auth.jwt_secret.get_secret_value()
@@ -148,7 +148,7 @@ async def get_auth_context(user: UserRead | None = Depends(current_active_user))
             raise ValueError("Unauthenticated request in non-passthrough deployment")
         return AuthContext(user_id=PASSTHROUGH_USER_ID, is_admin=True)
     else:
-        return AuthContext(user_id=str(user.id), is_admin=user.is_superuser)
+        return AuthContext(user_id=UserId(str(user.id)), is_admin=user.is_superuser)
 
 
 def get_admin_user(user: UserRead | None = Depends(current_active_user)) -> UserRead | None:

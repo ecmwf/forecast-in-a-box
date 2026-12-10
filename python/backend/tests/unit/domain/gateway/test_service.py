@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
@@ -146,37 +147,109 @@ def test_ensure_gateway_raises_gateway_not_running_after_exhausting_attempts(mon
     assert sleeps == [0.1, 0.1, 0.1]
 
 
-def test_get_current_cascade_proc_returns_local_pid(monkeypatch: pytest.MonkeyPatch) -> None:
-    process = type("Process", (), {"pid": 42, "exitcode": None})()
-    connection = gateway_service.LocalProcess(
+def _local_connection(gateway_id: str, exitcode: int | None = None) -> gateway_service.LocalProcess:
+    process = type("Process", (), {"pid": 42, "exitcode": exitcode})()
+    return gateway_service.LocalProcess(
         logs_directory=cast(Any, object()),
         process=process,  # ty: ignore[invalid-argument-type]
         gateway_url="tcp://localhost:1234",
+        gateway_id=cast(Any, gateway_id),
+        launched_at=datetime(2026, 5, 15, 10, 11, 13, tzinfo=UTC),
     )
+
+
+def test_get_current_gateway_id_returns_local_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    connection = _local_connection("localhost:20260515T101113Z")
     monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", connection)
 
-    assert gateway_service.get_current_cascade_proc() == 42
+    assert gateway_service.get_current_gateway_id() == "localhost:20260515T101113Z"
 
 
-def test_get_current_cascade_proc_returns_unmanaged_for_remote_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", gateway_service.RemoteUrl())
+def test_get_current_gateway_id_raises_for_exited_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    connection = _local_connection("localhost:20260515T101113Z", exitcode=1)
+    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", connection)
 
-    assert gateway_service.get_current_cascade_proc() == "unmanaged"
+    with pytest.raises(GatewayExited):
+        gateway_service.get_current_gateway_id()
 
 
-def test_get_current_cascade_proc_identifies_remote_tunnel(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_current_gateway_id_for_unmanaged(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.cascade, "gateway", UnmanagedGateway(gateway_type="unmanaged", cascade_url="tcp://gw.example.org:1234"))
+    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", gateway_service._initial_connection())
+
+    assert gateway_service.get_current_gateway_id() == "gw.example.org:unmanaged"
+
+
+def _tunnel_connection() -> gateway_service.RemoteTunnel:
     handle = gateway_service.tunnel.ConnectionHandle(
         host="gateway.example",
         control_path="/tmp/control",
         local_port=1234,
         remote_port=5678,
     )
-    connection = gateway_service.RemoteTunnel(handle=handle)
-    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", connection)
+    return gateway_service.RemoteTunnel(
+        handle=handle,
+        gateway_id=cast(Any, "hpc-login1:20260515T101113Z"),
+        launched_at=datetime(2026, 5, 15, 10, 11, 13, tzinfo=UTC),
+    )
+
+
+def test_get_current_gateway_id_for_remote_tunnel(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", _tunnel_connection())
     monkeypatch.setattr(gateway_service.tunnel, "status", lambda _: True)
 
-    process_id = gateway_service.get_current_cascade_proc()
+    assert gateway_service.get_current_gateway_id() == "hpc-login1:20260515T101113Z"
 
-    assert isinstance(process_id, str)
-    assert len(process_id) == 8
-    assert process_id == gateway_service.get_current_cascade_proc()
+
+def test_get_current_gateway_id_raises_when_tunnel_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", _tunnel_connection())
+    monkeypatch.setattr(gateway_service.tunnel, "status", lambda _: False)
+
+    with pytest.raises(GatewayExited):
+        gateway_service.get_current_gateway_id()
+
+
+def test_launch_gateway_same_second_relaunch_sleeps_and_gets_distinct_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _FakeProcess:
+        def __init__(self, target: Any, args: tuple[Any, ...]) -> None:
+            self.pid = 42
+            self.exitcode = None
+
+        def start(self) -> None:
+            return None
+
+    class _FakeCtx:
+        def Process(self, target: Any, args: tuple[Any, ...]) -> _FakeProcess:  # noqa: N802
+            return _FakeProcess(target=target, args=args)
+
+    clock = [
+        datetime(2026, 5, 15, 10, 11, 13, 100000, tzinfo=UTC),
+        datetime(2026, 5, 15, 10, 11, 13, 900000, tzinfo=UTC),
+        datetime(2026, 5, 15, 10, 11, 14, 100000, tzinfo=UTC),
+    ]
+    sleeps: list[float] = []
+
+    def _sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(config.cascade, "gateway", LocalGateway(gateway_type="local", startup_params=GatewayStartupParams()))
+    monkeypatch.setenv("FIAB_BACKEND_LOG_DIRECTORY", "/tmp/fiab")
+    monkeypatch.setattr(gateway_service.tunnel, "claim_free_port", lambda: 45678)
+    monkeypatch.setattr(gateway_service, "_get_mp_ctx", lambda: _FakeCtx())
+    monkeypatch.setattr(gateway_service, "current_time", lambda reason: clock.pop(0))
+    monkeypatch.setattr(gateway_service.time, "sleep", _sleep)
+    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "gateway_connection", None)
+    monkeypatch.setattr(gateway_service.GatewayConnectionManager, "last_launched_at", None)
+
+    gateway_service.launch_gateway()
+    first = gateway_service.get_current_gateway_id()
+    assert sleeps == []
+    # stop clears the connection but not the last launch time
+    gateway_service.GatewayConnectionManager.gateway_connection = None
+    gateway_service.launch_gateway()
+    second = gateway_service.get_current_gateway_id()
+
+    assert sleeps == [1]
+    assert first == "localhost:20260515T101113Z"
+    assert second == "localhost:20260515T101114Z"
+    gateway_service.GatewayConnectionManager.gateway_connection = None

@@ -1,0 +1,1 @@
+* GET /api/v1/admin/settings fails with ValueError 'Unsupported list item type' (rsjf from_pydantic cannot handle list of PluginCompositeId in the exposed settings); further rsjf gaps follow behind it: Optional list/dict/Literal fields and Optional nested models (eg UnmanagedGateway) are unsupported

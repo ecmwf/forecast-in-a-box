@@ -12,7 +12,11 @@
  * Value Type Parser — widget projection over the FableType grammar.
  *
  * fable-type.ts owns the wire grammar (parse/serialize); this module
- * flattens a parsed type onto the field widgets:
+ * flattens a parsed type onto the field widgets. It also reads the legacy
+ * spellings the strict grammar rejects: keyword aliases (`string`, `integer`,
+ * `number`, `date-iso8601`, bare `enum`), any keyword casing, `optional[T]`.
+ * Traits do not change the widget.
+ *
  *
  * - str → string input
  * - int → number input (step=1)
@@ -39,7 +43,7 @@
  * subtypes, union, bboxWSEN, …) falls back to `unknown`.
  */
 
-import { parseFableType } from './fable-type'
+import { GRAMMAR_KEYWORDS, enumValues, parseFableType } from './fable-type'
 import { DEFAULT_GRID_SUGGESTIONS } from './fields/grid'
 import type { FableType } from './fable-type'
 import { getAppTimeZone, todayInZone } from '@/lib/datetime'
@@ -110,15 +114,48 @@ export function parseValueType(valueType: string | undefined): ParsedValueType {
     return { ...inner, optional: true }
   }
 
-  const parsed = parseFableType(trimmed)
+  const parsed = parseFableTypeLenient(trimmed)
   return parsed ? flatten(parsed, trimmed) : { type: 'unknown', raw: trimmed }
+}
+
+/** Canonical keyword by its lower-case spelling, legacy aliases included. */
+const CANONICAL_KEYWORDS = new Map<string, string>([
+  ...GRAMMAR_KEYWORDS.map(
+    (keyword) => [keyword.toLowerCase(), keyword] as const,
+  ),
+  ['string', 'str'],
+  ['integer', 'int'],
+  ['number', 'float'],
+  ['date-iso8601', 'date'],
+  // The backend never emitted a bare `enum`; it reads as the open form.
+  ['enum', 'enumOpen'],
+])
+
+const QUOTED_PAREN_OR_WORD = /'[^']*'|"[^"]*"|[()]|[a-z][a-z0-9-]*/gi
+
+/** Respell keywords canonically; text in parentheses (items, arguments) is kept. */
+function canonicalizeKeywords(expr: string): string {
+  let depth = 0
+  return expr.replace(QUOTED_PAREN_OR_WORD, (token) => {
+    if (token === '(') depth++
+    else if (token === ')') depth--
+    else if (depth === 0) {
+      return CANONICAL_KEYWORDS.get(token.toLowerCase()) ?? token
+    }
+    return token
+  })
+}
+
+/** The strict grammar first, then its legacy spellings. */
+export function parseFableTypeLenient(expr: string): FableType | null {
+  return parseFableType(expr) ?? parseFableType(canonicalizeKeywords(expr))
 }
 
 /** The labelled leaf kind under any list/enum wrapper. */
 export function displayKindOf(
   valueType: string | undefined,
 ): 'param' | 'artifact' | null {
-  let t = valueType ? parseFableType(valueType.trim()) : null
+  let t = valueType ? parseFableTypeLenient(valueType.trim()) : null
   if (t?.kind === 'list') t = t.item
   if (t?.kind === 'enum') t = t.subtype
   return t?.kind === 'param' || t?.kind === 'artifact' ? t.kind : null
@@ -167,16 +204,16 @@ function flatten(t: FableType, raw: string): ParsedValueType {
       }
     case 'enum':
       if (t.subtype.kind === 'artifact') {
-        return { type: 'artifact', options: t.items.map(String) }
+        return { type: 'artifact', options: enumValues(t) }
       }
       // Not a select: EnumField has no free entry and ignores `closed`.
       if (t.subtype.kind === 'grid') {
-        return { type: 'grid', options: t.items.map(String), closed: t.closed }
+        return { type: 'grid', options: enumValues(t), closed: t.closed }
       }
       if (isSelectEnum(t)) {
         return {
           type: 'enum',
-          options: t.items.map(String),
+          options: enumValues(t),
           closed: t.closed,
           ...lookupOf(t.subtype),
         }
@@ -191,7 +228,7 @@ function flatten(t: FableType, raw: string): ParsedValueType {
       if (isSelectEnum(t.item)) {
         return {
           type: 'enumList',
-          options: t.item.items.map(String),
+          options: enumValues(t.item),
           closed: t.item.closed,
           ...lookupOf(t.item.subtype),
         }

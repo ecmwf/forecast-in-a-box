@@ -20,7 +20,7 @@ from packaging.version import Version
 
 from forecastbox.domain.glyphs.resolution import remap_glyph_names
 from forecastbox.domain.plugin.compatibility import get_compatible_versions
-from forecastbox.domain.plugin.db import PluginStateRecord, get_plugin_state
+from forecastbox.domain.plugin.db import get_plugin_state
 from forecastbox.domain.plugin.exceptions import PluginNotLoaded, TemplateExcluded, TemplateNotFound
 from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.domain.plugin.state import PluginManager

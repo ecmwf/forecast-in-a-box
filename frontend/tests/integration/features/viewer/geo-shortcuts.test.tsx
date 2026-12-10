@@ -16,7 +16,7 @@
  * toolbar's key badges until the next key, click or blur.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { HotkeysProvider, KeyStateTracker } from '@tanstack/react-hotkeys'
 import { NAV_ZOOM_STEP } from '@/features/viewer/geo/map-nav'
@@ -117,6 +117,11 @@ describe('useGeoShortcuts continuous pan', () => {
   })
 
   it('cannot run away when macOS swallows the letter keyup', async () => {
+    // The tracker releases held keys on a Meta keyup only on macOS, so pose as one on any host.
+    const platform = vi
+      .spyOn(navigator, 'platform', 'get')
+      .mockReturnValue('MacIntel')
+    onTestFinished(() => platform.mockRestore())
     const onPan = vi.fn()
     await renderHarness(onPan)
 

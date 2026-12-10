@@ -20,7 +20,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fiab_core.fable import PluginCompositeId, PluginId, PluginStoreId
+from fiab_core.fable import PluginCompositeId, PluginCompositeIdStr, PluginId, PluginStoreId
 from pyrsistent import pmap
 
 import forecastbox.domain.plugin.notifications as notifications_module
@@ -128,7 +128,7 @@ def test_run_managed_finishes_ok_on_normal_completion() -> None:
 
 
 def test_notify_success_derives_event_name_from_payload() -> None:
-    payload = PluginSettingsAppliedEvent(plugin_id="store/plugin")
+    payload = PluginSettingsAppliedEvent(plugin_id=PluginCompositeIdStr("store/plugin"))
     with patch.object(notifications_module, "submit_event") as mock_submit_event:
         notifications_module.notify_success(payload)
     mock_submit_event.assert_called_once()
@@ -139,7 +139,7 @@ def test_notify_success_derives_event_name_from_payload() -> None:
 
 def test_run_managed_notifies_success_when_on_success_given() -> None:
     PluginManager.operation_in_progress = True
-    payload = PluginUninstalledEvent(plugin_id="store/plugin")
+    payload = PluginUninstalledEvent(plugin_id=PluginCompositeIdStr("store/plugin"))
     with patch.object(submit_module, "notify_success") as mock_notify:
         submit_module._run_managed("trigger", lambda: None, payload)
     mock_notify.assert_called_once_with(payload)
@@ -147,7 +147,7 @@ def test_run_managed_notifies_success_when_on_success_given() -> None:
 
 def test_run_managed_does_not_notify_success_on_failure() -> None:
     PluginManager.operation_in_progress = True
-    payload = PluginUninstalledEvent(plugin_id="store/plugin")
+    payload = PluginUninstalledEvent(plugin_id=PluginCompositeIdStr("store/plugin"))
 
     def _boom() -> None:
         raise RuntimeError("boom")

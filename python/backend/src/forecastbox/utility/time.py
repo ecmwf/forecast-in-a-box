@@ -13,6 +13,7 @@ logic as well, to have a consistent behaviour wrt naive timestamps and UTC etc""
 # NOTE this file should be kept consistent with fiab-core's types handling of
 # datetimes and dates! It would be however odd to make this coupling explicit
 
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -26,6 +27,7 @@ TimeQueryReason = Literal[
     "glyph_resolution",  # eg when a cascade job starts executing
     "dbref",  # for db inserts and created_at/updated_at
     "pylock_save",  # for creating the pylock.toml.timestamp file utilized by the installer
+    "gateway_launch",  # for identifying a launched gateway
 ]
 
 
@@ -46,6 +48,24 @@ def current_time(reason: TimeQueryReason) -> datetime:
 def log_directory_timestamp() -> str:
     """Return the current time formatted as a prefix for log directory names."""
     return current_time("dbref").strftime("%Y-%m-%dT%H")
+
+
+LOG_TOKEN_TIMESTAMP_PATTERN = r"\d{8}T\d{6}Z"
+_LOG_TOKEN_TIMESTAMP_FORMAT = "%Y%m%dT%H%M%SZ"
+
+
+def log_token_timestamp(value: datetime) -> str:
+    """Return the UTC time of `value` formatted as `YYYYmmddTHHMMSSZ`."""
+    if value.tzinfo is not None:
+        value = value.astimezone(UTC)
+    return value.strftime(_LOG_TOKEN_TIMESTAMP_FORMAT)
+
+
+def parse_log_token_timestamp(token: str) -> datetime:
+    """Parse a `YYYYmmddTHHMMSSZ` token into a UTC-aware datetime."""
+    if re.fullmatch(LOG_TOKEN_TIMESTAMP_PATTERN, token) is None:
+        raise ValueError(f"not a log token timestamp: {token!r}")
+    return datetime.strptime(token, _LOG_TOKEN_TIMESTAMP_FORMAT).replace(tzinfo=UTC)
 
 
 def get_sleepable_difference(current: datetime, target: datetime) -> float:

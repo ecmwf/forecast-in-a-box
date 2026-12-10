@@ -37,10 +37,10 @@ from forecastbox.utility.config import ConcurrentPools
 logger = logging.getLogger(__name__)
 
 
-def fetch_gateway_job_state(cascade_job_id: str) -> dict:
+def fetch_gateway_job_state(cascade_job_id: JobId) -> dict:
     """Blocking gateway query; never raises, errors are embedded in the returned dict."""
     try:
-        request = api.JobProgressRequest(job_ids=[JobId(cascade_job_id)])
+        request = api.JobProgressRequest(job_ids=[cascade_job_id])
         return client.request_response(request, get_gateway_url()).model_dump()
     except TimeoutError:
         return {"progresses": {}, "datasets": {}, "error": "TimeoutError"}
@@ -48,7 +48,7 @@ def fetch_gateway_job_state(cascade_job_id: str) -> dict:
         return {"progresses": {}, "datasets": {}, "error": repr(e)}
 
 
-def build_logs_archive(cascade_job_id: str, db_entity_ser: bytes, gw_state: dict) -> bytes:
+def build_logs_archive(cascade_job_id: JobId, db_entity_ser: bytes, gw_state: dict) -> bytes:
     """Blocking disk work; raises RunLogsArchiveFailed on failure."""
     try:
         buffer = io.BytesIO()

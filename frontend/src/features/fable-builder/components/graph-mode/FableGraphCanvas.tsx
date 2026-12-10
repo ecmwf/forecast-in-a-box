@@ -20,7 +20,6 @@ import {
   useNodesState,
   useReactFlow,
 } from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
 import { FableEdgeComponent } from './FableEdge'
 import { BlockNode } from './nodes/BlockNode'
 import { BlockDragPreview } from './BlockDragPreview'
@@ -333,7 +332,7 @@ function FableGraphCanvasInner({ catalogue }: FableGraphCanvasProps) {
   // Respond to fit view trigger from the header
   useEffect(() => {
     if (fitViewTrigger > 0) {
-      fitView({ padding: 0.3, maxZoom: 1 })
+      fitView({ padding: '11.5%', maxZoom: 1 })
     }
   }, [fitViewTrigger, fitView])
 
@@ -357,7 +356,7 @@ function FableGraphCanvasInner({ catalogue }: FableGraphCanvasProps) {
       last = { w: width, h: height }
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        fitView({ padding: 0.2, maxZoom: 1, duration: 200 })
+        fitView({ padding: '8.3%', maxZoom: 1, duration: 200 })
       }, 150)
     })
     observer.observe(element)

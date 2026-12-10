@@ -151,7 +151,7 @@ class BlueprintRetrieveResult(FiabBaseModel):
     display_name: str | None = None
     display_description: str | None = None
     tags: list[Tag] = Field(default_factory=list)
-    parent_id: str | None = None
+    parent_id: BlueprintId | None = None
     source: str
     fiabcore_major: int
     created_at: str
@@ -185,7 +185,7 @@ class BlueprintSaveCommand(FiabBaseModel):
     display_name: str | None = None
     display_description: str | None = None
     tags: list[Tag] = Field(default_factory=list)
-    parent_id: str | None = None
+    parent_id: BlueprintId | None = None
 
 
 # ---------------------------------------------------------------------------

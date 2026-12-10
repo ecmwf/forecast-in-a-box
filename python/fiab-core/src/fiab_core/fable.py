@@ -78,21 +78,25 @@ PluginId = NewType("PluginId", str)
 PluginStoreId = NewType("PluginStoreId", str)
 
 
+PluginCompositeIdStr = NewType("PluginCompositeIdStr", str)
+"""Stringified PluginCompositeId of the form store:local"""
+
+
 class PluginCompositeId(FiabCoreBaseModel):
     model_config = ConfigDict(frozen=True)
     store: PluginStoreId
     local: PluginId
 
     @classmethod
-    def from_str(cls, v: str) -> Self:
+    def from_str(cls, v: PluginCompositeIdStr | str) -> Self:
         if ":" not in v:
             raise ValueError("must be of the form store:local")
         store, local = v.split(":", 1)
         return cls(store=PluginStoreId(store), local=PluginId(local))
 
     @staticmethod
-    def to_str(k: "PluginCompositeId") -> str:
-        return f"{k.store}:{k.local}"
+    def to_str(k: "PluginCompositeId") -> PluginCompositeIdStr:
+        return PluginCompositeIdStr(f"{k.store}:{k.local}")
 
 
 class BlockFactoryCatalogue(FiabCoreBaseModel):

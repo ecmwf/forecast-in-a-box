@@ -26,7 +26,6 @@ import {
   useNodesState,
   useReactFlow,
 } from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
 import { Maximize2, Minimize2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -172,7 +171,7 @@ function RunCanvasInner({
     }
     // Wait a frame for nodes to re-render at their new size
     requestAnimationFrame(() => {
-      fitView({ duration: 300, padding: 0.1, maxZoom: FIT_MAX_ZOOM })
+      fitView({ duration: 300, padding: '4.5%', maxZoom: FIT_MAX_ZOOM })
     })
   }, [showConfig, fitView])
 
@@ -187,7 +186,7 @@ function RunCanvasInner({
       if (width === 0 || height === 0) return // skip transient 0×0 during reflow
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        fitView({ padding: 0.15, duration: 200, maxZoom: FIT_MAX_ZOOM })
+        fitView({ padding: '6.5%', duration: 200, maxZoom: FIT_MAX_ZOOM })
       }, 80)
     })
     observer.observe(element)
@@ -298,7 +297,7 @@ function RunCanvasInner({
               panOnDrag={true}
               zoomOnScroll={true}
               fitView={true}
-              fitViewOptions={{ padding: 0.15, maxZoom: FIT_MAX_ZOOM }}
+              fitViewOptions={{ padding: '6.5%', maxZoom: FIT_MAX_ZOOM }}
               // Default 0.5 floor can't fit a wide pipeline into a phone container.
               minZoom={0.1}
               onNodeClick={(_event, node) => {

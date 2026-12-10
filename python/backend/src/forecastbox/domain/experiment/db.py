@@ -28,7 +28,7 @@ from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.experiment.exceptions import ExperimentAccessDenied, ExperimentNotFound, ExperimentVersionConflict
 from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentType
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry
 from forecastbox.utility.time import current_time
 
@@ -37,7 +37,7 @@ from forecastbox.utility.time import current_time
 class ExperimentDefinitionRecord:
     experiment_definition_id: ExperimentDefinitionId
     version: int
-    created_by: str
+    created_by: UserId
     created_at: dt.datetime
     display_name: str | None
     display_description: str | None
@@ -61,7 +61,7 @@ def _to_experiment_record(row: ExperimentDefinition) -> ExperimentDefinitionReco
     return ExperimentDefinitionRecord(
         experiment_definition_id=ExperimentDefinitionId(str(cast(Any, row.experiment_definition_id))),
         version=cast(int, row.version),
-        created_by=cast(str, row.created_by),
+        created_by=cast(UserId, row.created_by),
         created_at=cast(dt.datetime, row.created_at),
         display_name=cast(str | None, row.display_name),
         display_description=cast(str | None, row.display_description),
@@ -81,7 +81,7 @@ def upsert_experiment_definition(
     blueprint_id: BlueprintId,
     blueprint_version: int,
     experiment_type: ExperimentType,
-    created_by: str,
+    created_by: UserId,
     experiment_definition: dict | None = None,
     display_name: str | None = None,
     display_description: str | None = None,

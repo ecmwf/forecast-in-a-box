@@ -22,6 +22,7 @@ time.
 import json
 import logging
 import pathlib
+from enum import Enum
 from functools import partial
 from typing import TYPE_CHECKING, Annotated, Any, Self, cast, get_args
 
@@ -53,6 +54,7 @@ from forecastbox.domain.lens.manager import (
     start_skinny_wms,
     stop_instance,
 )
+from forecastbox.domain.lens.types import LensId, LensMetadataId
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.concurrency.ports import NoFreePortsException
@@ -109,6 +111,10 @@ class LensInstanceDetailResponse(FiabBaseModel):
         )
 
 
+class LensStopResult(str, Enum):
+    ok = "ok"
+
+
 class SupportedLensDetail(FiabBaseModel):
     name: str
     route: str
@@ -152,7 +158,7 @@ async def get_lens_status(
 
 
 @router.delete("/stop")
-async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext = Depends(get_auth_context)) -> str:
+async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext = Depends(get_auth_context)) -> LensStopResult:
     """Stop and remove a lens instance."""
     try:
         await execution_manager.awaitable_submit(ConcurrentPools.General, TaskName("lens.stop"), partial(stop_instance, lens_instance_id))
@@ -160,7 +166,7 @@ async def stop_lens(lens_instance_id: LensInstanceId, auth_context: AuthContext 
         raise HTTPException(status_code=404, detail=f"Lens instance {lens_instance_id!r} not found")
     except LensManagerBusy:
         raise HTTPException(status_code=503, detail="Lens manager is busy")
-    return "ok"
+    return LensStopResult.ok
 
 
 @router.get("/list")
@@ -236,7 +242,7 @@ async def list_supported_lenses() -> list[SupportedLensDetail]:
 #  - delete always targets the caller's own row only, regardless of admin status.
 
 
-def _validate_lens_id(lens_id: str) -> None:
+def _validate_lens_id(lens_id: LensId) -> None:
     if lens_id not in SUPPORTED_LENS_IDS:
         raise HTTPException(status_code=404, detail=f"Lens {lens_id!r} is not supported.")
 
@@ -244,8 +250,8 @@ def _validate_lens_id(lens_id: str) -> None:
 class LensMetadataResponse(FiabBaseModel):
     """Detail of a single lens metadata row, returned by list and post endpoints."""
 
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
     metadata_content: Any
     public: bool
     created_by: str
@@ -265,15 +271,15 @@ class LensMetadataListResponse(FiabBaseModel):
 class LensMetadataListFilters(FiabBaseModel):
     """Query-parameter filters for the lens metadata list endpoint."""
 
-    lens_id: str
-    lens_metadata_id: str | None = None
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId | None = None
 
 
 class LensMetadataPostRequest(FiabBaseModel):
     """Request body for creating or updating the caller's lens metadata row."""
 
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
     metadata_content: Any
     public: bool = False
 
@@ -281,8 +287,8 @@ class LensMetadataPostRequest(FiabBaseModel):
 class LensMetadataDeleteRequest(FiabBaseModel):
     """Identifies the caller's own lens metadata row to delete."""
 
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
 
 
 def _row_to_metadata_response(row: metadata_db.LensMetadataRecord) -> LensMetadataResponse:

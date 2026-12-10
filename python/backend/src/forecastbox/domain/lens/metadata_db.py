@@ -22,30 +22,31 @@ from typing import Any, cast
 from sqlalchemy import Select, delete, func, or_, select, update
 
 import forecastbox.schemata.jobs as _jobs_module
+from forecastbox.domain.lens.types import LensId, LensMetadataId
 from forecastbox.schemata.lens import LensMetadata
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry
 from forecastbox.utility.time import current_time
 
 
 @dataclass(frozen=True, eq=True, slots=True)
 class LensMetadataRecord:
-    lens_id: str
-    lens_metadata_id: str
+    lens_id: LensId
+    lens_metadata_id: LensMetadataId
     metadata_content: Any
     public: bool
-    created_by: str
+    created_by: UserId
     created_at: dt.datetime
     updated_at: dt.datetime
 
 
 def _to_record(row: LensMetadata) -> LensMetadataRecord:
     return LensMetadataRecord(
-        lens_id=cast(str, row.lens_id),
-        lens_metadata_id=cast(str, row.lens_metadata_id),
+        lens_id=cast(LensId, row.lens_id),
+        lens_metadata_id=cast(LensMetadataId, row.lens_metadata_id),
         metadata_content=cast(Any, row.metadata_content),
         public=cast(bool, row.public),
-        created_by=cast(str, row.created_by),
+        created_by=cast(UserId, row.created_by),
         created_at=cast(dt.datetime, row.created_at),
         updated_at=cast(dt.datetime, row.updated_at),
     )
@@ -68,8 +69,8 @@ def _visibility_filter(query: Select, auth_context: AuthContext) -> Select:
 
 
 def upsert_lens_metadata(
-    lens_id: str,
-    lens_metadata_id: str,
+    lens_id: LensId,
+    lens_metadata_id: LensMetadataId,
     metadata_content: Any,
     public: bool,
     auth_context: AuthContext,
@@ -127,11 +128,11 @@ def upsert_lens_metadata(
 
 
 def list_lens_metadata(
-    lens_id: str,
+    lens_id: LensId,
     auth_context: AuthContext,
     offset: int = 0,
     limit: int | None = None,
-    lens_metadata_id: str | None = None,
+    lens_metadata_id: LensMetadataId | None = None,
 ) -> Iterable[LensMetadataRecord]:
     """Return LensMetadata rows for ``lens_id`` visible to the caller, with optional paging.
 
@@ -161,7 +162,7 @@ def list_lens_metadata(
     return dbRetry(function)
 
 
-def count_lens_metadata(lens_id: str, auth_context: AuthContext, lens_metadata_id: str | None = None) -> int:
+def count_lens_metadata(lens_id: LensId, auth_context: AuthContext, lens_metadata_id: LensMetadataId | None = None) -> int:
     """Return the total number of LensMetadata rows for ``lens_id`` visible to the caller."""
 
     def function(i: int) -> int:
@@ -175,7 +176,7 @@ def count_lens_metadata(lens_id: str, auth_context: AuthContext, lens_metadata_i
     return dbRetry(function)
 
 
-def delete_lens_metadata(lens_id: str, lens_metadata_id: str, auth_context: AuthContext) -> LensMetadataRecord | None:
+def delete_lens_metadata(lens_id: LensId, lens_metadata_id: LensMetadataId, auth_context: AuthContext) -> LensMetadataRecord | None:
     """Delete the caller's own LensMetadata row for (lens_id, lens_metadata_id).
 
     Always scoped to the caller's own row (``created_by == auth_context.user_id``),

@@ -12,27 +12,6 @@ Each section below is meant to be a self-contained task. Sections are roughly or
 
 ---
 
-## 11. Route contracts not materialized as pydantic classes
-
-**Guideline** (`routes/__init__.py`): "the contract is always materialized as a dedicated self-contained pydantic class";
-"for enum-like fields, the contract explicitly lists the values". `development.md`: "if an object would cross
-language/host boundaries go with pydantic".
-
-**Breach** (types defined in domain/utility modules are covered in `backend-leaking_entities.md`; this is about the
-form of the contract):
-* `routes/status.py::StatusResponse` and `routes/admin.py::ConfigResponse` are `@dataclass`es.
-* `routes/artifacts.py::download_model_endpoint` / `delete_model_endpoint` return ad hoc `dict[str, str | int]` /
-  `dict[str, str]` with an implicit `status` enum.
-* `routes/gateway.py` and `routes/lens.py::stop_lens`, `routes/experiment.py::get_next_experiment_run` return bare
-  strings whose values are effectively enums (`"started"`, `"not managed"`, `"not scheduled currently"`, ...).
-* `routes/experiment.py::ExperimentRunDetail.status: str` -- should be a `Literal` (cf. `RunDetailStatus` in
-  `routes/run.py`).
-* `routes/admin.py` user routes return `HTMLResponse` with prose content for success.
-
-All of these are frontend-visible: coordinate the change with the frontend (keep `/api/v1` per `routes/__init__.py`).
-
----
-
 ## 12. Contract shape conventions for domain entities
 
 **Guideline** (`routes/__init__.py`): "the contract follows encapsulation -- for example, a pair (id, version) is a
@@ -49,24 +28,6 @@ but are used only as query-param groups. Owner naming is inconsistent: `user` in
 **Fix**: this is a contract-breaking change, to be done together with the frontend. Either execute it (introduce
 `BlueprintRef`, `RunRef`, `ExperimentRef` pydantic classes and nest them) or, if the team decides against it, relax the
 guideline in `routes/__init__.py`.
-
----
-
-## 13. Missing `NewType`s for semantically restricted primitives
-
-**Guideline**: "when using a primitive type in a semantically restricted context, utilize typing.NewType".
-
-**Breach**:
-* user ids: `utility/auth.py::AuthContext.user_id: str`, and every `created_by: str` in the db records
-  (`domain/run/db.py`, `domain/blueprint/db.py`, `domain/experiment/db.py`, `domain/glyphs/global_db.py`,
-  `domain/lens/metadata_db.py`, `domain/experiment/scheduling/job_utils.py`). Note that `created_by` holds either a user id
-  or a stringified `PluginCompositeId` (plugin templates), so a `UserId`/`OwnerId` type should capture that.
-* cascade job id: `cascade_job_id: str` throughout `domain/run/*` (`db.py`, `service.py`, `stop.py`, `logs.py`,
-  `cascade.py`) -- cascade's own `JobId` could be used.
-* plugin ids: `plugin_id: str` (stringified `PluginCompositeId`) in `domain/plugin/db.py` and `domain/plugin/events.py`,
-  with `PluginCompositeId.to_str/from_str` scattered over routes and domain.
-* `BlueprintRecord.parent_id: str | None` and the `parent_id` request fields (presumably a `BlueprintId`),
-  `ExperimentNextRecord.experiment_next_id: str`, `lens_id`/`lens_metadata_id: str` in `domain/lens/metadata_db.py`.
 
 ---
 

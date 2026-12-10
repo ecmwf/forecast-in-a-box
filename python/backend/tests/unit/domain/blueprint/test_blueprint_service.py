@@ -11,7 +11,6 @@
 
 import pytest
 from fiab_core.fable import (
-    BlockFactory,
     BlockFactoryId,
     BlockInstance,
     BlockInstanceId,
@@ -35,7 +34,7 @@ from forecastbox.domain.blueprint.service import (
 )
 from forecastbox.domain.glyphs.global_db import GlyphResolutionBuckets
 from forecastbox.domain.glyphs.intrinsic import get_values_and_examples
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 
 _REAL_PLUGIN_ID = PluginCompositeId(store=PluginStoreId("myStore"), local=PluginId("myPlugin"))
 _BLOCK_A = BlockInstanceId("blockA")
@@ -214,7 +213,7 @@ def test_resolve_builder_with_examples_does_not_mutate_original() -> None:
 # validate_expand_sync -- local glyph name validation
 # ---------------------------------------------------------------------------
 
-_AUTH = AuthContext(user_id="tester", is_admin=True)
+_AUTH = AuthContext(user_id=UserId("tester"), is_admin=True)
 _EMPTY_BUCKETS = GlyphResolutionBuckets(public_overriddable={}, user_own={}, public_nonoverridable={})
 
 

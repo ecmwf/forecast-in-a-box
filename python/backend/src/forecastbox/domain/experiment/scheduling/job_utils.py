@@ -21,6 +21,7 @@ from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.experiment.scheduling.dt_utils import calculate_next_run
 from forecastbox.domain.run.db import CompilerRuntimeContext
 from forecastbox.domain.run.types import ExperimentDefinitionId
+from forecastbox.utility.auth import UserId
 from forecastbox.utility.time import value_dt2str
 
 
@@ -29,7 +30,7 @@ class RunnableExperiment:
     """Carries the Blueprint and all metadata needed to submit and track a scheduled run."""
 
     blueprint: BlueprintRecord
-    created_by: str
+    created_by: UserId
     next_run_at: dt.datetime | None
     scheduled_at: dt.datetime
     experiment_id: ExperimentDefinitionId

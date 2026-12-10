@@ -26,7 +26,7 @@ RunStatus = Literal["submitted", "preparing", "running", "stopping", "stopped", 
 class Run(Base):
     """A single computation that has happened or is happening.
 
-    Mutable (status, outputs, error, cascade identifiers are written at runtime).
+    Mutable (status, outputs, error, cascade job and gateway ids are written at runtime).
     Composite primary key is (run_id, attempt_count); re-runs share the same `run_id`.
     The optional `experiment_id` links this execution to an experiment.
     `compiler_runtime_context` carries per-execution dynamic values (e.g.
@@ -57,7 +57,7 @@ class Run(Base):
 
     # Filled after successful cascade submission
     cascade_job_id = Column(String(255), nullable=True)
-    cascade_proc = Column(Integer, nullable=True)
+    cascade_gateway_id = Column(String(255), nullable=True)
 
     is_deleted = Column(Boolean, nullable=False, default=False)
 

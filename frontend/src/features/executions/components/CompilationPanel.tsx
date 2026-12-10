@@ -20,7 +20,6 @@ import {
   ReactFlowProvider,
   useNodesState,
 } from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
 import { Share2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Node, NodeMouseHandler, ReactFlowInstance } from '@xyflow/react'
@@ -154,7 +153,7 @@ export function CompilationPanel({
   useEffect(() => {
     if (graph.nodes.length === 0) return
     const id = requestAnimationFrame(() => {
-      flowRef.current?.fitView({ padding: 0.18, duration: 300 })
+      flowRef.current?.fitView({ padding: '7.6%', duration: 300 })
     })
     return () => cancelAnimationFrame(id)
   }, [graph])
@@ -334,7 +333,7 @@ export function CompilationPanel({
             onInit={(instance) => {
               flowRef.current = instance
               // Initial fit — the graph-change effect handles later updates.
-              requestAnimationFrame(() => instance.fitView({ padding: 0.18 }))
+              requestAnimationFrame(() => instance.fitView({ padding: '7.6%' }))
             }}
             nodes={flowNodes}
             onNodesChange={onNodesChange}
@@ -346,7 +345,7 @@ export function CompilationPanel({
             panOnDrag={true}
             zoomOnScroll={true}
             fitView={true}
-            fitViewOptions={{ padding: 0.18 }}
+            fitViewOptions={{ padding: '7.6%' }}
             onNodeMouseEnter={handleNodeMouseEnter}
             onNodeMouseLeave={handleNodeMouseLeave}
             onNodeClick={handleNodeClick}

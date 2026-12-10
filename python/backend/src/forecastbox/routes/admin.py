@@ -15,7 +15,6 @@ Contains many varied utility routes related to user management, releases, versio
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
 from functools import partial
 from typing import Literal, TypeVar
 
@@ -140,7 +139,8 @@ async def update_release(tag: str | None = None, admin: UserRead | None = Depend
 
 @router.get("/settings", response_model=ExportedSchemas)
 async def get_settings(admin: UserRead | None = Depends(get_admin_user)) -> ExportedSchemas:
-    """Get current settings"""
+    """Returns the settings the backend is currently running with."""
+    # NOTE it would be good to add the flag of restart required, or somehow distinguish between live and pending settings, but we dont want to mess with the rsjf business at the moment
     settings = ExposedSettings()
     return settings.to_rjsf().export_all()
 
@@ -152,31 +152,34 @@ def _update_config_sections(
 ) -> None:
     """Overwrite the backend, external and cascade sections of `target` in place with the given values.
 
-    Not atomic and not synchronised with concurrent readers of the config.
+    Mutates `target` in place, is not atomic and not synchronised with concurrent readers of the config, so
+    must only be called with a copy of the live config.
     """
 
     def update(old: FiabBaseModel, new: FiabBaseModel) -> None:
-        for key, val in new.model_dump().items():
-            setattr(old, key, val)
+        for key in type(new).model_fields:
+            setattr(old, key, getattr(new, key))
 
     update(target.backend, backend)
     update(target.external, external)
     update(target.cascade, cascade)
 
 
-# TODO rework/rethink, this does not play along nicely with the concurrent object modifications etc
 @router.patch("/settings", response_class=HTMLResponse, deprecated=True)
 async def update_settings(settings: ExposedSettings, admin: UserRead | None = Depends(get_admin_user)) -> HTMLResponse:
-    """Update settings"""
+    """Persists the settings to config.toml. They apply on the next restart and do not change the running backend."""
+
+    def _persist(settings: ExposedSettings) -> None:
+        updated = config.model_copy(deep=True)
+        _update_config_sections(updated, settings.backend, settings.external, settings.cascade)
+        updated.save_to_file()
 
     try:
-        _update_config_sections(config, settings.backend, settings.external, settings.cascade)
+        await _io("admin.save_config", partial(_persist, settings))
     except Exception as e:
         return HTMLResponse(content=str(e), status_code=500)
-
-    await _io("admin.save_config", config.save_to_file)
-
-    return HTMLResponse(content="Settings updated successfully", status_code=200)
+    # TODO restart the backend automatically
+    return HTMLResponse(content="Settings saved, restart the backend to apply them", status_code=200)
 
 
 @router.get("/users", response_model=list[UserRead])
@@ -194,14 +197,13 @@ async def get_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_us
     return UserRead.model_validate(user, from_attributes=True)
 
 
-@router.delete("/users/{user_id}", response_class=HTMLResponse)
-async def delete_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_user)) -> HTMLResponse:
+@router.delete("/users/{user_id}")
+async def delete_user(user_id: UUID4, admin: UserRead | None = Depends(get_admin_user)) -> None:
     """Delete a user by ID"""
     await delete_user_by_id(user_id)
     # NOTE is there a way to get number of affected rows from the result? Except for running two selects...
     # if not user:
     #    raise HTTPException(status_code=404, detail="User not found")
-    return HTMLResponse(content="User deleted successfully", status_code=200)
 
 
 @router.put("/users/{user_id}", response_model=UserRead)
@@ -217,19 +219,22 @@ async def update_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead | N
     return UserRead.model_validate(user, from_attributes=True)
 
 
-@router.patch("/users/{user_id}", response_class=HTMLResponse)
-async def patch_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead = Depends(get_admin_user)) -> HTMLResponse:
+@router.patch("/users/{user_id}", response_model=UserRead)
+async def patch_user(user_id: UUID4, user_data: UserUpdate, admin: UserRead = Depends(get_admin_user)) -> UserRead:
     """Patch a user by ID. Only the fields of `UserUpdate` that are set are applied."""
     update_dict = user_data.model_dump(exclude_unset=True, exclude_none=True)
     if "password" in update_dict:
         raise HTTPException(status_code=404, detail="Password update not supported")
     if update_dict:
         await patch_user_by_id(user_id, update_dict)
-    return HTMLResponse(content="User updated successfully", status_code=200)
+    # NOTE little dirty, ideally would be returned within the db session
+    user = await get_user_by_id(user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return UserRead.model_validate(user, from_attributes=True)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
-class ConfigResponse:
+class ConfigResponse(FiabBaseModel, frozen=True):
     language_iso639_1: str
     authType: Literal["anonymous", "authenticated"]
     loginEndpoint: str | None  # is None <=> authType is anonymous

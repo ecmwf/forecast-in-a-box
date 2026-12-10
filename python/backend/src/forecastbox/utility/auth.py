@@ -10,8 +10,11 @@
 """Cross-domain authentication context helpers."""
 
 from dataclasses import dataclass
+from typing import NewType
 
-PASSTHROUGH_USER_ID = "user"
+UserId = NewType("UserId", str)
+
+PASSTHROUGH_USER_ID = UserId("user")
 """Sentinel user-id stored in all resources created under passthrough (auth-disabled) mode."""
 
 
@@ -28,7 +31,7 @@ class AuthContext:
       always non-null and admin access is granted.
     """
 
-    user_id: str
+    user_id: UserId
     is_admin: bool
 
     def has_admin(self) -> bool:

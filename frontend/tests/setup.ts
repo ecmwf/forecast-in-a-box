@@ -21,6 +21,8 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 import { cleanup } from 'vitest-browser-react'
+// The app loads React Flow's styles through styles.css, which browser tests skip.
+import '@xyflow/react/style.css'
 import { worker } from '../mocks/browser'
 import { resetJobsState } from '../mocks/data/job.data'
 import { resetWmsState } from '../mocks/data/wms.data'

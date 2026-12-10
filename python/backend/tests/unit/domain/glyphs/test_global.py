@@ -20,11 +20,11 @@ import forecastbox.domain.glyphs.global_db as global_glyph_db
 from forecastbox.domain.glyphs.global_db import GlyphResolutionBuckets
 from forecastbox.domain.glyphs.types import GlobalGlyphId
 from forecastbox.schemata.jobs import Base
-from forecastbox.utility.auth import AuthContext
+from forecastbox.utility.auth import AuthContext, UserId
 
-_user1 = AuthContext(user_id="user1", is_admin=False)
-_user2 = AuthContext(user_id="user2", is_admin=False)
-_admin = AuthContext(user_id="admin", is_admin=True)
+_user1 = AuthContext(user_id=UserId("user1"), is_admin=False)
+_user2 = AuthContext(user_id=UserId("user2"), is_admin=False)
+_admin = AuthContext(user_id=UserId("admin"), is_admin=True)
 
 
 @pytest.fixture
@@ -244,7 +244,7 @@ def test_resolution_same_key_different_users(mem_session_maker: sessionmaker[Ses
 def test_resolution_tie_break_by_updated_at(mem_session_maker: sessionmaker[Session]) -> None:
     """When two public glyphs have the same key, the most recently updated one wins."""
     global_glyph_db.upsert_global_glyph("contested", "old_val", True, True, _admin)
-    admin2 = AuthContext(user_id="admin2", is_admin=True)
+    admin2 = AuthContext(user_id=UserId("admin2"), is_admin=True)
     global_glyph_db.upsert_global_glyph("contested", "newer_val", True, True, admin2)
     buckets = global_glyph_db.get_glyphs_for_resolution(_user1)
     assert buckets.public_overriddable["contested"] == "newer_val"

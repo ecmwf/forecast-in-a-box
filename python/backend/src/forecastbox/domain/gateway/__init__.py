@@ -8,7 +8,7 @@
 # nor does it submit to any jurisdiction.
 
 """
-Manages the Gateway domain -- process lifecycle and connection URL used by
+Manages the Gateway domain -- process lifecycle, gateway ids (identifying which gateway a Run was submitted to) and connection URL used by
 other domains to execute and inspect workflow jobs.
 
 Depends on utility config and Cascade runtime bindings. Loosely coupled with the Notification domain

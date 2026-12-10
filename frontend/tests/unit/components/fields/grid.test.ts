@@ -32,28 +32,7 @@ function errorCode(raw: string): string | null {
 }
 
 describe('parseGrid', () => {
-  // fiab-core's conformance grid rows (ecmwf#667).
-  it('accepts what the backend accepts', () => {
-    for (const valid of [
-      '0.25',
-      '0.1',
-      '0.25/0.5',
-      'n320',
-      'O1280',
-      'O8000',
-      'F80',
-      'f320',
-      'O96',
-      'auto',
-      '1',
-      '2/1',
-      '0.5/1',
-      'n1280',
-    ]) {
-      expect(errorCode(valid), valid).toBeNull()
-    }
-  })
-
+  // Acceptance is held to fiab-core's corpus in fable-type-conformance.test.ts.
   it('rejects what the backend rejects, with its reason', () => {
     expect(errorCode('0.01')).toBe('tooFine')
     expect(errorCode('0.099')).toBe('tooFine')
