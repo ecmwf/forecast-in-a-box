@@ -68,11 +68,12 @@ dev *args:
     # conditional expansion into itself (${var+"$var"} basically)
     for arg in ${args[@]+"${args[@]}"} ; do
         if [ "$arg" == "reinstall" ] ; then
-            echo "reinstall! Will drop the db and sync the venv"
+            echo "reinstall! Will drop the db, logs, and sync the venv"
             pushd {{py_root}}/backend
             uv sync
             rm -rf .fiab/*db
             rm -f $FIAB_FIRSTRUN_MARKER
+            rm -rf .fiab/logs
             popd
         fi
     done
