@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -8,7 +7,8 @@ import pytest
 
 import forecastbox.domain.gateway.service as gateway_service
 from forecastbox.domain.gateway.exceptions import GatewayExited, GatewayNotRunning, GatewayNotStarted
-from forecastbox.utility.config import GatewayStartupParams, LocalGateway, RemoteGateway, UnmanagedGateway, config
+from forecastbox.utility.config import GatewayStartupParams, LocalGateway, UnmanagedGateway, config
+from forecastbox.utility.structural import frozendc
 
 
 def test_local_process_entrypoint_passes_shared_path(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -26,7 +26,7 @@ def test_local_process_entrypoint_passes_shared_path(monkeypatch: pytest.MonkeyP
     assert captured["max_concurrent_jobs"] == 2
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeHandle:
     remote_port: int
 

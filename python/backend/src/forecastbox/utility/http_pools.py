@@ -28,7 +28,6 @@ Callers must not close the retrieved clients, and must not enter them as context
 """
 
 import logging
-from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Mapping
@@ -88,7 +87,7 @@ class HttpPoolsAlreadyStarted(RuntimeError):
     """Raised when `start_http_pools` is called while the pools are already started."""
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _Registry:
     sync: Mapping[HttpProfile, httpx.Client]
     asynchronous: Mapping[HttpProfile, httpx.AsyncClient]
