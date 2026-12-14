@@ -12,8 +12,9 @@
 Also hosts archive creation for run output directories.
 
 Queries the gateway for the job state and packages it, the run record and the
-matching log files into an in-memory ZIP archive. Blocking work is executed on
-named execution-manager pools.
+matching log files into an in-memory ZIP archive. The log files are selected from the
+log root (see `domain.gateway.logs`) by the job id and gateway id of the run, regardless of
+which backend launch executed it. Blocking work is executed on named execution-manager pools.
 """
 
 import io
@@ -28,11 +29,14 @@ import orjson
 from cascade.controller.report import JobId
 from cascade.gateway import api, client
 
-from forecastbox.domain.gateway.service import get_gateway_url, get_logs_directory
+from forecastbox.domain.gateway.logs import LogEntity, LogEntityKind, LogSession, entity_files, get_log_session, scan_log_root
+from forecastbox.domain.gateway.service import get_gateway_url
+from forecastbox.domain.gateway.types import GatewayId, gateway_launch_token, is_local_gateway_id
 from forecastbox.domain.run.db import RunRecord
 from forecastbox.domain.run.exceptions import OutputPathNotFound, RunLogsArchiveFailed, RunNotSubmitted
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
@@ -48,27 +52,103 @@ def fetch_gateway_job_state(cascade_job_id: JobId) -> dict:
         return {"progresses": {}, "datasets": {}, "error": repr(e)}
 
 
-def build_logs_archive(cascade_job_id: JobId, db_entity_ser: bytes, gw_state: dict) -> bytes:
+@frozendc
+class LogSelection:
+    files: tuple[tuple[pathlib.Path, str], ...]
+    """Pairs of source path and archive name."""
+    manifest: dict
+    notes: tuple[str, ...]
+
+
+def _dotted(base: pathlib.Path, file: pathlib.Path) -> str:
+    return str(file.relative_to(base)).replace(os.sep, ".")
+
+
+def select_log_files(
+    entities: list[LogEntity],
+    cascade_job_id: JobId,
+    cascade_gateway_id: GatewayId | None,
+    session: LogSession,
+) -> LogSelection:
+    """Select the log files relevant to the run: its job directory, its gateway log, and the backend logs and lens directories
+    of the current backend and of the backend which submitted the run."""
+    files: list[tuple[pathlib.Path, str]] = []
+    notes: list[str] = []
+
+    job_dirs = [e for e in entities if e.kind == LogEntityKind.job and e.job_id == cascade_job_id]
+    if len(job_dirs) > 1:
+        notes.append("multiple job directories for the job id")
+    if not job_dirs:
+        notes.append("job directory not found (never spawned, stdout logging, remote gateway, or rotated)")
+    for d in job_dirs:
+        for f in entity_files(d):
+            files.append((f, f"job_{cascade_job_id}.{_dotted(d.path, f)}"))
+
+    token = None
+    if cascade_gateway_id and is_local_gateway_id(cascade_gateway_id):
+        token = gateway_launch_token(cascade_gateway_id)
+    if token is None:
+        notes.append(f"gateway {cascade_gateway_id} is not a local gateway, its logs are not available")
+    gateways = [e for e in entities if e.kind == LogEntityKind.gateway and e.gateway_token == token] if token else []
+    if token and not gateways:
+        notes.append("gateway log not found (stdout logging or rotated)")
+    for g in gateways:
+        files.append((g.path, g.path.name))
+
+    if job_dirs:
+        submission_backend = job_dirs[0].backend_id
+    elif gateways:
+        submission_backend = gateways[0].backend_id
+    else:
+        submission_backend = None
+        notes.append("submission backend unknown")
+    backend_ids = {session.backend_id} | ({submission_backend} if submission_backend is not None else set())
+
+    for backend_id in sorted(backend_ids):
+        backend_logs = [e for e in entities if e.kind == LogEntityKind.backend and e.backend_id == backend_id]
+        if not backend_logs:
+            notes.append(f"backend log of {backend_id} not found")
+        for b in backend_logs:
+            files.append((b.path, b.path.name))
+    for d in sorted((e for e in entities if e.kind == LogEntityKind.lens and e.backend_id in backend_ids), key=lambda e: e.path.name):
+        for f in entity_files(d):
+            files.append((f, f"{d.path.name}.{_dotted(d.path, f)}"))
+
+    manifest = {
+        "cascade_gateway_id": cascade_gateway_id,
+        "backend_ids": sorted(backend_ids),
+        "current_backend_id": session.backend_id,
+        "submission_backend_id": submission_backend,
+        "job_directories": [d.path.name for d in job_dirs],
+        "notes": notes,
+    }
+    return LogSelection(files=tuple(files), manifest=manifest, notes=tuple(notes))
+
+
+def build_logs_archive(cascade_job_id: JobId, cascade_gateway_id: GatewayId | None, db_entity_ser: bytes, gw_state: dict) -> bytes:
     """Blocking disk work; raises RunLogsArchiveFailed on failure."""
     try:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "a", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("db_entity.json", db_entity_ser)
             zf.writestr("gw_state.json", orjson.dumps(gw_state))
-            maybe_logs_directory = get_logs_directory()
-            if maybe_logs_directory.t is None:
-                zf.writestr("logs_directory.error.txt", f"logs directory missing: {maybe_logs_directory.e}")
+            try:
+                session = get_log_session()
+                selection = select_log_files(scan_log_root(session.root), cascade_job_id, cascade_gateway_id, session)
+            except Exception as e:
+                zf.writestr("logs_directory.error.txt", f"log selection failed: {repr(e)}")
             else:
-                p = pathlib.Path(maybe_logs_directory.t.name)
-                f = ""
-                try:
-                    for f in os.listdir(p):
-                        j_pref = f"job_{cascade_job_id}"
-                        # TODO once lens write log files with the same prefix, remove the `or` here
-                        if f == "backend.logs.txt" or f.startswith("gateway") or f.startswith(j_pref) or f.startswith("lens"):
-                            zf.write(f"{p / f}", arcname=f)
-                except Exception as e:
-                    zf.writestr("logs_directory.error.txt", f"{f} => {repr(e)}")
+                added: list[dict] = []
+                errors: list[dict] = []
+                for source, arcname in selection.files:
+                    try:
+                        size = source.stat().st_size
+                        zf.write(source, arcname=arcname)
+                        added.append({"archive_name": arcname, "source_path": str(source), "size": size})
+                    except Exception as e:
+                        errors.append({"archive_name": arcname, "source_path": str(source), "error": repr(e)})
+                manifest = {**selection.manifest, "files": added, "errors": errors}
+                zf.writestr("logs_selection.json", orjson.dumps(manifest, option=orjson.OPT_INDENT_2))
         return buffer.getvalue()
     except Exception as e:
         logger.exception("building zip")
@@ -89,7 +169,7 @@ async def get_run_logs_archive(run: RunRecord) -> bytes:
     return await execution_manager.awaitable_submit(
         ConcurrentPools.Io,
         TaskName("run.logs.build-archive"),
-        partial(build_logs_archive, cascade_job_id, db_entity_ser, gw_state),
+        partial(build_logs_archive, cascade_job_id, run.cascade_gateway_id, db_entity_ser, gw_state),
     )
 
 

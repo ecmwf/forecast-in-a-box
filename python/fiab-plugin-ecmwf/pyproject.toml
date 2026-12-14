@@ -61,7 +61,7 @@ log_cli = true
 
 [tool.uv]
 exclude-newer = "1 day"
-exclude-newer-package = { fiab-core = false }
+exclude-newer-package = { fiab-core = false, earthkit-workflows = false }
 
 [tool.uv.sources]
 fiab-core = { path = "../fiab-core", editable = true }

@@ -29,7 +29,7 @@ dependencies = [
   "aiosqlite",
   "apscheduler",
   "cloudpickle",
-  "earthkit-workflows>=0.14.1,<1.0.0",
+  "earthkit-workflows>=0.20.0,<1.0.0",
   "fastapi",
   "fastapi-users[oauth]",
   "fastapi-users-db-sqlalchemy",
@@ -116,7 +116,7 @@ required-environments = [
     "platform_python_implementation == 'CPython'"
 ]
 exclude-newer = "1 day"
-exclude-newer-package = { fiab-core = false }
+exclude-newer-package = { fiab-core = false, earthkit-workflows = false }
 
 [tool.ty.rules]
 missing-union-attribute = "ignore" # TODO actually fix all those occurrences instead

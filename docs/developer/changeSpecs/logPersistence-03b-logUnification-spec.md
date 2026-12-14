@@ -41,7 +41,7 @@ The implementer must not attempt any of these:
 
 ### 4.1 Ids
 
-* `BackendId` (`NewType`, in `utility/logs.py`): UTC start time of the backend process, `YYYYmmddTHHMMSSZ` (`utility/time.py::log_token_timestamp`, stage 02). Two backends started within the same second against the same root would collide; this is accepted (backend start takes seconds, and `previous_cleanup` stops other backends of the same `FIAB_ROOT`). `init_log_session` carries the comment `# TODO race condition: two backends starting within the same second share the backend id and the log file`.
+* `BackendId` (`NewType`, in `domain/gateway/logs.py`): UTC start time of the backend process, `YYYYmmddTHHMMSSZ` (`utility/time.py::log_token_timestamp`, stage 02). Two backends started within the same second against the same root would collide; this is accepted (backend start takes seconds, and `previous_cleanup` stops other backends of the same `FIAB_ROOT`). `init_log_session` carries the comment `# TODO race condition: two backends starting within the same second share the backend id and the log file`.
 * `GatewayId` (stage 02): `localhost:<launch time>` for the local gateway, `<host>:<launch time>` for the remote one. On disk only the `<launch time>` token is used (`gateway_launch_token`); the full id, including the host, is written into the backend log at launch (stage 02) and into the bundle manifest, so the bundle shows which gateway was the relevant one even if the gateway config changed between backend restarts.
 * Cascade job id: assigned by the gateway, stored as `run.cascade_job_id`.
 * Lens instance id: uuid4 (`domain/lens/manager.py::LensInstanceId`).
@@ -61,7 +61,7 @@ The implementer must not attempt any of these:
 * Job directory content (names from cascade, template key `{hostAndRole}`): `controller.logs.txt`, `host_<i>.executor.logs.txt`, `host_<i>.shm.logs.txt`, `host_<i>.dsr.logs.txt`, `host_<i>.worker_<w>.{logs,stdout,stderr}.txt`. Bounded by hosts x workers.
 * Lens directory content: `stdout.txt`, `stderr.txt`.
 
-Parsing (single source of truth in `utility/logs.py`; `TS = LOG_TOKEN_TIMESTAMP_PATTERN`):
+Parsing (single source of truth in `domain/gateway/logs.py`; `TS = LOG_TOKEN_TIMESTAMP_PATTERN`):
 
 ```
 backend: ^backend-(?P<backend>TS)\.logs\.txt$                         (regular file)
@@ -86,12 +86,12 @@ class BackendSettings(FiabBaseModel):
 
 * Env form `fiab__backend__logs__directory`. Stage 04 adds rotation fields to `LogSettings`.
 * `LogSettings.validate_runtime()` (collected by `utility/config.py::validate_runtime`, which runs in the main launcher before forking and in warmup), without side effects: `directory` is absolute; if it exists it is a directory with `os.access(W_OK | X_OK)`; if it does not exist, its nearest existing ancestor is writable.
-* Creation: `init_log_session` (in `launch_backend`) does `root.mkdir(parents=True, exist_ok=True)` and a write probe (create and delete a temporary file via `tempfile.NamedTemporaryFile(dir=root)`), raising `LogDirectoryUnusable` (new, `utility/logs.py`) with the underlying error. The backend process then exits with the stacktrace, before uvicorn starts.
+* Creation: `init_log_session` (in `launch_backend`) does `root.mkdir(parents=True, exist_ok=True)` and a write probe (create and delete a temporary file via `tempfile.NamedTemporaryFile(dir=root)`), raising `LogDirectoryUnusable` (new, `domain/gateway/logs.py`) with the underlying error. The backend process then exits with the stacktrace, before uvicorn starts.
 * `cascade_logging_base` is no longer used for local logging; its docstring becomes "log root on the remote host for a remote gateway, default `/tmp/fiabLogs`".
 
 ### 4.4 Single resolution point and process consistency
 
-* The root is read from config exactly once per backend process, in `launch_backend`, and frozen with the backend id into a process-global immutable `LogSession` (`utility/logs.py`). All other code uses `get_log_session()`.
+* The root is read from config exactly once per backend process, in `launch_backend`, and frozen with the backend id into a process-global immutable `LogSession` (`domain/gateway/logs.py`). All other code uses `get_log_session()`.
 * Main launcher and backend resolve the same value: `main` exports its config via `export_recursive` before forking, and both share `fiab_home`.
 * Per process:
 
@@ -178,7 +178,7 @@ Each step should leave `just val` green.
 
 Bump the `earthkit-workflows` lower bound in `python/backend/pyproject.toml` (and any other package depending on it) to the 03a release; `uv lock` in every affected package.
 
-### Step 2 -- `utility/logs.py` (new)
+### Step 2 -- `domain/gateway/logs.py` (new)
 
 Stdlib only.
 
@@ -241,7 +241,7 @@ Functions (docstrings per guidelines):
   * a helper `_gateway_logging_config(root: str, gateway_id: GatewayId) -> LoggingConfig` building the config of 4.5;
   * local branch of `launch_gateway`: after generating the gateway id (stage 02), build the config with the session root, or `LoggingConfig(formatter="line")` (both paths None) under `FIAB_LOGSTDOUT=yea`; `_local_process_entrypoint(cascade_url, logging_config_ser, max_concurrent_jobs, shared_path)` forwards it to `serve(loggingConfigSer=...)`;
   * remote branch: build the config with the remote root (4.5), `mkdir -p` the remote root, redirect the process output to the `.stdouterr.txt` path; drop the `uuid4`-based prefix;
-  * gateway domain docstring: depends on `utility.logs`.
+  * gateway domain docstring: depends on `domain.gateway.logs`.
 * `domain/lens/manager.py`: `log_dir = lens_log_dir(get_log_session(), instance_id)`, `log_dir.mkdir()`, open `log_dir / "stdout.txt"` and `log_dir / "stderr.txt"`; errors flow into the existing `failed` handling (`LensStartFailed`).
 
 ### Step 5 -- bundle and route
@@ -258,12 +258,12 @@ Functions (docstrings per guidelines):
 
 * `docs/troubleshooting.md`: logs live in `~/.fiab/logs` (or `backend.logs.directory`); layout table; finding a job directory (`ls ~/.fiab/logs | grep <jobId>`); the "logging into ... as backend ..." line.
 * `docs/userGuide.md` logs row; config reference for `backend.logs.directory`.
-* `python/backend/development.md`: "all log file and directory names are produced and parsed by `utility/logs.py`; do not write log files elsewhere".
+* `python/backend/development.md`: "all log file and directory names are produced and parsed by `domain/gateway/logs.py`; do not write log files elsewhere".
 
 ## 6. Tests
 
 Unit:
-* `utility/logs.py`: name round trips for all four kinds; foreign names and wrong entry types rejected; symlinks ignored; templates with a root containing braces; `init_log_session` creates a missing nested root, raises `LogDirectoryUnusable` on an unwritable root, raises when called twice.
+* `domain/gateway/logs.py`: name round trips for all four kinds; foreign names and wrong entry types rejected; symlinks ignored; templates with a root containing braces; `init_log_session` creates a missing nested root, raises `LogDirectoryUnusable` on an unwritable root, raises when called twice.
 * `select_log_files`, table-driven on synthetic entities: complete case; job directory missing but gateway present (submission backend from the gateway name); both missing; null gateway id; non-local gateway id (`host:unmanaged`, `host:<ts>`); submission backend equal to current (no duplicates); lens directories of both backends included, of a third excluded; job directory of another job excluded.
 * `build_logs_archive` with a `tmp_path` root and initialised session: archive names per 4.6, manifest content, a file removed between scan and zip is reported and the rest archived.
 * `tests/unit/entrypoint/test_config.py`: `LogSettings.validate_runtime` (relative, existing file instead of directory, unwritable existing directory, missing with writable ancestor, missing with unwritable ancestor).

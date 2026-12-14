@@ -37,8 +37,19 @@ For how to collect full logs, see [How to get logs](tuningAndConfiguration.md#ho
 Often you get `TaskFailure(detail="something went wrong but there are no details", worker="h0.w1")` in the logs, but not the stack trace itself.
 This is because executor logs don't go to the stdout generally -- only the fiab server logs end up there.
 To get the full stacktrace and full history, you can either:
-1. call the logs endpoint, `api/v1/gateway/logs`, which will return you a zip file with all the log files (this is useful for pair debugging),
-2. pick the logs from the file system -- the gateway logs at the start a line like `logging base is at {Globals.logs_directory.name}` which tells you where the folder with all logs is located (most likely something like `/tmp/fiabLogs<something>`, you can also just ls and pick by date),
-3. export `FIAB_LOGSTDOUT=yea` before you start your fiab process -- then you will not get logging into the files, but everything will be in the standout.
+1. call the logs endpoint, `api/v1/run/logs?run_id=<id>`, which will return you a zip file with the logs relevant to that run (this is useful for pair debugging),
+2. pick the logs from the file system -- all logs of all backend launches live in `~/.fiab/logs` (or `$FIAB_ROOT/logs`, or the directory configured as `backend.logs.directory`, env form `fiab__backend__logs__directory`). At start the backend logs a line `logging into <directory> as backend <backendId>`,
+3. export `FIAB_LOGSTDOUT=yea` before you start your fiab process -- then the gateway and jobs do not log into files, but everything will be in the stdout.
 
-Note: A large amount of logs may be produced, which may hinder option 3. The file-based logging separates logs from controller, gateway, executors, etc. In this example we would find the stacktrace in the file with `h0.w1` in name, though in some cases logs of the controller or other workers may be relevant as well.
+The log directory contains only the following top-level entries, each named with the ids needed to find it later (`<backendId>` and the timestamps are UTC in the form `YYYYmmddTHHMMSSZ`):
+
+| Entry | Name | Content |
+|---|---|---|
+| backend log | `backend-<backendId>.logs.txt` | the backend process, including output of installers and tunnels |
+| gateway log | `gateway-<gatewayLaunchTime>-<backendId>.logs.txt` | the local gateway |
+| job directory | `job-<jobCreationTime>-<jobId>-<backendId>/` | `controller.controller.logs.txt`, `host_<i>.executor.logs.txt`, `host_<i>.shm.logs.txt`, `host_<i>.dsr.logs.txt`, `host_<i>.worker_<w>.{logs,stdout,stderr}.txt` |
+| lens directory | `lens-<lensInstanceId>-<backendId>/` | `stdout.txt`, `stderr.txt` |
+
+To find the directory of a job, use `ls ~/.fiab/logs | grep <jobId>`. The `<backendId>` in a gateway or job name is that of the backend launch which started the gateway. Remote gateways log into the same layout on the remote host, under `cascade_logging_base` (default `/tmp/fiabLogs`), and are not bundled by the logs endpoint.
+
+Note: A large amount of logs may be produced, which may hinder option 3. The file-based logging separates logs from controller, gateway, executors, etc. In this example we would find the stacktrace in the job directory, in the file with `host_0.worker_1` in name, though in some cases logs of the controller or other workers may be relevant as well.

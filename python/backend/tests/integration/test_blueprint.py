@@ -24,6 +24,7 @@ change (such as change of return error code).
 # the global glyph database
 
 import io
+import json
 import os
 import pathlib
 import sys
@@ -900,9 +901,14 @@ def test_blueprint_expand_missing_glyph_warnings(tmpdir: Any, backend_client_use
     assert logs_resp.is_success, logs_resp.text
     assert "zip" in logs_resp.headers["content-type"]
     with zipfile.ZipFile(io.BytesIO(logs_resp.content), "r") as zf:
-        # NOTE dbEntity, gwState, backend, gateway, controller, host0, host0.dsr, host0.shm, (host0.w1, host0.w2) x (logs, stdout, stderr)
-        expected_log_count = 14
-        assert len(zf.namelist()) == expected_log_count or os.getenv("FIAB_LOGSTDOUT", "nay") == "yea"
+        names = zf.namelist()
+        assert {"db_entity.json", "gw_state.json", "logs_selection.json"} <= set(names)
+        assert len([n for n in names if n.startswith("backend-") and n.endswith(".logs.txt")]) == 1
+        if os.getenv("FIAB_LOGSTDOUT", "nay") != "yea":
+            job_id = json.loads(zf.read("db_entity.json"))["cascade_job_id"]
+            assert f"job_{job_id}.controller.controller.logs.txt" in names
+            assert any(n.startswith(f"job_{job_id}.host_0.worker_") for n in names)
+            assert len([n for n in names if n.startswith("gateway-")]) == 1
 
     # Clean up: delete the global glyph created in this test
     del_resp = backend_client_user.post(

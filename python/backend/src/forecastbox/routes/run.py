@@ -554,7 +554,7 @@ async def get_run_logs(
     auth_context: AuthContext = Depends(get_auth_context),
 ) -> Response:
     """Return a zip archive of logs for the given execution attempt."""
-    logger.info("will fetch logs for {spec=}")  # NOTE we log this at info to include this line in the output even if debug=off
+    logger.info(f"will fetch logs for {spec=}")  # NOTE we log this at info to include this line in the output even if debug=off
     run_record = await _resolve_run_record(spec, auth_context)
     try:
         archive = await get_run_logs_archive(run_record)
