@@ -53,7 +53,7 @@ When adding new code, make sure you place it in the right submodule:
 * entrypoint: code related to bootstrapping the FastAPI backend itself, including self-checks, config management, logging setup, et cetera.
   * there are utility-like functions here as well -- when deciding whether to add here or to top-level utility module, consider whether its entrypoint-only or of plausible usage to domains as well
 
-* all log file and directory names are produced and parsed by `utility/logs.py`; do not write log files elsewhere
+* all log file and directory names are produced and parsed by `domain/gateway/logs.py`; do not write log files elsewhere
 
 Make sure you don't break importing hierarchies: utility < schemata < domain < routes < entrypoint.
 There are additional rules for hierarchy within domains -- when you change imports in a particular domain, consult its docstring to understand if that is allowed.

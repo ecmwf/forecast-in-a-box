@@ -10,12 +10,12 @@ import orjson
 import pytest
 from cascade.controller.report import JobId
 
+from forecastbox.domain.gateway.logs import BackendId, LogSession, LogSessionNotInitialized, scan_log_root
 from forecastbox.domain.gateway.types import GatewayId
 from forecastbox.domain.run import logs
 from forecastbox.domain.run.exceptions import OutputPathNotFound
 from forecastbox.utility.concurrency.manager import execution_manager
 from forecastbox.utility.config import ConcurrentPools
-from forecastbox.utility.logs import BackendId, LogSession, LogSessionNotInitialized, scan_log_root
 
 
 def test_fetch_gateway_job_state_timeout() -> None:

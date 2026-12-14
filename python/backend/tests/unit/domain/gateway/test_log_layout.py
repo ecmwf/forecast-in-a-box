@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from forecastbox.utility import logs
-from forecastbox.utility.logs import (
+from forecastbox.domain.gateway import logs
+from forecastbox.domain.gateway.logs import (
     BackendId,
     LogDirectoryUnusable,
     LogEntityKind,

@@ -24,9 +24,9 @@ import sys
 
 import uvicorn
 
+from forecastbox.domain.gateway.logs import backend_log_path, init_log_session
 from forecastbox.entrypoint.bootstrap.config import setup_process
 from forecastbox.utility.config import FIABConfig
-from forecastbox.utility.logs import backend_log_path, init_log_session
 
 logger = logging.getLogger(__name__)
 

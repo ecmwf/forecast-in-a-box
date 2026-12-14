@@ -13,7 +13,7 @@ Also hosts archive creation for run output directories.
 
 Queries the gateway for the job state and packages it, the run record and the
 matching log files into an in-memory ZIP archive. The log files are selected from the
-log root (see `utility.logs`) by the job id and gateway id of the run, regardless of
+log root (see `domain.gateway.logs`) by the job id and gateway id of the run, regardless of
 which backend launch executed it. Blocking work is executed on named execution-manager pools.
 """
 
@@ -29,13 +29,13 @@ import orjson
 from cascade.controller.report import JobId
 from cascade.gateway import api, client
 
+from forecastbox.domain.gateway.logs import LogEntity, LogEntityKind, LogSession, entity_files, get_log_session, scan_log_root
 from forecastbox.domain.gateway.service import get_gateway_url
 from forecastbox.domain.gateway.types import GatewayId, gateway_launch_token, is_local_gateway_id
 from forecastbox.domain.run.db import RunRecord
 from forecastbox.domain.run.exceptions import OutputPathNotFound, RunLogsArchiveFailed, RunNotSubmitted
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools
-from forecastbox.utility.logs import LogEntity, LogEntityKind, LogSession, entity_files, get_log_session, scan_log_root
 
 logger = logging.getLogger(__name__)
 

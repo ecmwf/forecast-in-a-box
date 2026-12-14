@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from forecastbox.utility import logs as logs_module
+from forecastbox.domain.gateway import logs as logs_module
 from forecastbox.utility.concurrency.manager import execution_manager
 
 

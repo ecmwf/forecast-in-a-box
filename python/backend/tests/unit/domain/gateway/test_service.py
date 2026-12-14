@@ -9,8 +9,8 @@ from cascade.deployment.logging import LoggingConfig
 
 import forecastbox.domain.gateway.service as gateway_service
 from forecastbox.domain.gateway.exceptions import GatewayExited, GatewayNotRunning, GatewayNotStarted
+from forecastbox.domain.gateway.logs import LogSession
 from forecastbox.utility.config import GatewayStartupParams, LocalGateway, RemoteGateway, UnmanagedGateway, config
-from forecastbox.utility.logs import LogSession
 from forecastbox.utility.structural import frozendc
 
 

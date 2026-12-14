@@ -9,6 +9,9 @@
 
 """Layout of the log root: the single source of truth for names of log files and directories.
 
+NOTE this does not really belong to the gateway domain, but we had no better place to put it to: it is
+used by the gateway, run and lens domains and the entrypoint, and the gateway is the lowest of them.
+
 The root contains only top-level log entities, whose names carry the ids needed to find them later:
 
 * backend log file: `backend-<backendId>.logs.txt`

@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pyrsistent import pmap
 
+from forecastbox.domain.gateway.logs import LogSession
 from forecastbox.domain.lens.exceptions import LensStartFailed, NoLensFound
 from forecastbox.domain.lens.manager import (
     LensInstance,
@@ -33,7 +34,6 @@ from forecastbox.domain.lens.manager import (
 )
 from forecastbox.utility.concurrency.ports import FreePortsManager, NoFreePortsException
 from forecastbox.utility.config import LensSettings, config
-from forecastbox.utility.logs import LogSession
 
 
 @pytest.fixture(autouse=True)

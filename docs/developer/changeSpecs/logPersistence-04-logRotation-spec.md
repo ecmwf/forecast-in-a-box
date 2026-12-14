@@ -8,7 +8,7 @@ Part of the log persistence series:
 * 03b log unification (forecastbox)
 * 04 log rotation (this document)
 
-Scope: `python/backend` only. Depends on stage 03b (root layout, `utility/logs.py`) and stage 02 (gateway ids).
+Scope: `python/backend` only. Depends on stage 03b (root layout, `domain/gateway/logs.py`) and stage 02 (gateway ids).
 
 ## 1. Goal
 
@@ -26,7 +26,7 @@ The implementer must not attempt any of these:
 
 ## 3. Background
 
-* Stage 03b layout: the root contains only top-level entities -- backend log files, gateway log files, job directories, lens directories -- recognised by `utility/logs.py::scan_log_root`; anything else is foreign. Every directory holds a bounded number of files.
+* Stage 03b layout: the root contains only top-level entities -- backend log files, gateway log files, job directories, lens directories -- recognised by `domain/gateway/logs.py::scan_log_root`; anything else is foreign. Every directory holds a bounded number of files.
 * `domain/maintenance/garbage_collector.py` is the template: long-lived thread owned by `ExecutionManager`, registered in `entrypoint/initializers.py::_register_garbage_collector` at stage 2, `threading.Event` wake, pydantic `StatusModel` swapped on update, `stop_request`, `trigger_cleanup` called from `routes/admin.py` `POST /admin/triggerCleanup`, integration test `tests/integration/test_maintenance.py` polling `/status` under `concurrency.threads.<name>`.
 
 ## 4. Design
@@ -123,12 +123,12 @@ Exposed only through the generic `/status` concurrency section (`concurrency.thr
 4. `domain/maintenance/log_rotation.py` (new), structured like `garbage_collector.py`: `LogRotationRuntime` (wake event, status), `_publish`, `_protection_predicate()` (gathers session, current local gateway launch token via `gateway_launch_token(get_current_gateway_id())` when `is_local_gateway_id` holds with gateway exceptions mapped to "no current gateway", active job ids, live lens ids -- once per pass), `_rotate_once`, `log_rotation_entrypoint(stop_event)` (wait `INITIAL_DELAY_SECONDS` on the wake event, then loop), `log_rotation_stop_request`, `log_rotation_status`, `trigger_log_rotation` raising `LogRotationNotRunning` (add to `domain/maintenance/exceptions.py`). The thread calls the db helper directly on its own thread (allowed for background threads).
 5. `entrypoint/initializers.py`: `_register_log_rotation()` next to `_register_garbage_collector`, `stage=2`, called from `_start_execution_runtime`.
 6. `routes/admin.py`: `POST /triggerLogRotation` mirroring `trigger_cleanup_endpoint` (consult the `routes/__init__.py` docstring; new route, no contract change elsewhere).
-7. Docstrings: `domain/maintenance/__init__.py` (now also log rotation; depends on Run, Lens and Gateway domains and `utility.logs`); `domain/lens/__init__.py` ("depended on by Maintenance"); run and gateway domain docstrings ("depended on by Maintenance"). Check acyclicity: none of run, lens, gateway depend on maintenance.
+7. Docstrings: `domain/maintenance/__init__.py` (now also log rotation; depends on Run, Lens and Gateway domains and `domain.gateway.logs`); `domain/lens/__init__.py` ("depended on by Maintenance"); run and gateway domain docstrings ("depended on by Maintenance"). Check acyclicity: none of run, lens, gateway depend on maintenance.
 8. Docs: `docs/troubleshooting.md` / config reference: retention settings, the trigger endpoint.
 
 ## 6. Tests
 
-Unit (`tests/unit/domain/maintenance/test_log_rotation.py`), on a `tmp_path` root with entities created via the `utility/logs.py` helpers and mtimes set with `os.utime`:
+Unit (`tests/unit/domain/maintenance/test_log_rotation.py`), on a `tmp_path` root with entities created via the `domain/gateway/logs.py` helpers and mtimes set with `os.utime`:
 * age rule deletes only entities older than `max_age_days`;
 * count rule deletes oldest first down to the limit; `max_entity_count=0` deletes every unprotected entity;
 * each protection rule 1-5 in isolation;

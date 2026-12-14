@@ -9,7 +9,7 @@
 
 """Gateway lifecycle and URL management for the backend.
 
-Depends on `utility.logs` for the log layout of the launched gateways.
+Depends on `domain.gateway.logs` for the log layout of the launched gateways.
 """
 
 import logging
@@ -36,12 +36,12 @@ from forecastbox.domain.gateway.exceptions import (
     GatewayNotStarted,
     GatewayStopInProgress,
 )
+from forecastbox.domain.gateway.logs import BackendId, gateway_log_path, get_log_session, job_logging_template
 from forecastbox.domain.gateway.types import GatewayId, gateway_launch_token, local_gateway_id, remote_gateway_id, unmanaged_gateway_id
 from forecastbox.utility import tunnel
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools, LocalGateway, RemoteGateway, UnmanagedGateway, config
 from forecastbox.utility.dispatcher import Event, EventName, submit_event
-from forecastbox.utility.logs import BackendId, gateway_log_path, get_log_session, job_logging_template
 from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time, log_token_timestamp
 
