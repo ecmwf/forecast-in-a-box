@@ -19,13 +19,14 @@ entrypoint/app.py, as it is coupled to FastAPI's API
 
 import asyncio
 import logging
-import os
+import pathlib
 import sys
 
 import uvicorn
 
-from forecastbox.entrypoint.bootstrap.config import init_logging_base, setup_process
+from forecastbox.entrypoint.bootstrap.config import setup_process
 from forecastbox.utility.config import FIABConfig
+from forecastbox.utility.logs import backend_log_path, init_log_session
 
 logger = logging.getLogger(__name__)
 
@@ -55,13 +56,13 @@ async def _uvicorn_run(app_name: str, host: str, port: int) -> bool:
 
 def launch_backend() -> None:
     config = FIABConfig()
-    log_base = init_logging_base(config)
+    session = init_log_session(pathlib.Path(config.backend.logs.directory))
 
     # TODO something imported by this module reconfigures the logging -- find and remove! Probably inside uvicorn
     import forecastbox.entrypoint.app  # import inside function justified due to side effects
 
-    log_path = os.path.join(log_base, "backend.logs.txt")
-    setup_process(stdout=True, log_path=log_path)
+    setup_process(stdout=True, log_path=str(backend_log_path(session)))
+    logger.info(f"logging into {session.root} as backend {session.backend_id}")
     logger.debug(f"logging initialized post-{forecastbox.entrypoint.app.__name__} import")
     port = config.backend.uvicorn_port
     host = config.backend.uvicorn_host

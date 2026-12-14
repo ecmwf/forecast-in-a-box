@@ -11,7 +11,7 @@
 Manages the Gateway domain -- process lifecycle, gateway ids (identifying which gateway a Run was submitted to) and connection URL used by
 other domains to execute and inspect workflow jobs.
 
-Depends on utility config and Cascade runtime bindings. Loosely coupled with the Notification domain
+Depends on utility config, utility logs (log layout of launched gateways) and Cascade runtime bindings. Loosely coupled with the Notification domain
 through dispatcher events emitted when a gateway stop operation completes.
 Depended on by Run domain and gateway/status routes.
 """

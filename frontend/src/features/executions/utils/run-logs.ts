@@ -22,6 +22,7 @@ const RUN_FILE = /^job_[^.]+\.(.+?)(?:\.logs)?\.txt$/
 const DETAIL_FILES = new Set([
   'db_entity.json',
   'gw_state.json',
+  'logs_selection.json',
   'logs_directory.error.txt',
 ])
 const GROUP_ORDER: Record<LogFileGroup, number> = {

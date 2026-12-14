@@ -1,10 +1,13 @@
+import datetime as dt
 import inspect
+import pathlib
 from collections.abc import Awaitable, Callable
 from concurrent.futures import Future
 from typing import Any
 
 import pytest
 
+from forecastbox.utility import logs as logs_module
 from forecastbox.utility.concurrency.manager import execution_manager
 
 
@@ -79,3 +82,17 @@ def inline_execution_manager(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(execution_manager, "submit_monitored", _submit_monitored)
     monkeypatch.setattr(execution_manager, "submit_after", _submit_after)
     monkeypatch.setattr(execution_manager, "submit_unmonitored", _submit_unmonitored)
+
+
+@pytest.fixture
+def log_session(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> logs_module.LogSession:
+    """A log session rooted at a fresh temporary directory."""
+    root = tmp_path / "logroot"
+    root.mkdir()
+    session = logs_module.LogSession(
+        root=root,
+        backend_id=logs_module.BackendId("20260515T100000Z"),
+        started_at=dt.datetime(2026, 5, 15, 10, 0, 0, tzinfo=dt.UTC),
+    )
+    monkeypatch.setattr(logs_module, "_session", session)
+    return session

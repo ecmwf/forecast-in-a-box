@@ -32,7 +32,8 @@ from forecastbox.domain.lens.manager import (
     stop_instance,
 )
 from forecastbox.utility.concurrency.ports import FreePortsManager, NoFreePortsException
-from forecastbox.utility.config import BACKEND_LOG_DIRECTORY_ENV, LensSettings, config
+from forecastbox.utility.config import LensSettings, config
+from forecastbox.utility.logs import LogSession
 
 
 @pytest.fixture(autouse=True)
@@ -255,8 +256,7 @@ class TestShutdownAllInstances:
 
 
 class TestStartSkinnyWms:
-    def test_preloads_the_indexed_app_and_recycles_the_worker(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv(BACKEND_LOG_DIRECTORY_ENV, str(tmp_path))
+    def test_preloads_the_indexed_app_and_recycles_the_worker(self, log_session: LogSession, monkeypatch: pytest.MonkeyPatch) -> None:
         with patch("forecastbox.domain.lens.manager.subprocess.Popen") as mock_popen:
             start_skinny_wms("/data/run")
         cmd = mock_popen.call_args.args[0]
@@ -267,8 +267,16 @@ class TestStartSkinnyWms:
         assert 0 < int(cmd[cmd.index("--max-requests") + 1]) <= 50
         assert int(cmd[cmd.index("--max-requests-jitter") + 1]) > 0
 
-    def test_recycles_the_worker_as_configured(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv(BACKEND_LOG_DIRECTORY_ENV, str(tmp_path))
+    def test_lens_output_goes_to_its_own_log_directory(self, log_session: LogSession) -> None:
+        with patch("forecastbox.domain.lens.manager.subprocess.Popen") as mock_popen:
+            start_skinny_wms("/data/run")
+        stdout = mock_popen.call_args.kwargs["stdout"]
+        lens_dirs = list(log_session.root.glob(f"lens-*-{log_session.backend_id}"))
+        assert len(lens_dirs) == 1
+        assert stdout.name == str(lens_dirs[0] / "stdout.txt")
+        assert (lens_dirs[0] / "stderr.txt").exists()
+
+    def test_recycles_the_worker_as_configured(self, log_session: LogSession, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(config.backend, "lens", LensSettings(worker_max_requests=0, worker_max_requests_jitter=0))
         with patch("forecastbox.domain.lens.manager.subprocess.Popen") as mock_popen:
             start_skinny_wms("/data/run")
@@ -278,9 +286,8 @@ class TestStartSkinnyWms:
 
     @pytest.mark.parametrize(("platform", "expected"), [("darwin", "YES"), ("linux", None)])
     def test_lifts_the_macos_fork_check_for_preloaded_workers(
-        self, platform: str, expected: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, platform: str, expected: str | None, log_session: LogSession, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv(BACKEND_LOG_DIRECTORY_ENV, str(tmp_path))
         monkeypatch.delenv("OBJC_DISABLE_INITIALIZE_FORK_SAFETY", raising=False)
         monkeypatch.setattr("forecastbox.domain.lens.manager.sys.platform", platform)
         with patch("forecastbox.domain.lens.manager.subprocess.Popen") as mock_popen:
@@ -288,8 +295,7 @@ class TestStartSkinnyWms:
         # Workers drawing text crash on macOS otherwise; Linux has no such check
         assert mock_popen.call_args.kwargs["env"].get("OBJC_DISABLE_INITIALIZE_FORK_SAFETY") == expected
 
-    def test_failing_popen_raises_start_failed_and_cleans_up(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv(BACKEND_LOG_DIRECTORY_ENV, str(tmp_path))
+    def test_failing_popen_raises_start_failed_and_cleans_up(self, log_session: LogSession, monkeypatch: pytest.MonkeyPatch) -> None:
         ports_before = FreePortsManager.free_ports.copy()
         LensInstanceManager.instances = pmap()
         with patch("forecastbox.domain.lens.manager.subprocess.Popen", side_effect=OSError("boom")):

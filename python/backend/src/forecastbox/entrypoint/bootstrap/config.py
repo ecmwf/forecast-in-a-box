@@ -5,36 +5,12 @@ import json
 import logging
 import logging.config
 import os
-from tempfile import mkdtemp
 from typing import cast
 
 import pydantic
 from cascade.executor.config import logging_config
 
-from forecastbox.utility.config import BACKEND_LOG_DIRECTORY_ENV, FIABConfig
-from forecastbox.utility.time import log_directory_timestamp
-
 logger = logging.getLogger(__name__)
-
-
-def init_logging_base(config: FIABConfig) -> str:
-    """To be called once at the backend process starting. Creates the temporary directory for
-    logging and exports the envvar."""
-    # NOTE it is tempting to set the log_directory to config, but we cant do that because
-    # config may get later persisted eg due to plugin update, and we dont want a temp dir
-    # persisted
-    startup_params = getattr(config.cascade.gateway, "startup_params", None)
-    cascade_logging_base = None if startup_params is None else startup_params.cascade_logging_base
-    timestamp = log_directory_timestamp()
-    # NOTE we dont use TemporaryDirectory because we dont want automated cleanup (and
-    # older pythons dont support delete=False param)
-    if cascade_logging_base is None:
-        log_directory = mkdtemp(prefix=f"fiabLogs-{timestamp}")
-    else:
-        log_directory = mkdtemp(prefix=timestamp, dir=cascade_logging_base)
-    logger.debug(f"logging base is at {log_directory}")
-    os.environ[BACKEND_LOG_DIRECTORY_ENV] = log_directory
-    return log_directory
 
 
 def setup_process(stdout: bool = True, log_path: str | None = None) -> None:

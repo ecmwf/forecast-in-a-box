@@ -1,4 +1,5 @@
 import logging.config
+import pathlib
 from typing import cast
 from unittest.mock import patch
 
@@ -30,3 +31,25 @@ def test_setup_process_can_disable_stdout() -> None:
     loggers = cast(dict[str, dict[str, object]], config["loggers"])
     assert set(handlers) == {"file"}
     assert loggers[""]["handlers"] == ["file"]
+
+
+def test_log_settings_validate_runtime(tmp_path: pathlib.Path) -> None:
+    import os
+
+    from forecastbox.utility.config import LogSettings
+
+    assert LogSettings(directory="relative/dir").validate_runtime()
+    assert LogSettings(directory=str(tmp_path)).validate_runtime() == []
+    f = tmp_path / "file"
+    f.write_text("")
+    assert LogSettings(directory=str(f)).validate_runtime()
+    assert LogSettings(directory=str(tmp_path / "a" / "b")).validate_runtime() == []
+    if os.geteuid() != 0:
+        ro = tmp_path / "ro"
+        ro.mkdir()
+        ro.chmod(0o500)
+        try:
+            assert LogSettings(directory=str(ro)).validate_runtime()
+            assert LogSettings(directory=str(ro / "sub")).validate_runtime()
+        finally:
+            ro.chmod(0o700)

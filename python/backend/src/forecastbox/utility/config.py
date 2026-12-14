@@ -299,6 +299,28 @@ class ExternalServicesSettings(FiabBaseModel):
         return errors
 
 
+class LogSettings(FiabBaseModel):
+    directory: str = str(fiab_home / "logs")
+    """Root directory for the logs of all backend launches, gateways, jobs and lenses. Created at backend start if missing. Changes apply on backend restart."""
+
+    def validate_runtime(self) -> list[str]:
+        path = Path(self.directory)
+        if not path.is_absolute():
+            return [f"logs directory must be an absolute path: {self.directory}"]
+        if path.exists():
+            if not path.is_dir():
+                return [f"logs directory is not a directory: {self.directory}"]
+            if not os.access(path, os.W_OK | os.X_OK):
+                return [f"logs directory is not writable: {self.directory}"]
+            return []
+        ancestor = path.parent
+        while not ancestor.exists() and ancestor != ancestor.parent:
+            ancestor = ancestor.parent
+        if not ancestor.is_dir() or not os.access(ancestor, os.W_OK | os.X_OK):
+            return [f"logs directory {self.directory} does not exist and cannot be created in {ancestor}"]
+        return []
+
+
 class BackendSettings(FiabBaseModel):
     data_path: str = f"file://{fiab_home.absolute() / 'data_dir'}"
     """Data directory URL. Supports file:// (local) and ssh://[user@]host/path (remote) schemes."""
@@ -316,6 +338,7 @@ class BackendSettings(FiabBaseModel):
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     dispatcher: DispatcherSettings = Field(default_factory=DispatcherSettings)
     lens: LensSettings = Field(default_factory=LensSettings)
+    logs: LogSettings = Field(default_factory=LogSettings)
 
     def local_url(self) -> str:
         return f"http://localhost:{self.uvicorn_port}"
@@ -348,7 +371,7 @@ class GatewayStartupParams(FiabBaseModel):
     max_concurrent_jobs: int | None = 1
     """If more jobs submitted at a given time, all but this many wait in a queue"""
     cascade_logging_base: str | None = None
-    """Parent directory for the temporary log directory. When set, the directory is created there with a YYYY-MM-DDTHH prefix; otherwise it is created in the system temporary directory with a fiabLogs-YYYY-MM-DDTHH prefix. Use eg /home/<user>/fiabLogs or /tmp/fiabLogs"""
+    """Log root on the remote host for a remote gateway, default `/tmp/fiabLogs`. Use eg /home/<user>/fiabLogs"""
     shared_path: str | None = None
     """Shared filesystem path visible to all workers, required for Slurm submissions."""
     ssh_cluster_spec: SshClusterSpec | None = None
@@ -500,11 +523,3 @@ def validate_runtime(config: FIABConfig) -> None:
 config = FIABConfig()
 """The live config of this process. It is never mutated after process start; changes persisted via the
 admin settings route are written to a copy and apply on the next restart."""
-
-
-BACKEND_LOG_DIRECTORY_ENV = "FIAB_BACKEND_LOG_DIRECTORY"
-
-
-def get_backend_log_directory() -> str:
-    """Returns the log directory exported by the entrypoint at process start. Raises KeyError if not set."""
-    return os.environ[BACKEND_LOG_DIRECTORY_ENV]

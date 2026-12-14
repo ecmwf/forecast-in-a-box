@@ -45,11 +45,6 @@ def current_time(reason: TimeQueryReason) -> datetime:
     return datetime.now(UTC)
 
 
-def log_directory_timestamp() -> str:
-    """Return the current time formatted as a prefix for log directory names."""
-    return current_time("dbref").strftime("%Y-%m-%dT%H")
-
-
 LOG_TOKEN_TIMESTAMP_PATTERN = r"\d{8}T\d{6}Z"
 _LOG_TOKEN_TIMESTAMP_FORMAT = "%Y%m%dT%H%M%SZ"
 

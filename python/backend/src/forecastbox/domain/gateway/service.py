@@ -7,7 +7,10 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
-"""Gateway lifecycle and URL management for the backend."""
+"""Gateway lifecycle and URL management for the backend.
+
+Depends on `utility.logs` for the log layout of the launched gateways.
+"""
 
 import logging
 import multiprocessing as mp
@@ -16,7 +19,6 @@ import sys
 import threading
 import time
 import urllib.parse
-import uuid
 from datetime import datetime
 from multiprocessing.process import BaseProcess
 from typing import cast
@@ -24,7 +26,7 @@ from typing import cast
 from cascade.deployment.logging import LoggingConfig
 from cascade.gateway import api, client
 from cascade.gateway.server import serve
-from cascade.low.func import Either, assert_never
+from cascade.low.func import assert_never
 
 from forecastbox.domain.gateway.events import GatewayStopFailedEvent, GatewayStoppedEvent
 from forecastbox.domain.gateway.exceptions import (
@@ -34,11 +36,12 @@ from forecastbox.domain.gateway.exceptions import (
     GatewayNotStarted,
     GatewayStopInProgress,
 )
-from forecastbox.domain.gateway.types import GatewayId, local_gateway_id, remote_gateway_id, unmanaged_gateway_id
+from forecastbox.domain.gateway.types import GatewayId, gateway_launch_token, local_gateway_id, remote_gateway_id, unmanaged_gateway_id
 from forecastbox.utility import tunnel
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
-from forecastbox.utility.config import ConcurrentPools, LocalGateway, RemoteGateway, UnmanagedGateway, config, get_backend_log_directory
+from forecastbox.utility.config import ConcurrentPools, LocalGateway, RemoteGateway, UnmanagedGateway, config
 from forecastbox.utility.dispatcher import Event, EventName, submit_event
+from forecastbox.utility.logs import BackendId, gateway_log_path, get_log_session, job_logging_template
 from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time, log_token_timestamp
 
@@ -52,13 +55,7 @@ def _gateway_running(message: str) -> bool:
 
 
 @frozendc
-class LogDirectory:
-    name: str
-
-
-@frozendc
 class LocalProcess:
-    logs_directory: LogDirectory
     process: BaseProcess
     gateway_url: str
     gateway_id: GatewayId
@@ -105,12 +102,23 @@ def _remote_tunnel_target() -> tuple[str, int | None]:
     return host, parsed_url.port
 
 
-def _local_process_entrypoint(cascade_url: str, log_base: str | None, max_concurrent_jobs: int | None, shared_path: str | None) -> None:
-    loggingConfigSer = LoggingConfig(path_base=log_base, formatter="line").ser_cliparam()
+def _gateway_logging_config(root: str, gateway_id: GatewayId, backend_id: BackendId) -> LoggingConfig:
+    """Cascade logging config for a gateway launch with the log root `root`, for local and remote gateways alike."""
+    token = gateway_launch_token(gateway_id)
+    assert token is not None, f"gateway id {gateway_id} has no launch token"
+    return LoggingConfig(
+        formatter="line",
+        # TODO replace the hardcoded launch token with {createdAt} once the gateway supports reporting its launch timestamp, and retrieve the real value via the gateway status call
+        gateway_path_template=gateway_log_path(root, token, backend_id),
+        job_path_template=job_logging_template(root, backend_id),
+    )
+
+
+def _local_process_entrypoint(cascade_url: str, logging_config_ser: str, max_concurrent_jobs: int | None, shared_path: str | None) -> None:
     try:
         serve(
             url=cascade_url,
-            loggingConfigSer=loggingConfigSer,
+            loggingConfigSer=logging_config_ser,
             max_concurrent_jobs=max_concurrent_jobs,
             shared_path=shared_path,
         )
@@ -148,25 +156,24 @@ def launch_gateway() -> None:
             startup_params = gateway.startup_params
             max_concurrent_jobs = startup_params.max_concurrent_jobs
             shared_path = startup_params.shared_path
-            # NOTE we dont use gateway.startup_params logging base, because backend already derived
-            # the directory. And we must not modify config with it live as we dont want to persist
-            # that value in case the config gets modified by the user using the admin api
-            logs_directory = LogDirectory(get_backend_log_directory())
-            logs_base = None if os.getenv("FIAB_LOGSTDOUT", "nay") == "yea" else logs_directory.name + os.sep
             gateway_url = f"tcp://localhost:{tunnel.claim_free_port()}"
             # NOTE similarly to cascade, we always spawn on MacOS because xpc_connection_invalid tends
             # to pop up otherwise. On Linux, we cannot fork because we may already have bunch of threads,
             # http clients, subprocess, etc running
             launched_at = _launch_time()
             gateway_id = local_gateway_id(launched_at)
+            session = get_log_session()
+            if os.getenv("FIAB_LOGSTDOUT", "nay") == "yea":
+                logging_config = LoggingConfig(formatter="line")
+            else:
+                logging_config = _gateway_logging_config(str(session.root), gateway_id, session.backend_id)
             process = _get_mp_ctx().Process(
                 target=_local_process_entrypoint,
-                args=(gateway_url, logs_base, max_concurrent_jobs, shared_path),
+                args=(gateway_url, logging_config.ser_cliparam(), max_concurrent_jobs, shared_path),
             )
             process.start()
             logger.debug(f"spawned new gateway process with pid {process.pid}")
             GatewayConnectionManager.gateway_connection = LocalProcess(
-                logs_directory=logs_directory,
                 process=process,
                 gateway_url=gateway_url,
                 gateway_id=gateway_id,
@@ -182,10 +189,12 @@ def launch_gateway() -> None:
             launched_at = _launch_time()
             gateway_id = remote_gateway_id(cast(str, urllib.parse.urlparse(gateway.cascade_url).hostname), launched_at)
             handle = tunnel.setup(host=host, remote_port=remote_port)
-            log_base = f"{cascade_logging_base or '/tmp/'}fiabLogs{uuid.uuid4()}."
-            logger.debug(f"logging base for tunnel gateway is {log_base}")
+            remote_root = (cascade_logging_base or "/tmp/fiabLogs").rstrip("/") or "/"
+            session = get_log_session()
+            logger.debug(f"logging root for tunnel gateway is {remote_root}")
             remote_gateway_url = f"tcp://localhost:{handle.remote_port}"
-            logging_config = LoggingConfig(path_base=log_base, formatter="line")
+            logging_config = _gateway_logging_config(remote_root, gateway_id, session.backend_id)
+            token = cast(str, gateway_launch_token(gateway_id))
             cmd = [
                 "uv",
                 "run",
@@ -203,8 +212,8 @@ def launch_gateway() -> None:
                 cmd.extend(["--max_concurrent_jobs", str(max_concurrent_jobs)])
             if shared_path is not None:
                 cmd.extend(["--shared_path", shared_path])
-            tunnel.execute(handle, ["mkdir", "-p", log_base])
-            tunnel.execute(handle, cmd, output_path=log_base + "gwstdouterr")
+            tunnel.execute(handle, ["mkdir", "-p", remote_root])
+            tunnel.execute(handle, cmd, output_path=f"{remote_root}/gateway-{token}-{session.backend_id}.stdouterr.txt")
             GatewayConnectionManager.gateway_connection = RemoteTunnel(handle=handle, gateway_id=gateway_id, launched_at=launched_at)
             logger.info(f"launched gateway {gateway_id} with tunnel target {host}")
         else:
@@ -224,20 +233,6 @@ def get_gateway_url() -> str:
             return config.cascade.gateway.cascade_url
         else:
             raise ValueError("RemoteUrl gateway connection but gateway is not UnmanagedGateway")
-    else:
-        assert_never(gateway_connection)
-
-
-def get_logs_directory() -> Either[LogDirectory, str]:  # ty: ignore[invalid-type-arguments]
-    gateway_connection = GatewayConnectionManager.gateway_connection
-    if gateway_connection is None:
-        return Either.error("gateway connection not initialized")
-    if isinstance(gateway_connection, LocalProcess):
-        return Either.ok(gateway_connection.logs_directory)
-    elif isinstance(gateway_connection, RemoteTunnel):
-        return Either.error("Logs directory is available only for local gateway process")
-    elif isinstance(gateway_connection, RemoteUrl):
-        return Either.error("Logs directory is available only for local gateway process")
     else:
         assert_never(gateway_connection)
 

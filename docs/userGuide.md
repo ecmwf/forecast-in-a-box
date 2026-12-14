@@ -111,5 +111,5 @@ This drops the local database and recreates the environment.
 | Plugins | Installed from the UI | Local store with `file://`, optionally editable |
 | Upgrade | `fiab.sh upgrade` | Pull and restart |
 | Reset | `fiab.sh reinstall` | `just dev reinstall` |
-| Logs | Log files, or `FIAB_LOGSTDOUT=yea` | Same, plus the logs endpoint for a zipped copy |
+| Logs | Log files in `~/.fiab/logs`, or `FIAB_LOGSTDOUT=yea` | Same, plus the logs endpoint for a zipped copy |
 
