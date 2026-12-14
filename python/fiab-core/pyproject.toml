@@ -50,3 +50,4 @@ lint.select = ["I", "ANN"]
 
 [tool.uv]
 exclude-newer = "1 day"
+exclude-newer-package = { earthkit-workflows = false }
