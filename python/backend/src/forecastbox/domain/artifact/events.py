@@ -14,14 +14,13 @@ Progress reports are intentionally not surfaced this way, clients are expected t
 Artifact deletion or registry fetch both happen in a blocking manner, thus no need for notification.
 """
 
-from dataclasses import dataclass
-
 from forecastbox.domain.artifact.base import CompositeArtifactId
 from forecastbox.domain.notification.models import ClientNotification
 from forecastbox.utility.config import ROUTE_PREFIX
+from forecastbox.utility.structural import frozendc
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ArtifactDownloadFinishedEvent:
     """Emitted once an artifact download completes and the artifact becomes locally available."""
 

@@ -17,7 +17,6 @@ import threading
 import time
 import urllib.parse
 import uuid
-from dataclasses import dataclass
 from datetime import datetime
 from multiprocessing.process import BaseProcess
 from typing import cast
@@ -40,6 +39,7 @@ from forecastbox.utility import tunnel
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools, LocalGateway, RemoteGateway, UnmanagedGateway, config, get_backend_log_directory
 from forecastbox.utility.dispatcher import Event, EventName, submit_event
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time, log_token_timestamp
 
 logger = logging.getLogger(__name__)
@@ -51,12 +51,12 @@ def _gateway_running(message: str) -> bool:
     return message == GATEWAY_RUNNING
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class LogDirectory:
     name: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class LocalProcess:
     logs_directory: LogDirectory
     process: BaseProcess
@@ -65,14 +65,14 @@ class LocalProcess:
     launched_at: datetime
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class RemoteTunnel:
     handle: tunnel.ConnectionHandle
     gateway_id: GatewayId
     launched_at: datetime
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class RemoteUrl:
     gateway_id: GatewayId
 

@@ -20,7 +20,6 @@ with an explicit interpreter.
 """
 
 import contextlib
-import datetime as dt
 import importlib
 import importlib.metadata
 import json
@@ -30,7 +29,6 @@ import pathlib
 import subprocess
 import tempfile
 from collections.abc import Generator, Iterable, Iterator, Sequence
-from dataclasses import dataclass
 from types import ModuleType
 from typing import Literal
 
@@ -39,6 +37,7 @@ from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import Version
 
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import from_timestamp, value_dt2str
 
 logger = logging.getLogger(__name__)
@@ -181,7 +180,7 @@ class PackagesError(Exception):
     """Raised when the installed environment cannot be safely frozen/parsed."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class CommandResult:
     """Result of running a subprocess-backed ``uv`` command. Never raises; a missing
     ``uv`` binary or other launch failure is represented as ``returncode == -1`` with
@@ -209,7 +208,7 @@ def _run_command(cmd: Sequence[str]) -> CommandResult:
     return CommandResult(returncode=result.returncode, stdout=result.stdout, stderr=result.stderr, args=tuple(result.args))
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class FrozenDistribution:
     """One entry from ``uv pip freeze`` output, classified and associated with a
     canonicalized distribution name.
@@ -229,7 +228,7 @@ class FrozenDistribution:
     requirement_args: tuple[str, ...]
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class EnvironmentSnapshot:
     """A parsed, classified ``uv pip freeze`` snapshot of an environment."""
 

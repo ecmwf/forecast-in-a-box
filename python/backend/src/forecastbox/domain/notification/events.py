@@ -13,12 +13,11 @@ Other domains declare their own events in their own ``events.py`` submodule -- t
 holds the notification domain's own events, currently just the one used for integration testing.
 """
 
-from dataclasses import dataclass
-
 from forecastbox.domain.notification.models import ClientNotification
+from forecastbox.utility.structural import frozendc
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PlaceholderNotificationEvent:
     """Emitted by the ``testNotification`` route, purely to exercise the dispatch-to-websocket path."""
 

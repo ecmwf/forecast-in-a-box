@@ -19,11 +19,8 @@ the shared jobs RLock.
 import logging
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
-
-from fiab_core.fable import BlockInstanceId
 
 from forecastbox.domain.artifact.base import CompositeArtifactId
 from forecastbox.domain.artifact.manager import get_download_status, submit_artifact_download
@@ -49,6 +46,7 @@ from forecastbox.domain.run.types import RunId
 from forecastbox.schemata.run import RunStatus
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.memcache import TooLargeEntry
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 logger = logging.getLogger(__name__)
@@ -81,7 +79,7 @@ def _mark_failed(run_id: RunId, attempt_count: int, current_status: RunStatus, e
         _abort_if_not_proceeding(run_id, attempt_count, expected=current_status)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class _ArtifactWait:
     aborted: bool = False  # run stopped/deleted meanwhile; caller returns silently
     error: str | None = None  # caller marks the run failed with this message

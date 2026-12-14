@@ -25,7 +25,6 @@ update that leaves unspecified fields (``None`` arguments) unchanged.
 
 import datetime as dt
 import logging
-from dataclasses import dataclass
 from typing import Any, cast
 
 from fiab_core.fable import PluginCompositeId, PluginCompositeIdStr
@@ -37,12 +36,13 @@ from forecastbox.domain.plugin.exceptions import PluginNotFound
 from forecastbox.domain.plugin.settings import PluginRefreshStrategy, PluginSettings
 from forecastbox.schemata.plugin import PluginState
 from forecastbox.utility.db import dbRetry, querySingle
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginStateRecord:
     plugin_id: PluginCompositeIdStr
     plugin_version: str

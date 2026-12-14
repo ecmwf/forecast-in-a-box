@@ -9,17 +9,17 @@
 
 """Shared pagination contract used across routes and service layers."""
 
-from dataclasses import dataclass
 from typing import TypeVar
 
 from pydantic import ConfigDict, Field
 
 from forecastbox.utility.pydantic import FiabBaseModel
+from forecastbox.utility.structural import frozendc
 
 T = TypeVar("T")
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PaginationSpecRemainder:
     """Shifted offset and remaining page capacity for the second data source.
 

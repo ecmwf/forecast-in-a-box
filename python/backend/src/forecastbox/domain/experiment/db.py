@@ -17,7 +17,6 @@ a single ``sync_session_maker`` attribute to inject an in-memory database.
 import datetime as dt
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any, cast
 
 from sqlalchemy import func, select
@@ -30,10 +29,11 @@ from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentType
 from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ExperimentDefinitionRecord:
     experiment_definition_id: ExperimentDefinitionId
     version: int
@@ -49,7 +49,7 @@ class ExperimentDefinitionRecord:
     is_deleted: bool
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ExperimentLatest:
     """An ExperimentDefinition paired with the entity's true creation time."""
 

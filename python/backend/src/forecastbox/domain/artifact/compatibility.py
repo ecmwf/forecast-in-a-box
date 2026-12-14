@@ -3,14 +3,15 @@ import os
 import platform
 import re
 import subprocess
-from dataclasses import dataclass
 
 from fiab_core.artifacts import AnemoiCheckpoint, CommonArtifactMetadata, Platform
+
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PlatformInfo:
     """Platform Name and GPU memory (VRAM).
     - macOS: Returns total system memory (Unified Memory).

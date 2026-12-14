@@ -15,7 +15,6 @@ single connection pool and in-process tests can monkeypatch a single attribute.
 
 import datetime as dt
 import uuid
-from dataclasses import dataclass
 from typing import Any, NewType, cast
 
 from sqlalchemy import delete, func, select, update
@@ -25,13 +24,14 @@ from forecastbox.domain.experiment import db as experiment_db
 from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentNext
 from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 ExperimentNextId = NewType("ExperimentNextId", str)
 """Primary key of a scheduled-run row, distinct from the experiment id."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ExperimentNextRecord:
     experiment_next_id: ExperimentNextId
     experiment_id: ExperimentDefinitionId

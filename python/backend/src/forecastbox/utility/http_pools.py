@@ -35,6 +35,8 @@ from typing import Mapping
 
 import httpx
 
+from forecastbox.utility.structural import frozendc
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,7 +51,7 @@ class HttpProfile(StrEnum):
     """Transparent forwarding of requests to local services, such as lens instances."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ProfileSettings:
     timeout: httpx.Timeout
     limits: httpx.Limits

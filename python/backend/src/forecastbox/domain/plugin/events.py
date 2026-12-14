@@ -9,15 +9,14 @@
 
 """Events emitted by the Plugin domain: client-notification events."""
 
-from dataclasses import dataclass
-
 from fiab_core.fable import PluginCompositeIdStr
 
 from forecastbox.domain.notification.models import ClientNotification
 from forecastbox.utility.config import ROUTE_PREFIX
+from forecastbox.utility.structural import frozendc
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginGlobalErrorEvent:
     """Emitted whenever a managed plugin-management task fails unexpectedly, mirroring the
     domain-facing ``updater_error`` field in ``forecastbox.domain.plugin.state.PluginManager``."""
@@ -39,7 +38,7 @@ class PluginGlobalErrorEvent:
         )
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginInstalledEvent:
     """Emitted once a plugin has been installed and loaded successfully for the first time,
     corresponding to the ``POST /api/v1/plugin/install`` route."""
@@ -57,7 +56,7 @@ class PluginInstalledEvent:
         )
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginUpdatedEvent:
     """Emitted once an already-installed plugin has been updated (pip re-install plus reload)
     successfully, corresponding to the ``POST /api/v1/plugin/update`` route."""
@@ -75,7 +74,7 @@ class PluginUpdatedEvent:
         )
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginSettingsAppliedEvent:
     """Emitted once a plugin's settings change (excluding disable) has been applied and the
     plugin reloaded/re-ingested successfully, corresponding to the ``POST /api/v1/plugin/settings``
@@ -94,7 +93,7 @@ class PluginSettingsAppliedEvent:
         )
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginUnloadedEvent:
     """Emitted once a plugin has been disabled/unloaded successfully, corresponding to the
     ``POST /api/v1/plugin/settings`` route when ``isEnabled`` is set to ``False``."""
@@ -112,7 +111,7 @@ class PluginUnloadedEvent:
         )
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class PluginUninstalledEvent:
     """Emitted once a plugin has been uninstalled successfully, corresponding to the
     ``POST /api/v1/plugin/uninstall`` route."""

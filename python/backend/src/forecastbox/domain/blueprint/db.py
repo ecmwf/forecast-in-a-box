@@ -17,7 +17,6 @@ a single ``sync_session_maker`` attribute to inject an in-memory database.
 import datetime as dt
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any, cast
 
 from sqlalchemy import case, func, or_, select
@@ -30,10 +29,11 @@ from forecastbox.domain.plugin.compatibility import get_fiabcore_version
 from forecastbox.schemata.blueprint import Blueprint, BlueprintSource
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.db import dbRetry
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class BlueprintRecord:
     blueprint_id: BlueprintId
     version: int
@@ -49,7 +49,7 @@ class BlueprintRecord:
     is_deleted: bool
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class BlueprintLatest:
     """A Blueprint paired with the entity's true creation time."""
 
@@ -263,7 +263,7 @@ def list_blueprints(
     return dbRetry(function)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class BlueprintStorageSummary:
     total_rows: int
     deleted_rows: int

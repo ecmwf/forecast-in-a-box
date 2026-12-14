@@ -10,7 +10,6 @@
 """Job and graph utilities for scheduling."""
 
 import datetime as dt
-from dataclasses import dataclass
 
 from cascade.low.func import Either
 
@@ -22,10 +21,11 @@ from forecastbox.domain.experiment.scheduling.dt_utils import calculate_next_run
 from forecastbox.domain.run.db import CompilerRuntimeContext
 from forecastbox.domain.run.types import ExperimentDefinitionId
 from forecastbox.utility.auth import UserId
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import value_dt2str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class RunnableExperiment:
     """Carries the Blueprint and all metadata needed to submit and track a scheduled run."""
 

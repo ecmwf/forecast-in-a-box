@@ -15,12 +15,13 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
 from importlib.util import find_spec
 from pathlib import Path
 
 import httpx
 import psutil
+
+from forecastbox.utility.structural import frozendc
 
 from .context import Environment
 from .fake_registry import STORE_ID, FakeRegistry
@@ -38,7 +39,7 @@ _GUARD = Path(__file__).resolve().parent / "guard.py"
 _PLACEHOLDER_STATIC = Path(__file__).resolve().parent / "static"
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ShutdownReport:
     exit_code: int | None
     seconds: float

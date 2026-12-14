@@ -16,7 +16,6 @@ everyone (an admin-provided default/template), but only mutable by their owner.
 
 import datetime as dt
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any, cast
 
 from sqlalchemy import Select, delete, func, or_, select, update
@@ -26,10 +25,11 @@ from forecastbox.domain.lens.types import LensId, LensMetadataId
 from forecastbox.schemata.lens import LensMetadata
 from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class LensMetadataRecord:
     lens_id: LensId
     lens_metadata_id: LensMetadataId

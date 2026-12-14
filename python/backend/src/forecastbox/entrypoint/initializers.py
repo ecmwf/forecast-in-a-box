@@ -31,7 +31,7 @@ import pkgutil
 import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass, field
+from dataclasses import field
 from functools import partial
 from typing import TypeVar
 
@@ -77,6 +77,7 @@ from forecastbox.utility.dispatcher import (
 from forecastbox.utility.http_pools import start_http_pools, stop_http_pools
 from forecastbox.utility.initializer import Initializer, Initializers
 from forecastbox.utility.metkit import param_id_to_shortname, shortname_to_param_id
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.tunnel import shutdown as shutdown_tunnels
 
 logger = logging.getLogger(__name__)
@@ -219,7 +220,7 @@ def register_providers() -> None:
 _T = TypeVar("_T")
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class StartupBarriers:
     """Futures that let independent `Initializer` steps be gated on one another without
     coupling their domain functions together (see `submit_load_all`, which is unaware that its

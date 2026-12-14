@@ -13,7 +13,6 @@ Synchronous; call from pool workers only.
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 from fiab_core.fable import PluginCompositeId
 from fiab_core.plugin import BlueprintTemplate
@@ -21,11 +20,12 @@ from fiab_core.plugin import BlueprintTemplate
 from forecastbox.domain.plugin.db import clear_asset_ingest_needed, get_plugin_state, update_template_errors
 from forecastbox.domain.plugin.exceptions import PluginTemplatesUnavailable
 from forecastbox.domain.plugin.state import PluginManager
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class TemplateIngestSpec:
     """Everything a consumer needs to ingest one plugin's blueprint templates."""
 

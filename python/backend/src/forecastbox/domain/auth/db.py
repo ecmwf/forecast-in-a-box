@@ -15,7 +15,6 @@ access to the user SQLite file is serialized independently from jobs persistence
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import TypeVar
 
 import sqlalchemy.exc
@@ -24,6 +23,7 @@ from sqlalchemy import delete, select, update
 
 import forecastbox.schemata.user as _user_module
 from forecastbox.schemata.user import UserTable
+from forecastbox.utility.structural import frozendc
 
 # TODO investigate the lock bypass -- not all db access locks, is that a bug or a feature?
 retries = 3
@@ -43,7 +43,7 @@ async def dbRetry(func: Callable[[int], Awaitable[T]]) -> T:
     raise ValueError  # NOTE in case of retries misconfig, we dont want implicit None
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class UserRecord:
     id: UUID4
     email: str

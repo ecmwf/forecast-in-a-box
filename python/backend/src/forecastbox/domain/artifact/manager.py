@@ -25,7 +25,7 @@ import logging
 import threading
 import urllib.parse
 from concurrent.futures import Future
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from functools import partial
 from typing import Literal
 
@@ -43,6 +43,7 @@ from forecastbox.utility.concurrency.manager import SubmissionRejected, TaskName
 from forecastbox.utility.concurrency.synchronization import timed_acquire
 from forecastbox.utility.config import ConcurrentPools, config
 from forecastbox.utility.dispatcher import Event, EventName, submit_event
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.tunnel import CommandHandle
 
 logger = logging.getLogger(__name__)
@@ -52,12 +53,12 @@ timeout_acquire_task = 10  # leisure timeout, this is a background thread and it
 timeout_acquire_error = 2  # something failed, report quickly so that can be joined
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ArtifactAvailable:
     """Marker status of an artifact present in local storage."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class DownloadOngoing:
     """Status of an artifact being downloaded, or whose last download attempt failed (``failure`` set)."""
 
@@ -189,7 +190,7 @@ def _download_artifact_task(composite_id: CompositeArtifactId) -> None:
     _notify_download_finished(composite_id, is_success=True)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ArtifactDownloadStatus:
     state: Literal["available", "downloading", "failed", "absent"]
     progress: int | None = None

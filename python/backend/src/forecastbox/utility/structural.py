@@ -10,7 +10,7 @@
 import dataclasses
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any, TypeVar
+from typing import Any, TypeVar, dataclass_transform
 
 _T = TypeVar("_T")
 
@@ -26,17 +26,12 @@ def freeze_recursively(value: object) -> object:
     return value
 
 
+@dataclass_transform(frozen_default=True, eq_default=True)
 def frozendc(cls: type[_T]) -> type[_T]:
-    """Frozen dataclass decorator that creates immutable, slotted dataclasses.
+    """Frozen dataclass decorator that creates immutable, slotted, hashable dataclasses.
 
-    This is a convenience wrapper for @dataclass(frozen=True, eq=True, slots=True).
-    Use this for data transfer objects and value types that should be immutable and
-    memory-efficient. Benefits: thread-safe, hashable (can be dict keys), prevents
-    accidental mutation, reduced memory footprint via slots. Only use on classes
-    without inheritance and that don't need post-init mutation.
-
-    Note: Type checkers may not fully understand this decorator. Don't use it yet.
-    We also tried a pyi stub, but `ty` isn't ready.
+    Equivalent to `@dataclass(frozen=True, eq=True, slots=True)`, and understood by type checkers as such.
+    Only use on classes without inheritance and that don't need post-init mutation.
     """
     return dataclasses.dataclass(frozen=True, eq=True, slots=True)(cls)
 

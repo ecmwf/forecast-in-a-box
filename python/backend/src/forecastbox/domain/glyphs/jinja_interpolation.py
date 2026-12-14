@@ -19,7 +19,6 @@ inherently coupled.
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -28,6 +27,7 @@ from fiab_core.types import DatetimeType, WrongType
 from jinja2 import Environment, StrictUndefined, TemplateSyntaxError, nodes
 from jinja2.sandbox import SandboxedEnvironment
 
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import value_dt2str
 
 logger = logging.getLogger(__name__)
@@ -75,7 +75,7 @@ def _stringify_result(value: object) -> str:
     return str(value)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class CustomFunction:
     """A named function registered in the Jinja2 interpolation environment.
 
