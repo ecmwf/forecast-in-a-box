@@ -18,8 +18,9 @@ import tempfile
 import threading
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
+
+from forecastbox.utility.structural import frozendc
 
 _CONTROL_ROOT = Path(tempfile.gettempdir()) / f"forecastbox-ssh-{os.getpid()}"
 _REMOTE_PORT_MIN = 20_000
@@ -91,7 +92,7 @@ def _render_remote_command(command: RemoteCommand, output_path: str = "/dev/null
     return f"nohup bash --login -c '{rendered}' > {output_path} 2>&1 < /dev/null &"
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ConnectionHandle:
     """A persisted SSH tunnel connection."""
 
@@ -106,7 +107,7 @@ class ConnectionHandle:
         return f"tcp://localhost:{self.local_port}"
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class CommandHandle:
     """A persistent SSH master connection for running remote commands (no port forwarding)."""
 

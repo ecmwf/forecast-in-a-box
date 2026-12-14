@@ -43,7 +43,6 @@ the reservation.
 
 import logging
 import threading
-from dataclasses import dataclass
 
 from fiab_core.fable import PluginCompositeId
 from fiab_core.plugin import Plugin
@@ -52,6 +51,7 @@ from pyrsistent.typing import PMap
 
 from forecastbox.domain.plugin.errors import PluginErrors
 from forecastbox.utility.concurrency.synchronization import timed_acquire
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ class PluginManager:
     updater_error: str | None = None
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ReservationResult:
     accepted: bool
     reason: str

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 import pytest
@@ -17,40 +16,41 @@ from forecastbox.utility.config import (
     UnmanagedGateway,
     config,
 )
+from forecastbox.utility.structural import frozendc
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeLocalProcesses:
     workers_per_host: int
     hosts: int
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeSlurmCluster:
     workers_per_host: int
     hosts: int
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeSshCluster:
     controller_url: str
     worker_urls: list[str]
     workers_per_host: int
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeJobSpec:
     infra_spec: Any
     envvars: dict[str, str]
     job_instance: Any
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeSubmitJobRequest:
     job: _FakeJobSpec
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class _FakeJobInstanceRich:
     jobInstance: Any
     checkpointSpec: Any

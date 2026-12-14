@@ -6,9 +6,10 @@ need a supervised backend. Scanning the backend log for error lines is not imple
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 
 import httpx
+
+from forecastbox.utility.structural import frozendc
 
 from .context import StepResult
 from .http import make_client
@@ -18,7 +19,7 @@ AUDIT_NAME = "health_audit"
 MAX_GRACEFUL_SHUTDOWN_S = 20.0
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ShutdownFacts:
     """What the supervisor observed while stopping the backend. Kept independent of the supervisor module."""
 

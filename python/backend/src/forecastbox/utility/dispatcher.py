@@ -19,7 +19,7 @@ from concurrent.futures import CancelledError, Future
 from dataclasses import dataclass, field
 from functools import partial
 from queue import Empty, Full, Queue
-from typing import Any, NewType, cast
+from typing import NewType, cast
 
 from forecastbox.utility.concurrency.manager import (
     ExecutionManager,
@@ -28,7 +28,7 @@ from forecastbox.utility.concurrency.manager import (
     execution_manager,
 )
 from forecastbox.utility.config import ConcurrentPools, DispatcherSettings, config
-from forecastbox.utility.structural import freeze_recursively
+from forecastbox.utility.structural import freeze_recursively, frozendc
 
 logger = logging.getLogger(__name__)
 EventName = NewType("EventName", str)
@@ -54,7 +54,7 @@ class DispatcherRegistrationError(DispatcherError):
     """Raised for invalid dispatcher registrations."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class Event:
     """An event payload containing stable plain data, never runtime resources.
 
@@ -70,7 +70,7 @@ class Event:
         object.__setattr__(self, "payload", freeze_recursively(self.payload))
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class DispatcherRegistration:
     handler_id: str
     handler_type: type
@@ -78,7 +78,7 @@ class DispatcherRegistration:
     handler: Callable[[Event], None]
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class DispatchResult:
     event_name: EventName
     matched_handlers: tuple[str, ...] = ()

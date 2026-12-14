@@ -12,15 +12,16 @@ Base definitions pertaining to artifacts such as ml model checkpoints
 """
 
 import urllib.parse
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from fiab_core.artifacts import ArtifactResolved, CompositeArtifactId, Platform
 from pyrsistent.typing import PMap
 
+from forecastbox.utility.structural import frozendc
 
-@dataclass(frozen=True, eq=True, slots=True)
+
+@frozendc
 class MlModelOverview:
     """Overview information for listing ML models"""
 
@@ -35,7 +36,7 @@ class MlModelOverview:
     local_compatibility_detail: str | None
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class MlModelDetail:
     """Detailed information for a specific ML model"""
 

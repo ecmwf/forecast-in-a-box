@@ -12,7 +12,6 @@
 import datetime as dt
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any, cast
 
 from sqlalchemy import Select, delete, func, or_, select, update
@@ -22,10 +21,11 @@ from forecastbox.domain.glyphs.types import GlobalGlyphId
 from forecastbox.schemata.glyphs import GlobalGlyph
 from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry, querySingle
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class GlobalGlyphRecord:
     global_glyph_id: GlobalGlyphId
     key: str
@@ -37,7 +37,7 @@ class GlobalGlyphRecord:
     updated_at: dt.datetime
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class GlyphResolutionBuckets:
     """The three resolution tiers for global glyphs.
 

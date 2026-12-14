@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, SerializeAsAny
 
 from forecastbox.utility.config import ConcurrentPools, ConcurrentThreads, config
 from forecastbox.utility.pydantic import FiabBaseModel
+from forecastbox.utility.structural import frozendc
 
 T = TypeVar("T")
 TaskName = NewType("TaskName", str)
@@ -51,7 +52,7 @@ class ExecutionLifecycle(StrEnum):
     stopped = "stopped"
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class RestartPolicy:
     """A finite restart budget for one managed long-lived thread."""
 

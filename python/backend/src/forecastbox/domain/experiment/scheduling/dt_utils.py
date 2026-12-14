@@ -10,8 +10,9 @@
 """Datetime-related utilities for scheduling."""
 
 import re
-from dataclasses import dataclass
 from datetime import datetime, timedelta
+
+from forecastbox.utility.structural import frozendc
 
 
 def _validate_field(field: str, min_val: int, max_val: int, label: str) -> None:
@@ -73,7 +74,7 @@ def _get_field_values(field: str, min_val: int, max_val: int, label: str) -> lis
         raise ValueError(f"failed to generate range for {field}")
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class Crontab:
     minutes: list[int]
     hours: list[int]

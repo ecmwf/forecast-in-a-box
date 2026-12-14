@@ -4,8 +4,6 @@
 """
 
 import logging
-import os
-from dataclasses import dataclass
 from multiprocessing import connection
 from multiprocessing.process import BaseProcess
 from pathlib import Path
@@ -15,11 +13,12 @@ import psutil
 import forecastbox.utility.config as fiab_config
 from forecastbox.utility.concurrency.shutdown import shutdown_correctly
 from forecastbox.utility.fs import path_resolve
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ChildProcessGroup:
     procs: tuple[BaseProcess, ...]
 

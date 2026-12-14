@@ -14,7 +14,6 @@ are done in concert, and that the coupling does not leak to other parts of the c
 Depended on by no domain.
 Depends on Maintenance domain -- directly calls into it from the `routes/admin.py`."""
 
-import dataclasses
 import logging
 import os
 from datetime import datetime
@@ -26,6 +25,7 @@ import httpx
 from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.utility.config import fiab_home
 from forecastbox.utility.http_pools import HttpProfile, get_async
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time, from_timestamp
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ class Globals:
     FirstRun = os.environ.get("FIAB_FIRSTRUN", "false") == "true"
 
 
-@dataclasses.dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class Release:
     major: int
     minor: int

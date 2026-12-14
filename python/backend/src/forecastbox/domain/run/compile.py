@@ -10,11 +10,10 @@
 """Compilation of a BlueprintBuilder into an ExecutionSpecification."""
 
 import logging
-from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 
-from cascade.low.core import DatasetId, JobInstance, TaskId
+from cascade.low.core import JobInstance, TaskId
 from cascade.low.func import assert_never
 from earthkit.workflows.compilers import graph2job
 from earthkit.workflows.fluent import NodeMetadataContext
@@ -28,12 +27,13 @@ from forecastbox.domain.blueprint.cascade import EnvironmentSpecification
 from forecastbox.domain.blueprint.configuration_values import convert_known_configuration_values
 from forecastbox.domain.blueprint.service import BlueprintBuilder
 from forecastbox.domain.glyphs.intrinsic import AvailableIntrinsicGlyphs, get_values_and_examples
-from forecastbox.domain.glyphs.resolution import ExtractedGlyphs, extract_glyphs, merge_glyph_values, resolve_configurations
+from forecastbox.domain.glyphs.resolution import ExtractedGlyphs, extract_glyphs, resolve_configurations
 from forecastbox.domain.plugin.state import PluginManager
 from forecastbox.domain.run.cascade import ExecutionSpecification, RawCascadeJob, RunOutputCharacteristic, RunOutputs
 from forecastbox.domain.run.detail import CompilationDetail, TaskDetail, fluentName_to_taskId, fluentNode_to_detail
 from forecastbox.domain.run.types import RunId
 from forecastbox.utility.graph import topological_order
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import value_dt2str
 
 logger = logging.getLogger(__name__)
@@ -100,7 +100,7 @@ def _hotfix_gpu_availability(job_instance: JobInstance) -> None:
         taskInstance.definition.needs_gpu = False
 
 
-@dataclass(frozen=True, slots=True)
+@frozendc
 class CompilationResult:
     """Result of compiling a BlueprintBuilder into an ExecutionSpecification.
 

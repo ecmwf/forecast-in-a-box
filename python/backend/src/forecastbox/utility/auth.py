@@ -9,8 +9,9 @@
 
 """Cross-domain authentication context helpers."""
 
-from dataclasses import dataclass
 from typing import NewType
+
+from forecastbox.utility.structural import frozendc
 
 UserId = NewType("UserId", str)
 
@@ -18,7 +19,7 @@ PASSTHROUGH_USER_ID = UserId("user")
 """Sentinel user-id stored in all resources created under passthrough (auth-disabled) mode."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class AuthContext:
     """Normalised caller identity passed to domain-layer operations.
 

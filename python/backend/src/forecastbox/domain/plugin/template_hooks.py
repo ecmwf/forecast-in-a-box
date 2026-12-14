@@ -17,14 +17,14 @@ synchronously on its own thread.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from fiab_core.fable import PluginCompositeId
 
 from forecastbox.domain.plugin.exceptions import PluginTemplateHooksNotRegistered
+from forecastbox.utility.structural import frozendc
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class TemplateHooks:
     on_changed: Callable[[PluginCompositeId], None]
     """Ingests the blueprint templates of a published plugin. Called after the plugin was published."""

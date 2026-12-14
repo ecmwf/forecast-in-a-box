@@ -15,16 +15,15 @@
 # (maybe each in its module), with a better contract, eg a dataclass with
 # (resolution, error, missing), etc
 
-import datetime as dt
 import logging
 import re
-from dataclasses import dataclass
 
 from cascade.low.func import Either
 from fiab_core.fable import BlockInstance, ConfigurationOptionId
 
 from forecastbox.domain.glyphs.exceptions import GlyphCircularReferenceError
 from forecastbox.domain.glyphs.jinja_interpolation import extract_glyph_names, render_expression
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +33,7 @@ regardless of any stored context value. These must NOT be persisted in the runti
 so that restarts always reflect the new attempt's own start time and attempt counter."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ExtractedGlyphs:
     glyphs: set[str]
     """All glyph names referenced across all configuration_values."""

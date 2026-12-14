@@ -9,15 +9,14 @@
 
 """Events emitted when a gateway stop operation completes."""
 
-from dataclasses import dataclass
-
 from forecastbox.domain.notification.models import ClientNotification
 from forecastbox.utility.config import ROUTE_PREFIX
+from forecastbox.utility.structural import frozendc
 
 _GATEWAY_STATUS_URL = f"{ROUTE_PREFIX}/gateway/status"
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class GatewayStoppedEvent:
     """Emitted when a gateway stop operation completes successfully."""
 
@@ -32,7 +31,7 @@ class GatewayStoppedEvent:
         )
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class GatewayStopFailedEvent:
     """Emitted when a gateway stop operation fails."""
 

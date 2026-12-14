@@ -21,7 +21,6 @@ Ownership model:
 import datetime as dt
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any, cast
 
 from cascade.controller.report import JobId
@@ -36,8 +35,9 @@ from forecastbox.domain.run.exceptions import RunAccessDenied, RunNotFound
 from forecastbox.domain.run.types import ExperimentDefinitionId, RunId
 from forecastbox.schemata.run import Run, RunStatus
 from forecastbox.utility.auth import AuthContext, UserId
-from forecastbox.utility.db import dbRetry, executeAndCommit, querySingle
+from forecastbox.utility.db import dbRetry, querySingle
 from forecastbox.utility.pydantic import FiabBaseModel
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 
@@ -56,7 +56,7 @@ class CompilerRuntimeContext(FiabBaseModel):
     ``None`` only for an option whose configured value is an explicit null."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class RunRecord:
     run_id: RunId
     attempt_count: int

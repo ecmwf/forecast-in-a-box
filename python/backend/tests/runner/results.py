@@ -1,14 +1,15 @@
 """Result types shared by the executor, the audit and the report."""
 
-from dataclasses import dataclass
 from typing import Literal
+
+from forecastbox.utility.structural import frozendc
 
 from .context import StepResult
 
 Status = Literal["passed", "failed", "timeout", "skipped"]
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ScenarioResult:
     name: str
     status: Status

@@ -12,7 +12,6 @@ lookup, and template example values with glyph remapping applied.
 Asynchronous; call from the event loop.
 """
 
-from dataclasses import dataclass
 from functools import partial
 
 from fiab_core.fable import BlockInstanceId, BlueprintTemplateExampleInput, ConfigurationOptionId, PluginCompositeId
@@ -28,9 +27,10 @@ from forecastbox.domain.plugin.store import get_plugins_detail
 from forecastbox.utility.concurrency.manager import execution_manager
 from forecastbox.utility.http_pools import HttpProfile, get_async
 from forecastbox.utility.packages import get_package_versions_async
+from forecastbox.utility.structural import frozendc
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class TemplateExamples:
     """Example values of one blueprint template, with the stored glyph remapping applied."""
 

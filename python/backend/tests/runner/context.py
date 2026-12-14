@@ -7,18 +7,19 @@ import time
 import traceback
 import uuid
 from collections.abc import Callable, Generator
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import httpx
+
+from forecastbox.utility.structural import frozendc
 
 from .http import login, make_client, register
 from .spec import ScenarioSpec
 from .waits import retry_until
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class Environment:
     """What the runner knows about the backend under test. `admin_*` are None when no admin is available."""
 
@@ -28,7 +29,7 @@ class Environment:
     admin_password: str | None = None
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class StepResult:
     name: str
     duration_s: float

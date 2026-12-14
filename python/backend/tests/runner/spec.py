@@ -2,8 +2,9 @@
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
+
+from forecastbox.utility.structural import frozendc
 
 if TYPE_CHECKING:
     from .context import ScenarioContext
@@ -11,7 +12,7 @@ if TYPE_CHECKING:
 ROLES = frozenset({"user", "admin"})
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ScenarioSpec:
     """Declaration exposed by a scenario module as `SPEC`.
 
@@ -26,7 +27,7 @@ class ScenarioSpec:
     exclusive: bool = False
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class ScenarioHeader:
     journey: str
     actors: frozenset[str]
@@ -96,7 +97,7 @@ def check_consistent(spec: ScenarioSpec, header: ScenarioHeader) -> list[str]:
     return errors
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class Scenario:
     spec: ScenarioSpec
     header: ScenarioHeader
