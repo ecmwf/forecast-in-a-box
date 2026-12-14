@@ -301,7 +301,7 @@ class ExternalServicesSettings(FiabBaseModel):
 
 class LogSettings(FiabBaseModel):
     directory: str = str(fiab_home / "logs")
-    """Root directory for the logs of all backend launches, gateways, jobs and lenses. Created at backend start if missing. Changes apply on backend restart."""
+    """Root directory for the logs of all backend launches, gateways, jobs and lenses. Created at backend start if missing."""
 
     def validate_runtime(self) -> list[str]:
         path = Path(self.directory)

@@ -28,10 +28,10 @@ import os
 import pathlib
 import re
 import tempfile
-from dataclasses import dataclass
 from enum import StrEnum
 from typing import NewType
 
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import LOG_TOKEN_TIMESTAMP_PATTERN, current_time, log_token_timestamp, parse_log_token_timestamp
 
 BackendId = NewType("BackendId", str)
@@ -45,7 +45,7 @@ class LogSessionNotInitialized(Exception):
     """The log session was requested before `init_log_session`."""
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class LogSession:
     root: pathlib.Path
     backend_id: BackendId
@@ -59,7 +59,7 @@ class LogEntityKind(StrEnum):
     lens = "lens"
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@frozendc
 class LogEntity:
     path: pathlib.Path
     kind: LogEntityKind

@@ -22,7 +22,7 @@ import logging
 import os
 import pathlib
 import zipfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from functools import partial
 
 import orjson
@@ -36,6 +36,7 @@ from forecastbox.domain.run.db import RunRecord
 from forecastbox.domain.run.exceptions import OutputPathNotFound, RunLogsArchiveFailed, RunNotSubmitted
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import ConcurrentPools
+from forecastbox.utility.structural import frozendc
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ def fetch_gateway_job_state(cascade_job_id: JobId) -> dict:
         return {"progresses": {}, "datasets": {}, "error": repr(e)}
 
 
-@dataclass(frozen=True)
+@frozendc
 class LogSelection:
     files: tuple[tuple[pathlib.Path, str], ...]
     """Pairs of source path and archive name."""
