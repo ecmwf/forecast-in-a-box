@@ -38,6 +38,7 @@ def source_filesize(path: str) -> str:
 
 def sink_file(data: object, fname: str) -> bytes:
     p = pathlib.Path(fname)
+    p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(str(data))
     return f"file://{p.absolute()}".encode("ascii")
 
