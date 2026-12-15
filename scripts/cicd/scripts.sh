@@ -219,15 +219,15 @@ function pylockVersion() {
 function testDists() {
     # args
     # $1 <pkgdir> -- the package whose tests are run
-    # $2 <recipe> -- the recipe of the package's justfile which runs the tests
-    # $3 <pylock> -- a pylock.toml to install first, or empty
-    # $4.. <install args> -- passed to `uv pip install`, eg the wheel and `--find-links <wheelhouse>`
+    # $2 <pylock> -- a pylock.toml to install first, or empty
+    # $3.. <install args> -- passed to `uv pip install`, eg the wheel and `--find-links <wheelhouse>`
     # behaviour -- in a fresh venv, installs the pylock, then the install args, then the dev group of the package,
-    # and runs the recipe. `uv run` is pointed at the venv without syncing it, and without uv sources, so that
-    # the tests import the installed wheels, and any `uv pip` call within the tests resolves against them.
+    # and runs the `test` recipe of the package's justfile, followed by the `test-release` recipe if defined.
+    # `uv run` is pointed at the venv without syncing it, and without uv sources, so that the tests import the
+    # installed wheels, and any `uv pip` call within the tests resolves against them.
     # Runs in a subshell, the caller's environment is unaffected.
-    local pkgdir=$1 recipe=$2 pylock=$3
-    shift 3
+    local pkgdir=$1 pylock=$2
+    shift 2
     (
         set -euo pipefail
         local venv
@@ -245,7 +245,10 @@ function testDists() {
         uv pip install "$@"
         uv pip install --group dev
         export UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 UV_NO_SOURCES=1
-        just "$recipe"
+        just test
+        if just --summary | tr ' ' '\n' | grep -qx test-release ; then
+            just test-release
+        fi
     )
 }
 

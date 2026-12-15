@@ -30,7 +30,7 @@ Each package has its version in a committed `src/<module>/_version.py`, which se
 
 1. Bumps the version files of the component and checks that the tag does not exist yet.
 2. Checks each package's `uv.lock` and builds the sdist and wheel with `uv build --no-sources` into a temporary wheelhouse. For the backend, `just fiabwheel` builds the frontend first.
-3. Tests each wheel in a fresh venv: installs the wheel and its runtime dependencies as a user would, plus the package's `dev` dependency group, and runs the package's `just test` (`just test-release` for the backend). `uv run` is pointed at that venv with `UV_NO_SYNC=1` and `UV_NO_SOURCES=1`, so the tests import the installed wheels and not the source tree, and the plugin installs performed by the backend tests resolve against the installed `fiab-core`. CI is assumed to have passed, so the type checks and the scripts in the packages are not run again.
+3. Tests each wheel in a fresh venv: installs the wheel and its runtime dependencies as a user would, plus the package's `dev` dependency group, and runs the package's `just test`, followed by `just test-release` if the package defines it. `uv run` is pointed at that venv with `UV_NO_SYNC=1` and `UV_NO_SOURCES=1`, so the tests import the installed wheels and not the source tree, and the plugin installs performed by the backend tests resolve against the installed `fiab-core`. CI is assumed to have passed, so the type checks and the scripts in the packages are not run again.
 4. Uploads to PyPI, commits, tags and pushes.
 
 Which `fiab-core` the tests use:
@@ -40,11 +40,19 @@ Which `fiab-core` the tests use:
 - `cd-backend` -- the one pinned in `install/pylock.toml`. The pylock is exported from `python/backend/uv.lock` with `--no-sources`, which keeps every pin of the lock and replaces the local `fiab-core` with the highest version of the major on PyPI. Installations get exactly that `fiab-core`, so a new `fiab-core` reaches users only with a new backend release.
 - `cd-major` -- the freshly built one, for all packages. The backend is tested against the pylock without `fiab-core`, and the final pylock with `fiab-core` is exported after the upload.
 
-Because of that, a `cd-plugins` or `cd-backend` release which needs unreleased `fiab-core` changes fails in the tests: release `cd-core` first.
+Because of that, a `cd-plugins` or `cd-backend` release which needs unreleased `fiab-core` changes fails in the tests. Releasing `cd-core` first would not be a fix: plugins and the backend declare `fiab-core>=X,<X+1`, ie, they promise to work with every `fiab-core` of the major version, also outside of an installation from `install/pylock.toml`. Depending on new `fiab-core` features therefore requires a new major version, released via `cd-major`.
 
 ### Rehearsing a release locally
 
-`just release <component> [version]` runs `release.sh` in `dry` mode in a temporary git worktree of `HEAD` (commit your changes first). The working copy is not modified. This needs `uv`, `just`, and for the backend `npm`. The individual phases are functions in [`scripts/cicd/scripts.sh`](../../scripts/cicd/scripts.sh), which can be sourced and called on their own, for example `testDists python/fiab-plugin-demo test "" path/to/fiab_plugin_demo-7.0.1-py3-none-any.whl`.
+`just release <component> [version]` runs `release.sh` in `dry` mode in a temporary git worktree of `HEAD` (commit your changes first). The working copy is not modified. This needs `uv`, `just`, and for the backend `npm`. The individual phases are functions in [`scripts/cicd/scripts.sh`](../../scripts/cicd/scripts.sh), which can be sourced and called on their own, for example `testDists python/fiab-plugin-demo "" path/to/fiab_plugin_demo-7.0.1-py3-none-any.whl`.
+
+### Justfile conventions
+
+Each package's justfile has:
+
+- `test` -- the tests of the package, run with `uv run`. CD runs it against the installed wheel, so it must not depend on anything outside of the wheel and the `dev` dependency group.
+- `val` -- the CI validation: `uv lock --check`, the type checks and the checks of the scripts in the package, plus `just test`.
+- `test-release` -- optional, additional tests which only CD runs after `just test`, eg the checks against external services of the backend.
 
 ## Jobs in `ci.yml`
 

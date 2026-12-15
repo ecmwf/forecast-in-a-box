@@ -259,9 +259,8 @@ updateVenv() {
     # NOTE deliberately not a strict sync -- that would remove the plugins installed in the venv
     uv pip install -r "$LOCK"
     read -r -a pipExtra <<< "$FIAB_PIP_EXTRA"
-    # NOTE the lock pins all dependencies including fiab-core, so this installs just the wheel itself. Locks of
-    # releases up to v7.0.0 do not contain fiab-core, for those this resolves it within the major version
-    uv pip install "${pipExtra[@]}" "forecast-in-a-box==$FIAB_VERSION"
+    # NOTE the lock pins all dependencies, so no package must be changed or added when installing the wheel itself
+    uv pip install --no-deps "${pipExtra[@]}" "forecast-in-a-box==$FIAB_VERSION"
     touch "${VENV}.timestamp"
 }
 

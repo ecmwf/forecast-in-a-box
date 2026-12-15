@@ -1,4 +1,7 @@
 val:
     uv lock --check
     uv run ty check src/
+    just test
+
+test:
     uv run pytest

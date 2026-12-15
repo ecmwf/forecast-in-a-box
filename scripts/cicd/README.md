@@ -22,8 +22,8 @@ Shell helpers for the release workflows in `.github/workflows/cd-*.yml`. All scr
 - Functions in `scripts.sh` must be pure (no side effects when the file is sourced), take package directories and
   versions as explicit arguments, and must not export anything into the caller's environment. `testDists` runs in a
   subshell for that reason.
-- No `UV_NO_PROJECT`: the tests of a released wheel use the package's own justfile, with `uv run` pointed at a
-  prepared venv via `UV_PROJECT_ENVIRONMENT`, `UV_NO_SYNC` and `UV_NO_SOURCES`.
+- No `UV_NO_PROJECT`: the tests of a released wheel use the package's own justfile (`test`, and `test-release` if
+  defined), with `uv run` pointed at a prepared venv via `UV_PROJECT_ENVIRONMENT`, `UV_NO_SYNC` and `UV_NO_SOURCES`.
 - Functions which change files stage them in git, so that the release commit contains exactly the staged changes.
 - Only the `publish` mode uploads to PyPI or changes the remote repository.
 

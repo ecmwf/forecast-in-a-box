@@ -256,11 +256,8 @@ def test_get_artifacts_catalog_from_git_tag(
         f"c{core_version.major + 1}.{core_version.minor}.{core_version.micro}.0",
         f"c{core_version.major + 1}.{core_version.minor}.{core_version.micro}.1",
     ]
-    if core_version == Version("0.0.0"):
-        expected_version = mock_versions[3]
-    else:
-        mock_versions.append(f"v{core_version.major - 1}.{core_version.minor}.{core_version.micro}.0")
-        expected_version = mock_versions[1]
+    mock_versions.append(f"v{core_version.major - 1}.{core_version.minor}.{core_version.micro}.0")
+    expected_version = mock_versions[1]
     with patch("forecastbox.domain.artifact.catalog.get_all_repo_tags", return_value=iter(mock_versions)):
         with patch("forecastbox.domain.artifact.catalog.fetch_content") as mock_fetch:
             mock_fetch.return_value = json.dumps(store_data).encode()

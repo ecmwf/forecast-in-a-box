@@ -26,7 +26,6 @@ val:
     uv run --script scripts/parse_test_artifacts_catalog.py ../../install/artifacts.json
     uv run --script scripts/run_types_conformance.py tests/conformance
 
-# NOTE this is invoked by CD against the installed wheel, see scripts/cicd/release.sh
 test:
     uv run pytest tests/unit
 

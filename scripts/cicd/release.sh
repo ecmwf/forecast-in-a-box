@@ -18,8 +18,9 @@
 # Phases: version (bump _version.py), build (into a wheelhouse), test (each wheel in an isolated venv, see testDists
 # in scripts.sh), upload, commit & tag. Each component is a composition of per-group phase functions below.
 #
-# Plugins and backend are tested against fiab-core from pypi, so a core release must precede them whenever they
-# depend on unreleased core changes. The major component tests everything against the wheelhouse instead.
+# Plugins and backend are tested against fiab-core from pypi. As they declare compatibility with every fiab-core of
+# their major version, a dependency on unreleased core changes requires the major component, which tests everything
+# against the wheelhouse instead.
 
 set -euo pipefail
 
@@ -65,8 +66,8 @@ coreTest() {
     local coreWhl testWhl
     coreWhl=$(wheelPath "$WH" fiab-core "$CORE_VERSION")
     testWhl=$(wheelPath "$WH" fiab-plugin-test "$CORE_VERSION")
-    testDists "$CORE" test "" "$coreWhl"
-    testDists "$PLUGIN_TEST" test "" "$coreWhl" "$testWhl"
+    testDists "$CORE" "" "$coreWhl"
+    testDists "$PLUGIN_TEST" "" "$coreWhl" "$testWhl"
 }
 
 ### plugins: fiab-plugin-ecmwf and fiab-plugin-demo
@@ -86,8 +87,8 @@ pluginsTest() { # $@ extra install args, eg the fiab-core wheel. Without, fiab-c
     local ecmwfWhl demoWhl
     ecmwfWhl=$(wheelPath "$WH" fiab-plugin-ecmwf "$PLUGINS_VERSION")
     demoWhl=$(wheelPath "$WH" fiab-plugin-demo "$PLUGINS_VERSION")
-    testDists "$PLUGIN_ECMWF" test "" "${ecmwfWhl}[runtime]" "$@"
-    testDists "$PLUGIN_DEMO" test "" "$demoWhl" "$@"
+    testDists "$PLUGIN_ECMWF" "" "${ecmwfWhl}[runtime]" "$@"
+    testDists "$PLUGIN_DEMO" "" "$demoWhl" "$@"
 }
 
 ### backend: forecast-in-a-box and install/pylock.toml
@@ -125,7 +126,7 @@ backendTest() { # tests against the pylock as published, ie, with fiab-core from
     local coreVersion backendWhl
     coreVersion=$(pylockVersion install/pylock.toml fiab-core)
     backendWhl=$(wheelPath "$WH" forecast-in-a-box "$BACKEND_VERSION")
-    testDists "$BACKEND" test-release "$REPO_ROOT/install/pylock.toml" "$backendWhl" "fiab-plugin-test==$coreVersion"
+    testDists "$BACKEND" "$REPO_ROOT/install/pylock.toml" "$backendWhl" "fiab-plugin-test==$coreVersion"
 }
 
 backendTestWheelhouse() { # tests against the pylock without fiab-core, with fiab-core and fiab-plugin-test from the wheelhouse
@@ -135,7 +136,7 @@ backendTestWheelhouse() { # tests against the pylock without fiab-core, with fia
     backendWhl=$(wheelPath "$WH" forecast-in-a-box "$BACKEND_VERSION")
     coreWhl=$(wheelPath "$WH" fiab-core "$CORE_VERSION")
     testWhl=$(wheelPath "$WH" fiab-plugin-test "$CORE_VERSION")
-    testDists "$BACKEND" test-release "$pylock" "$backendWhl" "$coreWhl" "$testWhl"
+    testDists "$BACKEND" "$pylock" "$backendWhl" "$coreWhl" "$testWhl"
 }
 
 ### artifacts

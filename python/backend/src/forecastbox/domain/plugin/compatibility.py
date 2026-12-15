@@ -154,10 +154,7 @@ def get_fiabcore_version() -> Version:
     if raw is None:
         raw = execution_manager.call_via_io_if_in_loop(TaskName("fiabcore.version"), lambda: importlib.metadata.version("fiab-core"))
         _fiabcore_context.raw = raw
-    if raw == "0.0.0":
-        raise ValueError("Wrong fiab-core version -- issue in fallback?")
-    else:
-        return Version(raw)
+    return Version(raw)
 
 
 def plugin_default_specifier() -> SpecifierSet:
