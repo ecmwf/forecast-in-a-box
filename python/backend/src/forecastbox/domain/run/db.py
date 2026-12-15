@@ -32,7 +32,7 @@ import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.gateway.types import GatewayId
 from forecastbox.domain.run.exceptions import RunAccessDenied, RunNotFound
-from forecastbox.domain.run.types import ExperimentDefinitionId, RunId
+from forecastbox.domain.run.types import TERMINAL_STATUSES, ExperimentDefinitionId, RunId
 from forecastbox.schemata.run import Run, RunStatus
 from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry, querySingle
@@ -341,5 +341,18 @@ def count_runs_by_experiment(experiment_id: ExperimentDefinitionId, *, auth_cont
                 query = query.where(Run.created_by == auth_context.user_id)
             result = session.execute(query)
             return result.scalar() or 0
+
+    return dbRetry(function)
+
+
+def list_active_cascade_job_ids() -> frozenset[JobId]:
+    """Cascade job ids of non-deleted runs whose status is not terminal. No actor-level auth."""
+    stmt = select(Run.cascade_job_id).where(
+        Run.is_deleted.is_(False), Run.cascade_job_id.is_not(None), Run.status.not_in(list(TERMINAL_STATUSES))
+    )
+
+    def function(i: int) -> frozenset[JobId]:
+        with _jobs_module.sync_session_maker() as session:
+            return frozenset(JobId(str(job_id)) for job_id in session.execute(stmt).scalars())
 
     return dbRetry(function)

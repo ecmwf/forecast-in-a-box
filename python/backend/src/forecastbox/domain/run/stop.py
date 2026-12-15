@@ -24,7 +24,7 @@ from cascade.gateway.client import request_response
 from forecastbox.domain.gateway.service import get_gateway_url
 from forecastbox.domain.run import db
 from forecastbox.domain.run.exceptions import RunNotDeletable, RunNotFound, RunNotStoppable
-from forecastbox.domain.run.types import RunId
+from forecastbox.domain.run.types import TERMINAL_STATUSES, RunId
 from forecastbox.schemata.run import RunStatus
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
@@ -35,15 +35,13 @@ logger = logging.getLogger(__name__)
 _STOPPABLE_STATUSES: frozenset[RunStatus] = frozenset(cast(tuple[RunStatus, ...], ("submitted", "preparing", "running")))
 # statuses in which a stop has already been requested
 _STOPPED_STATUSES: frozenset[RunStatus] = frozenset(cast(tuple[RunStatus, ...], ("stopping", "stopped")))
-# statuses in which no computation is going on anymore, so that the Run may be deleted
-_TERMINAL_STATUSES: frozenset[RunStatus] = frozenset(cast(tuple[RunStatus, ...], ("completed", "failed", "stopped")))
 
 _CAS_ATTEMPTS = 5
 
 
 def ensure_deletable(record: db.RunRecord) -> None:
     """Raise ``RunNotDeletable`` unless the Run has reached a terminal status (completed, failed, stopped)."""
-    if record.status not in _TERMINAL_STATUSES:
+    if record.status not in TERMINAL_STATUSES:
         raise RunNotDeletable(f"Run {record.run_id!r} has status {record.status!r}, only completed, failed or stopped runs can be deleted.")
 
 
@@ -96,7 +94,7 @@ def soft_delete_run_cas(run_id: RunId, attempt_count: int, *, auth_context: Auth
     for _ in range(_CAS_ATTEMPTS):
         record = db.get_run(run_id, attempt_count, auth_context=auth_context)
         ensure_deletable(record)
-        if db.soft_delete_run(run_id, attempt_count, expected_status=record.status, also_hide_statuses=_TERMINAL_STATUSES):
+        if db.soft_delete_run(run_id, attempt_count, expected_status=record.status, also_hide_statuses=TERMINAL_STATUSES):
             return
     raise RunNotDeletable(f"Run {run_id!r} is being modified concurrently, retry later.")
 

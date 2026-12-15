@@ -10,5 +10,9 @@
 """Exceptions of the maintenance domain."""
 
 
+class LogRotationNotRunning(Exception):
+    """Raised when a log rotation is triggered while the log rotation thread is not running."""
+
+
 class CleanupNotRunning(Exception):
     """Raised when a cleanup is triggered while the maintenance thread is not running."""

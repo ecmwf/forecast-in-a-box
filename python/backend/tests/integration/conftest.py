@@ -228,6 +228,7 @@ def backend_client(fake_artifact_registry_port: int, fake_github_port: int) -> G
         config.db.sqlite_userdb_path = f"{td.name}/user.db"
         config.db.sqlite_jobdb_path = f"{td.name}/job.db"
         config.backend.logs.directory = f"{td.name}/logs"
+        config.backend.logs.max_entity_count = 0
         config.backend.data_path = f"file://{td_data.name}"
         config.backend.allow_scheduler = True
         plugin_test_loc = pathlib.Path(__file__).resolve().parents[3] / "fiab-plugin-test"

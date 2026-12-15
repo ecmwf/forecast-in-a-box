@@ -326,3 +326,11 @@ class TestFreePortsManager:
         FreePortsManager.free_ports = set()
         FreePortsManager.release_port(19055)
         assert 19055 in FreePortsManager.free_ports
+
+
+def test_list_live_lens_instance_ids() -> None:
+    from forecastbox.domain.lens.manager import list_live_lens_instance_ids
+
+    instance = LensInstance(process=None, lens_params={}, lens_name="x", ports=set())  # ty: ignore[invalid-argument-type]
+    LensInstanceManager.instances = pmap({LensInstanceId("a"): instance, LensInstanceId("b"): instance})
+    assert list_live_lens_instance_ids() == frozenset({"a", "b"})

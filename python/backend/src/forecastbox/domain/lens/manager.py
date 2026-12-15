@@ -223,6 +223,11 @@ def start_skinny_wms(local_path: str) -> LensInstanceId:
     return instance_id
 
 
+def list_live_lens_instance_ids() -> frozenset[LensInstanceId]:
+    """Ids of all lens instances currently known to the manager. Lock-free read."""
+    return frozenset(LensInstanceManager.instances.keys())
+
+
 def get_status(instance_id: LensInstanceId) -> LensInstanceDetail:
     """Return the status of a lens instance. Raises NoLensFound if not found."""
     instance = LensInstanceManager.instances.get(instance_id)
