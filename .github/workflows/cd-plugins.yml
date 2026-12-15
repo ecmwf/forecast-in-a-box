@@ -2,8 +2,7 @@ name: CD for plugins (demo+ecmwf)
 
 # Releases fiab-plugin-ecmwf and fiab-plugin-demo, both with the same version X.Y.Z, and pushes the tag pX.Y.Z.
 # Each wheel is tested in isolation, with fiab-core from pypi. The plugins declare compatibility with every fiab-core
-# of their major version, so if they need unreleased core changes, release all together via cd-major instead.
-# The major version cannot change, use cd-major.
+# of their major version, so if they need unreleased core changes, release all together via cd-major action instead.
 # See scripts/cicd/release.sh for the phases, and docs/developer/cicd.md for the overview.
 
 on:

@@ -4,7 +4,7 @@ name: CD for the backend itself (including the bundled frontend)
 # Exports install/pylock.toml from the backend's uv.lock, with fiab-core pinned to the highest released version of
 # the major, tests the wheel against that pylock, and commits the pylock with the release. The backend declares
 # compatibility with every fiab-core of its major version, so if it needs unreleased core changes, release all
-# together via cd-major instead. The major version cannot change, use cd-major.
+# together via cd-major action instead.
 # See scripts/cicd/release.sh for the phases, and docs/developer/cicd.md for the overview.
 
 on:
