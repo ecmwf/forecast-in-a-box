@@ -1,7 +1,6 @@
 # Troubleshooting
-
-Please refer to the headings below for troubleshooting. Platform-specific help is available for **[macOS]**, **[Linux]** and **[containers]**.
-For how to collect full logs, see [How to get logs](tuningAndConfiguration.md#how-to-get-logs).
+This document collects a list of frequently encountered issues, grouped by category & optionally tagged by platform (**[macos]** or **[linux]** or **[containers]**).
+Additionally, there is a general-purpose guideline on [how to get logs](#how-to-get-logs).
 
 ## Installation
 
@@ -24,6 +23,7 @@ For how to collect full logs, see [How to get logs](tuningAndConfiguration.md#ho
 * **[Linux] [containers]** `CascadeUserError('host=h0; process on h0.w0 failed to terminate correctly: 1859 -> -7')` -- the `-7` stands for `SIGBUS`, which often (though not always) suggests lack of `/dev/shm` memory, which is used by both cascade itself and by particular libraries such as `torch`. If you would see `df -h /dev/shm` returning particularly low values (like megabytes), ramp it up significantly (see for example `deployment/v2/justfile` for how we execute docker with extra shm)
 * `sqlite3.OperationalError` pertaining to the datbase schema, surfacing as a 500 on run queries, for example `sqlite3.OperationalError: no such column: run.cascade_gateway_id`  -- the `job.db` file was created by an older version that is not compatible with the current backend (in the concrete example, runs stored `cascade_proc` instead of `cascade_gateway_id`). Since there is currently no migration; delete `job.db` so that it is automatically recreated on the next run (you will lose all history though). Alternatively, you can do the `fiab.sh`-based reinstall (or `just dev`-based reinstall if you work directly with the repository). If you don't want to lose history, you need to downgrate the backend explicitly.
 
+
 ## Model checkpoints
 
 * `ValueError(TaskFailure(worker=h0.w1, task='run_as_earthkit:97b3503430ebbc42fec29533c043672907647970346c53cce4f4fa8d53f27fc0', detail='AttributeError("module \'torch.mps\' has no attribute \'current_device\'")'))` and similar -- model hardcodes CUDA. Make sure you have sufficiently high versions of the anemoi stack
@@ -31,6 +31,9 @@ For how to collect full logs, see [How to get logs](tuningAndConfiguration.md#ho
 * something like `cannot install anemoi-models-x.y.z.local1` -- model was trained with local modifications that aren't on pypi
 * `ValueError: ExecutorFailure(host='h0', detail="ValueError('process on h0.w0 failed to terminate correctly: 2488 -> -6')")` -- this *could* mean incompatible versions, e.g. model checkpoint being pickled with torch geometric < 2.4 but unpickled with >= 2.4, or being pickled multiple times in a forked process -- if you are on macOS, preferably don't use fork/forkserver in combination with torch, even with the disable safety envar set to true (fiab by default only spawns on macOS)
   * **[macOS]** A similar error caused by fork/forkserver manifests as ` ValueError: {'progress': '0.00', 'status': 'errored', 'created_at': '2025-08-06 13:50:02.147142', 'error': 'ValueError(TaskFailure(worker=h0.w5, task=\'run_as_earthkit:bcc898d809ec13faed614e3f64f10158a1f9e2b65ad7ef18114e2096c62b0002\', detail="SyntaxError(\'Compiler encountered XPC_ERROR_CONNECTION_INVALID (is the OS shutting down?)\')"))'}`
+
+## File systems
+* **[containers]** cascade jobs refuse to proceed past venv creation -- have a look at `/tmp`, there could be too many files created by cascade/fiab. Delete them all. This happens when you have a long running container which does not have `/tmp` cleanup executed regularly.
 
 ## How to get logs
 
