@@ -20,7 +20,6 @@ import pathlib
 import shutil
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
@@ -32,6 +31,7 @@ from forecastbox.domain.maintenance.exceptions import LogRotationNotRunning
 from forecastbox.domain.run.db import list_active_cascade_job_ids
 from forecastbox.utility.concurrency.manager import StatusModel
 from forecastbox.utility.config import config
+from forecastbox.utility.structural import frozendc
 from forecastbox.utility.time import current_time
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ class LogRotationRuntime:
     status: LogRotationStatus = LogRotationStatus(state=LogRotationState.stopped)
 
 
-@dataclass(frozen=True)
+@frozendc
 class RotationResult:
     deleted: int
     failed: int
