@@ -12,7 +12,11 @@ long-lived thread that periodically (or on admin trigger) runs a read-only
 summary query and exposes the result in its status. Real garbage collection
 (retention, deletion, cascades) is not implemented yet.
 
-Depends on the Blueprint domain (storage summary query).
+Also hosts log rotation: a managed thread deleting old entities from the log root, bounded by age and count
+(`log_rotation.py`).
+
+Depends on the Blueprint domain (storage summary query), and for log rotation on the Run, Lens and Gateway
+domains and `domain.gateway.logs`.
 Depended on by Admin domain (direct calls from `routes/admin.py`)
 
 Self-invokes via long running thread, registered in the entrypoint.

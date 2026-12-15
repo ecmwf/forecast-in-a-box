@@ -9,7 +9,12 @@
 
 import typing
 
+from forecastbox.schemata.run import RunStatus
+
 RunId = typing.NewType("RunId", str)
 
 # Lives here, not in the Experiment domain, because the Run database entity records the Experiment it belongs to.
 ExperimentDefinitionId = typing.NewType("ExperimentDefinitionId", str)
+
+# statuses in which no computation is going on anymore
+TERMINAL_STATUSES: frozenset[RunStatus] = frozenset(typing.cast(tuple[RunStatus, ...], ("completed", "failed", "stopped")))

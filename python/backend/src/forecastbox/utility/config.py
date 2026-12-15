@@ -51,6 +51,7 @@ class ConcurrentThreads(StrEnum):
     EventDispatcher = "event-dispatcher"
     Scheduler = "scheduler"
     DatabaseGarbageCollector = "database-garbage-collector"
+    LogRotation = "log-rotation"
 
 
 class PoolSettings(FiabBaseModel):
@@ -302,6 +303,10 @@ class ExternalServicesSettings(FiabBaseModel):
 class LogSettings(FiabBaseModel):
     directory: str = str(fiab_home / "logs")
     """Root directory for the logs of all backend launches, gateways, jobs and lenses. Created at backend start if missing."""
+    max_age_days: int | None = Field(default=7, ge=1)
+    """Log entities not modified for longer than this are deleted. None disables age-based rotation."""
+    max_entity_count: int | None = Field(default=1024, ge=0)
+    """Upper bound on the number of log entities (backend logs, gateway logs, job directories, lens directories) in the log directory. None disables count-based rotation."""
 
     def validate_runtime(self) -> list[str]:
         path = Path(self.directory)

@@ -14,5 +14,5 @@ other domains to execute and inspect workflow jobs. Also hosts `logs.py`, the la
 
 Depends on utility config and Cascade runtime bindings. Lens domains and the entrypoint as well. Loosely coupled with the Notification domain
 through dispatcher events emitted when a gateway stop operation completes.
-Depended on by Run and Lens domains, and gateway/status routes.
+Depended on by Run, Lens and Maintenance domains, and gateway/status routes.
 """

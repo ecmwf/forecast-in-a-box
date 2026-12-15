@@ -26,7 +26,7 @@ launch_browser = false
 
 | Section | Controls | Notes |
 |---|---|---|
-| `backend` | The HTTP server, scheduler, concurrency and browser launch. | `uvicorn_host` defaults to `0.0.0.0`, so the server listens on all interfaces. `uvicorn_port` defaults to `8000`. `launch_browser` defaults to `true`. `logs.directory` is the root of all log files, defaults to `<fiab root>/logs`, applies on restart. |
+| `backend` | The HTTP server, scheduler, concurrency and browser launch. | `uvicorn_host` defaults to `0.0.0.0`, so the server listens on all interfaces. `uvicorn_port` defaults to `8000`. `launch_browser` defaults to `true`. `logs.directory` is the root of all log files, defaults to `<fiab root>/logs`, applies on restart. `logs.max_age_days` (default `7`) and `logs.max_entity_count` (default `1024`) bound the retention of log files and directories, `null` disables the respective rule; see [log rotation](troubleshooting.md#log-rotation). |
 | `auth` | Authentication: passthrough mode, the JWT secret, OIDC login, public URL and domain allowlist. | `passthrough` defaults to `true`, which bypasses authentication and grants unauthenticated requests an admin context. For any shared installation, set `passthrough = false` and replace the placeholder `jwt_secret` with your own secret. |
 | `db` | Paths of the users and jobs SQLite databases. | Both default to files in the FIAB root. |
 | `external` | Default plugins, plugin stores, artifact stores and the model repository. | Stores and default plugin IDs are described in [Plugins (basic)](operator/plugins.md). |
