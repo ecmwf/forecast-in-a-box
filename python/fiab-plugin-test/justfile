@@ -1,7 +1,7 @@
 val:
     uv lock --check
     uv run ty check src tests
-    uv run pytest
+    just test
 
-build:
-    python -m build --installer uv .
+test:
+    uv run pytest

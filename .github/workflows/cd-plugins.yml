@@ -1,100 +1,46 @@
 name: CD for plugins (demo+ecmwf)
 
-# Releases fiab-plugin-ecmwf and fiab-plugin-demo.
-#
-# It pushes a new tag pX.Y.Z.0, either provided on input, or derived from
-# the git repo as the highest existing tag + 0.0.1.
-# It builds and then tests the two wheels in isolation, each versioned X.Y.Z,
-# then pushes to PyPI.
-# The fiab-core version used for testing is taken to be cX.?.?, ie, the major
-# version is matching, others don't matter.
-# The fiab-core requirements constraints are >=X,<X+1.
-
+# Releases fiab-plugin-ecmwf and fiab-plugin-demo, both with the same version X.Y.Z, and pushes the tag pX.Y.Z.
+# Each wheel is tested in isolation, with fiab-core from pypi -- run cd-core first if the plugins need unreleased core
+# changes. The major version cannot change, use cd-major.
+# See scripts/cicd/release.sh for the phases, and docs/developer/cicd.md for the overview.
 
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: Explicit tag. Use pX.Y.Z, make sure its free on pypi
+      version:
+        description: Explicit X.Y.Z, by default patch+1 of the current version. Must keep the major version
         type: string
         required: false
-      testpypi:
-        description: Whether to upload to testpypi instead of pypi.
-        type: boolean
-        required: false
-        default: false
-
+      mode:
+        description: dry = build and test only, testpypi = additionally upload to testpypi, publish = upload to pypi, commit, tag and push
+        type: choice
+        options:
+          - dry
+          - testpypi
+          - publish
+        default: dry
 
 jobs:
-  buildupload:
-    name: "Build and upload"
+  release:
+    name: "Release plugins"
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.12" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
       - uses: extractions/setup-just@v3
       - run: |
+          set -euo pipefail
           # NOTE dont use action checkout, doesnt coop with auth
-          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}"
-          git clone -b $BRANCH --single-branch https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git .
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git
-          git fetch --tags origin # NOTE dont use with: fetch-tags: true, the clone is still shallow
-
+          git clone -b "${{ github.head_ref || github.ref_name }}" --single-branch "https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git" .
           source scripts/cicd/scripts.sh
-          setupBash "${{ inputs.testpypi }}" 
-          REPO_ROOT=$(pwd)
-
-          TAG_PREF="p"
-          TAG=$(tagFromInputOrLatest "${{ inputs.tag }}" $TAG_PREF)
-
-          preparePythonWheelVersion $TAG
-          TAG_FIABCORE=$(extractFiabCoreTag "$TAG")
-          TAG_FIABCORE_MAJ=$(majorFromVersion "$TAG_FIABCORE")
-          TAG_MAJ=$(majorFromVersion "$TAG")
-
-          PY_ROOT="python"
-          cd "${PY_ROOT}"
-          mkdir packagesDist
-
-          pushd fiab-plugin-ecmwf
-          patchFiabCoreDep "$TAG_FIABCORE_MAJ"
-          patchFallbackVersion "$TAG_MAJ"
-          git add pyproject.toml
-          source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
-          uv pip install "fiab-core==${TAG_FIABCORE}"
-          just build
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          whl=$(ls dist/*whl)
-          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh "$whl"[runtime]
-          just test
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          mv dist/* ../packagesDist
-          popd
-
-          pushd fiab-plugin-demo
-          patchFiabCoreDep "$TAG_FIABCORE_MAJ"
-          patchFallbackVersion "$TAG_MAJ"
-          git add pyproject.toml
-          source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
-          uv pip install "fiab-core==${TAG_FIABCORE}"
-          just build
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh dist/*whl
-          just test
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          mv dist/* ../packagesDist
-          popd
-
-          uploadPypi "${{ inputs.testpypi }}" 'packagesDist/*'
-          git commit -m "Plugin Release $TAG" --allow-empty # NOTE we allow empty because the FIABCORE_MAJ possibly didnt change
-          git push
-          gitTagAndPush "${{ inputs.testpypi }}" $TAG
-
+          gitSetupForCd
+          scripts/cicd/release.sh plugins "$MODE" "$VERSION"
         env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
           TWINE_PASSWORD_PROD: ${{ secrets.PYPI_API_TOKEN }}
           TWINE_PASSWORD_TEST: ${{ secrets.PYPI_TEST_API_TOKEN }}
           GH_TOKEN: ${{ secrets.GH_REPO_READ_TOKEN }} # says read but actually is write -- and we need that

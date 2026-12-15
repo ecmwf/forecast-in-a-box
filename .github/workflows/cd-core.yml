@@ -1,92 +1,46 @@
 name: CD for fiab-core and fiab-plugin-test
 
-# Releases fiab-core (and fiab-plugin-test, as that one is effectively used to
-# test core-backend interactions and its changes are coupled to core changes).
-#
-# It pushes a new tag cX.Y.Z.0, either provided on input, or derived from
-# the git repo as the highest existing tag + 0.0.1.
-# It builds and then tests the two wheels in isolation, each versioned X.Y.Z,
-# then pushes to PyPI.
+# Releases fiab-core and fiab-plugin-test (the latter is used to test core-backend interactions and its changes are
+# coupled to core changes), both with the same version X.Y.Z, and pushes the tag cX.Y.Z.0.
+# Each wheel is tested in isolation against the other freshly built one. The major version cannot change, use cd-major.
+# See scripts/cicd/release.sh for the phases, and docs/developer/cicd.md for the overview.
 
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: Explicit tag. Use cX.Y.Z, make sure its free on pypi
+      version:
+        description: Explicit X.Y.Z, by default patch+1 of the current version. Must keep the major version
         type: string
         required: false
-      testpypi:
-        description: Whether to upload to testpypi instead of pypi.
-        type: boolean
-        required: false
-        default: false
-
+      mode:
+        description: dry = build and test only, testpypi = additionally upload to testpypi, publish = upload to pypi, commit, tag and push
+        type: choice
+        options:
+          - dry
+          - testpypi
+          - publish
+        default: dry
 
 jobs:
-  buildupload:
-    name: "Build and upload"
+  release:
+    name: "Release core"
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.12" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
       - uses: extractions/setup-just@v3
       - run: |
+          set -euo pipefail
           # NOTE dont use action checkout, doesnt coop with auth
-          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}"
-          git clone -b $BRANCH --single-branch https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git .
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git
-          git fetch --tags origin # NOTE dont use with: fetch-tags: true, the clone is still shallow
-
+          git clone -b "${{ github.head_ref || github.ref_name }}" --single-branch "https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git" .
           source scripts/cicd/scripts.sh
-          setupBash "${{ inputs.testpypi }}" 
-          REPO_ROOT=$(pwd)
-
-          TAG_PREF="c"
-          TAG=$(tagFromInputOrLatest "${{ inputs.tag }}" $TAG_PREF)
-          TAG_FIABCORE_MAJ=$(majorFromVersion "$TAG")
-          TAG="${TAG}.0"
-
-          preparePythonWheelVersion $TAG
-
-          PY_ROOT="python"
-          cd "${PY_ROOT}"
-          mkdir packagesDist
-
-          pushd fiab-core
-          patchFallbackVersion "$TAG_FIABCORE_MAJ"
-          git add pyproject.toml
-          source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
-          just build
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh dist/*whl
-          just val
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          mv dist/* ../packagesDist
-          popd
-
-          pushd fiab-plugin-test
-          patchFiabCoreDep "$TAG_FIABCORE_MAJ"
-          patchFallbackVersion "$TAG_FIABCORE_MAJ"
-          git add pyproject.toml
-          source $REPO_ROOT/scripts/cicd/prepareBuildVenv.sh
-          just build
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          source $REPO_ROOT/scripts/cicd/prepareValVenv.sh ../packagesDist/fiab_core*whl dist/*whl
-          just val
-          source $REPO_ROOT/scripts/cicd/tearDownVenv.sh
-          mv dist/* ../packagesDist
-          popd
-
-          uploadPypi "${{ inputs.testpypi }}" 'packagesDist/*'
-          git commit -m "Core Release $TAG" --allow-empty # NOTE we allow empty because the FIABCORE_MAJ possibly didnt change
-          git push
-          gitTagAndPush "${{ inputs.testpypi }}" $TAG
-
+          gitSetupForCd
+          scripts/cicd/release.sh core "$MODE" "$VERSION"
         env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
           TWINE_PASSWORD_PROD: ${{ secrets.PYPI_API_TOKEN }}
           TWINE_PASSWORD_TEST: ${{ secrets.PYPI_TEST_API_TOKEN }}
           GH_TOKEN: ${{ secrets.GH_REPO_READ_TOKEN }} # says read but actually is write -- and we need that

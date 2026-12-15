@@ -26,6 +26,3 @@ test:
     set -euo pipefail
     # NOTE tests/unit rather slow and bulky, empirically -n6 seems to be my-laptop-optimal
     uv run pytest -n6 ./tests/unit && uv run --extra runtime pytest ./tests/runtime
-
-build:
-    python -m build --installer uv .

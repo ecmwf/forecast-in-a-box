@@ -53,6 +53,8 @@ failures may appear in CI that were never seen before. In the replay on 3.11 the
 
 ## 3. CD (`cd-*.yml`)
 
+**Status**: superseded. The CD workflows were reworked on top of `scripts/cicd/release.sh`, without `UV_NO_PROJECT`, with `UV_NO_SOURCES` in the wheel tests and with committed version files instead of setuptools-scm, see [cicd.md](../cicd.md). Both crashes below no longer apply.
+
 Two crashing lines found, one of them caused by this branch. With both fixed, the replays of `cd-core`, `cd-plugins` and
 `cd-backend` pass up to (excluding) upload/tag/push.
 
