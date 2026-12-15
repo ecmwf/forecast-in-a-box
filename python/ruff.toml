@@ -1,4 +1,11 @@
-# Shared ruff configuration for all python projects; picked up by ruff via parent directory discovery
+# Shared ruff configuration for all python projects; picked up by ruff via parent directory discovery.
+# However, it is still wise to include in each individual pyproject.toml the 
+# ```
+# [tool.ruff]
+# extend = "../ruff.toml"
+# ```
+# as that gives correct import sorting
+
 line-length = 140
 
 [lint]
