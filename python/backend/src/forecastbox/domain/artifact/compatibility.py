@@ -135,7 +135,7 @@ def get_model_checkpoint_compatibility(
             )
         if specific.minimum_gpu_memory_mib is not None:
             if platform_info.gpu_memory_mib is None:
-                errors.append(f"no gpu found, but the model requires one")
+                errors.append("no gpu found, but the model requires one")
             else:
                 if platform_info.gpu_memory_mib < specific.minimum_gpu_memory_mib:
                     errors.append(

@@ -17,7 +17,6 @@ import httpx
 import pytest
 from fastapi.exceptions import HTTPException
 from fiab_core.fable import (
-    BlockFactory,
     BlockFactoryCatalogue,
     BlockFactoryId,
     BlockInstance,

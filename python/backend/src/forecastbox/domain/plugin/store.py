@@ -24,7 +24,6 @@ from packaging.version import Version
 from pydantic import Field
 from pyrsistent import pmap
 from pyrsistent.typing import PMap
-from typing_extensions import Self
 
 from forecastbox.domain.plugin.compatibility import get_compatible_versions
 from forecastbox.domain.plugin.exceptions import PluginStoreNotFound

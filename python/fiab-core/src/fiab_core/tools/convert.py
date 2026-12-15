@@ -10,7 +10,7 @@
 """Utilities for converting between various representations"""
 
 from dataclasses import dataclass, field, replace
-from typing import Literal, NewType, Self
+from typing import Self
 
 from fiab_core.types import UnrestrictedGeoDomainLiteral
 

@@ -11,11 +11,10 @@
 
 import importlib.metadata
 import logging
-from collections.abc import Iterator
 from itertools import chain
 
 from cascade.low.func import assert_never
-from fiab_core.artifacts import ArtifactResolved, CompositeArtifactId, parse_json
+from fiab_core.artifacts import parse_json
 from pyrsistent import pmap
 
 from forecastbox.domain.artifact.base import ArtifactCatalog

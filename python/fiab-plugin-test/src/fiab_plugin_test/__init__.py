@@ -1,6 +1,5 @@
 import importlib.metadata
 import json
-import pathlib
 import urllib.parse
 
 from cascade.low.func import Either
@@ -22,7 +21,6 @@ from fiab_core.fable import (
     BlueprintTemplateExampleInput,
     ConfigurationOptionId,
     ConfigurationOptionRestriction,
-    NoOutput,
     RawOutput,
     UrlDataFormat,
 )

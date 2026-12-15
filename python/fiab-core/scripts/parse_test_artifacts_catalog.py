@@ -23,14 +23,13 @@
 The url check talks to the artifact store, but only via HEAD -- no checkpoint is downloaded, so it
 costs a handful of round trips and runs by default."""
 
-import os
 import urllib.error
 import urllib.request
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fiab_core.artifacts import AnemoiCheckpoint, ArtifactResolved, ArtifactStoreId, CommonArtifactMetadata, CompositeArtifactId, parse_json
+from fiab_core.artifacts import AnemoiCheckpoint, ArtifactResolved, ArtifactStoreId, CompositeArtifactId, parse_json
 
 REQUEST_TIMEOUT_S = 15
 # a store outage looks the same as an offline laptop, so one retry before we conclude unreachable

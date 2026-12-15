@@ -12,7 +12,7 @@ from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
-from earthkit.workflows.fluent import Action, create_task_instance, from_source
+from earthkit.workflows.fluent import Action
 from earthkit.workflows.nodetree import datacubes as nodetree_datacubes
 from earthkit.workflows.nodetree import nodetree_arrays, nodetree_dimensions
 from fiab_core.fable import (
@@ -560,7 +560,7 @@ class TestMapPlotSink:
             .validator(BlockFactoryId("mapPlotSink"), map_plot_sink_configuration.block, {"dataset": sample_forecast_source_output})
             .restrictions
         )
-        assert restrictions[PARAM].serialize() == f"list[enumClosed[param]('131','151','167')]"
+        assert restrictions[PARAM].serialize() == "list[enumClosed[param]('131','151','167')]"
 
     def test_expander_has_no_parameters_restrictions(self, sample_forecast_source_output: QubedOutput) -> None:
         expansions = plugin().expander(sample_forecast_source_output)

@@ -10,7 +10,7 @@ import pytest
 from fiab_core.fable import QubedOutput
 from qubed import Qube
 
-from fiab_plugin_ecmwf.qubed_utils import axes, collapse, contains, coxpand, dimensions, expand
+from fiab_plugin_ecmwf.qubed_utils import axes, collapse, contains, dimensions, expand
 
 
 @pytest.fixture

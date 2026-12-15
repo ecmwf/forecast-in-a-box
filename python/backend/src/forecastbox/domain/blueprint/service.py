@@ -20,19 +20,15 @@ No HTTP exceptions are raised here; callers are responsible for mapping
 ``BlueprintNotFound`` and ``BlueprintAccessDenied`` to HTTP responses.
 """
 
-import datetime as dt
 import logging
 from collections import defaultdict
 from functools import partial
-from itertools import groupby
 from typing import Any, cast
 
 from fiab_core.fable import (
     BlockFactoryId,
     BlockInstance,
     BlockInstanceId,
-    BlockInstanceOutput,
-    BlockKind,
     BlueprintTemplate,
     BlueprintTemplateExampleInput,
     ConfigurationOptionId,

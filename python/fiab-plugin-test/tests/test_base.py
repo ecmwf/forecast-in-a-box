@@ -9,7 +9,7 @@
 
 import pathlib
 import struct
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from cascade.low.func import Either
@@ -23,7 +23,7 @@ from fiab_core.fable import (
     RawOutput,
 )
 
-from fiab_plugin_test import _get_checkpoint_enum_type, catalogue, compiler, validator
+from fiab_plugin_test import catalogue, compiler, validator
 from fiab_plugin_test.runtime import DEFAULT_TEXT, sink_file, sink_filetree, sink_image, source_filesize, source_text
 
 # ---------------------------------------------------------------------------

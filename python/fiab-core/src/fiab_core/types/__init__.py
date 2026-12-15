@@ -31,10 +31,10 @@ a trait or value validation, add rows to `python/fiab-core/tests/conformance/*.j
 The frontend runs that corpus in its own tests and needs an update when a new row fails there.
 """
 
-from fiab_core.types.definitions import *
-from fiab_core.types.exceptions import *
-from fiab_core.types.parser import *
-from fiab_core.types.traits import *
+from fiab_core.types.definitions import *  # noqa: F403
+from fiab_core.types.exceptions import *  # noqa: F403
+from fiab_core.types.parser import *  # noqa: F403
+from fiab_core.types.traits import *  # noqa: F403
 
 __all__ = []
 import fiab_core.types.definitions as definitions

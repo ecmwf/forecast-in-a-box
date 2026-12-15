@@ -63,9 +63,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TypeVar
-
-from earthkit.workflows.fluent import Action
+from typing import TypeVar
 
 import fiab_core.tools.blocks  # noqa: F401 # NOTE preloaded so that its import time is not attributed to the plugin
 import fiab_core.tools.plugins  # noqa: F401 # NOTE preloaded so that its import time is not attributed to the plugin

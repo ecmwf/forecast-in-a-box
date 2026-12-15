@@ -322,7 +322,7 @@ class CheckpointArtifact:
         ekw_anemoi_version = importlib.metadata.version("earthkit-workflows-anemoi")
 
         if not "dev" in ekw_anemoi_version:
-            editable = _detect_editable_install(f"earthkit-workflows-anemoi")
+            editable = _detect_editable_install("earthkit-workflows-anemoi")
             if not editable.startswith("-e "):
                 editable = f"earthkit-workflows-anemoi=={ekw_anemoi_version}"
             packages.append(editable)

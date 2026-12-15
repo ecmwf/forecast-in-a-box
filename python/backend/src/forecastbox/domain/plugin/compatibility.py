@@ -117,7 +117,6 @@ from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from forecastbox.domain.plugin.exceptions import PluginEnvironmentAlreadyBroken
-from forecastbox.domain.plugin.settings import PluginSettings
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.packages import (
     PackagesError,

@@ -11,7 +11,6 @@
 Types pertaining to Forecast As BLock Expression (Fable): blocks
 """
 
-import abc
 from enum import Enum
 from typing import Annotated, Any, Literal, NewType
 

@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fiab_core.artifacts import ArtifactLocalId, ArtifactStoreId, CompositeArtifactId
-from pyrsistent import pmap, pset
+from pyrsistent import pmap
 
 import forecastbox.domain.artifact.manager as manager
 from forecastbox.domain.artifact.events import ArtifactDownloadFinishedEvent

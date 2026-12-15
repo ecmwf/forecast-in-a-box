@@ -1,7 +1,7 @@
 """Utility functions related to the backend running as a service, as well as entrypoint to start it"""
 
 import logging
-from multiprocessing import Process, freeze_support, get_context
+from multiprocessing import freeze_support, get_context
 
 import psutil
 

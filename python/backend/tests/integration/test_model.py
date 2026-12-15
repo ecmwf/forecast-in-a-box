@@ -1,4 +1,3 @@
-import time
 from typing import Any
 
 import httpx
@@ -7,8 +6,6 @@ from .conftest import fake_artifact_store_id, test_model_artifact_id
 from .utils import (
     NotificationTimeoutError,
     connect_notification_websocket,
-    extract_auth_token_from_response,
-    prepare_cookie_with_auth_token,
     retry_until,
     wait_next_notification,
 )

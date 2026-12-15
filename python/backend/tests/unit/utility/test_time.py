@@ -1,6 +1,5 @@
 import datetime
 
-import pytest
 from fiab_core.types import DatetimeType
 
 from forecastbox.utility.time import current_time, get_sleepable_difference, value_dt2str

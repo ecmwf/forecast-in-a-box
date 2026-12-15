@@ -70,7 +70,7 @@ class AttentionModifier:
         del sys.modules["flash_attn"]
         del sys.modules["flash_attn.flash_attn_interface"]
 
-    def modify(self, model: "torch.nn.Module", config: DotDict) -> "torch.nn.Module":  # type: ignore
+    def modify(self, model: "torch.nn.Module", config: DotDict) -> "torch.nn.Module":  # type: ignore  # noqa: F821
         """Modify the given model by changing the attention implementation.
 
         Parameters

@@ -15,7 +15,7 @@ logic as well, to have a consistent behaviour wrt naive timestamps and UTC etc""
 
 import re
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from sqlalchemy import Column, DateTime

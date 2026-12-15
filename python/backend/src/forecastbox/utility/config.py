@@ -17,7 +17,7 @@ from typing import Annotated, Any, Literal, Self
 import toml
 from cascade.low.func import assert_never, pydantic_recursive_collect
 from fiab_core.artifacts import ArtifactStoreId
-from fiab_core.fable import PluginCompositeId, PluginId, PluginStoreId
+from fiab_core.fable import PluginCompositeId, PluginStoreId
 from pydantic import BeforeValidator, Field, PlainSerializer, SecretStr, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, TomlConfigSettingsSource
 

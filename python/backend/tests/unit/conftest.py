@@ -1,7 +1,7 @@
 import datetime as dt
 import inspect
 import pathlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from concurrent.futures import Future
 from typing import Any
 
