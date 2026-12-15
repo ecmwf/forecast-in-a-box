@@ -1,149 +1,51 @@
 #!/bin/bash
+# Reusable functions for the release workflows, see README.md in this directory.
+# Sourcing this file has no side effects. All package directory arguments are paths to a python package
+# directory, ie, one containing pyproject.toml and src/<module>/_version.py.
 
-function setupBash() {
-    # args
-    # $1 true => isDebug (set -x), false => no debug prints
-    isDebug=$1
-    set -euo pipefail
-    if [ "$isDebug" = "true" ] ; then
-        set -x
-    fi
+### general
+
+function gitSetupForCd() {
+    # behaviour -- configures the bot identity and fetches all tags, for a fresh clone in a workflow
+    git config user.name "github-actions[bot]"
+    git config user.email "github-actions[bot]@users.noreply.github.com"
+    git fetch --tags origin # NOTE dont use with: fetch-tags: true, the clone is still shallow
 }
 
-function uploadPypi() {
+### versions and tags
+
+function versionFile() {
     # args
-    # $1 true => testpypi, false => regular pypi
-    # $2 <path> => directory/glob where wheels are expected
-    # env
-    # TWINE_PASSWORD_TEST, TWINE_PASSWORD_PROD
-    testpypi=$1
-    wheelhouse=$2
-    # NOTE we need wheelhouse to glob
-    # shellcheck disable=SC2086
-    uv run --with twine --no-project twine check $wheelhouse
-    if [ "$testpypi" = "true" ] ; then
-        TWINE_PASSWORD="$TWINE_PASSWORD_TEST"
-        REPOSITORY="--repository testpypi --skip-existing"
-    else
-        TWINE_PASSWORD="$TWINE_PASSWORD_PROD"
-        REPOSITORY=""
-    fi
-    # NOTE we need wheelhouse to glob, and repository to expand
-    # shellcheck disable=SC2086
-    TWINE_PASSWORD=$TWINE_PASSWORD uv run --with twine --no-project twine upload --disable-progress-bar --verbose --non-interactive $REPOSITORY $wheelhouse
-}
-
-function gitTagAndPush() {
-    # args
-    # $1 true => testpypi (no tag&push), false => regular pypi (do tag&push)
-    # $2 <tag>
-    testpypi=$1
-    tag=$2
-    if [ "$testpypi" = "false" ] ; then
-        git tag "$tag"
-        git push origin "$tag"
-    fi
-}
-
-function getLatestTagAndIncrement() {
-    # args
-    # $1 <tag prefix>
-    # behaviour:
-    # 1/ queries existing git tags starting with prefix and optionally droping fourth number
-    # 2/ finds the num-highest with given prefix (or 0.0.0 if none found)
-    # 3/ echo the result including prefix
-    #
-    tagPref=$1
-    LATEST_TAG=$(
-      git tag -l "${tagPref}*" \
-      | sed -nE 's/^'"$tagPref"'([0-9]+\.[0-9]+\.[0-9]+)(\.[0-9]+)?$/\1/p' \
-      | sort -V \
-      | tail -n1
-    )
-    if [[ -z "$LATEST_TAG" ]] ; then LATEST_TAG="${tagPref}0.0.0"; fi
-
-    VERSION_NUMBERS=${LATEST_TAG#"$tagPref"}
-    IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NUMBERS"
-    NEW_PATCH=$((PATCH + 1))
-    echo "${tagPref}${MAJOR}.${MINOR}.${NEW_PATCH}"
-}
-
-function validateTag() {
-    # args
-    # $1 <tag>
-    # $2 <expected tag prefix>
-    # behaviour -- checks that tag matches prefix and does not exist in git
-    tag=$1
-    tagPref=$2
-    echo "$tag" | grep -Eq '^'"$tagPref"'[0-9]+\.[0-9]+\.[0-9]+$' || {
-      echo "expected tag in the form ${tagPref}X.Y.Z" >&2
-      exit 1
-    }
-
-    isFound=$(git tag | grep '^'"$tag"'$' || : )
-    if [[ -n "$isFound" ]] ; then echo "tag $tag already exists in git" ; exit 1 ; fi
-}
-
-function tagFromInputOrLatest() {
-    # args
-    # $1 <inputs.tag>
-    # $2 <tagPref>
-    # behaviour -- if input tag given, validate, otherwise grep for latest tag and add +1. Echo the result
-    input=$1
-    tagPref=$2
-    if [ -n "$input" ] ; then
-      validateTag "$input" "$tagPref"
-      echo "$input"
-    else
-      getLatestTagAndIncrement "$tagPref"
-    fi
-}
-
-function preparePythonWheelVersion() {
-    # args
-    # $1 <tag>, may include initial letter prefix and three to four numbers
-    # behaviour -- strips prefix and fourth number, exports scm envvar
-    tag_full=$1
-    tag=$(echo "$tag_full" | sed -nE 's/^[a-zA-Z]*([0-9]+\.[0-9]+\.[0-9]+)(\.[0-9]+)?$/\1/p')
-    export SETUPTOOLS_SCM_PRETEND_VERSION=$tag
-}
-
-function extractFiabCoreTag() {
-    # args
-    # $1 <plugin_tag> -- e.g. "p2.3.4" or "p2.3.4.0"
-    # behaviour -- derives major version from plugin_tag, finds the latest git tag
-    # matching c<major>.*.*, strips to X.Y.Z, and echoes the version string.
-    # fails hard if no matching tag exists or plugin_tag is malformed.
-    # usage: TAG_FIABCORE=$(extractFiabCoreTag "$TAG")
-    local plugin_tag="$1"
-    local major
-    major=$(echo "$plugin_tag" | sed -nE 's/^[a-zA-Z]*([0-9]+)\.[0-9]+\.[0-9]+(\.[0-9]+)?$/\1/p')
-    if [[ -z "$major" ]]; then
-        echo "extractFiabCoreTag: cannot derive major version from tag: $plugin_tag" >&2
+    # $1 <pkgdir>
+    # behaviour -- echoes the path of the single src/*/_version.py in pkgdir, fails if not exactly one
+    local pkgdir=$1
+    local files
+    files=$(ls "$pkgdir"/src/*/_version.py 2>/dev/null || true)
+    if [[ -z "$files" || $(echo "$files" | wc -l) -ne 1 ]] ; then
+        echo "versionFile: expected exactly one src/*/_version.py in $pkgdir" >&2
         exit 1
     fi
+    echo "$files"
+}
 
-    local found
-    found=$(
-        git tag -l "c${major}.*" \
-        | sed -nE 's/^c([0-9]+\.[0-9]+\.[0-9]+)(\.[0-9]+)?$/\1/p' \
-        | sort -V \
-        | tail -n1
-    )
-
-    if [[ -z "$found" ]]; then
-        echo "extractFiabCoreTag: no fiab-core tag found for major version $major" >&2
+function readVersion() {
+    # args
+    # $1 <pkgdir>
+    # behaviour -- echoes the X.Y.Z version from the package's _version.py
+    local file version
+    file=$(versionFile "$1")
+    version=$(sed -nE 's/^__version__ = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$file")
+    if [[ -z "$version" ]] ; then
+        echo "readVersion: no X.Y.Z __version__ found in $file" >&2
         exit 1
     fi
-
-    echo "$found"
+    echo "$version"
 }
 
 function majorFromVersion() {
     # args
-    # $1 <version> -- X.Y.Z version string with optional prefix ([a-zA-Z]) and optional fourth number, e.g. "2.1.0" or "v1.2.3.0"
-    # behaviour -- echoes the major version integer, e.g. "2"
-    # usage: TAG_FIABCORE_MAJ=$(majorFromVersion "$TAG_FIABCORE")
+    # $1 <version> -- X.Y.Z with optional letter prefix and optional fourth number, eg "2.1.0" or "v1.2.3.0"
+    # behaviour -- echoes the major version integer, eg "2"
     local version="$1"
     local major
     major=$(echo "$version" | sed -nE 's/^([a-zA-Z]+)?([0-9]+)\.[0-9]+\.[0-9]+(\.[0-9]+)?$/\2/p')
@@ -154,55 +56,259 @@ function majorFromVersion() {
     echo "$major"
 }
 
+function nextVersion() {
+    # args
+    # $1 <pkgdir> -- package whose current version is the base
+    # $2 true|false -- allowmajor, whether the result may have a different major than the current version
+    # $3 [input] -- explicit X.Y.Z version, optional
+    # behaviour -- echoes the version to release. With input, validates that it is X.Y.Z, strictly greater than
+    # the current version, and of the same major unless allowmajor. Without input, increments the patch of the
+    # current version if not allowmajor, and the major (resetting minor and patch) if allowmajor.
+    local pkgdir=$1 allowmajor=$2 input=${3:-}
+    if [[ "$allowmajor" != "true" && "$allowmajor" != "false" ]] ; then
+        echo "nextVersion: allowmajor must be true or false, got: $allowmajor" >&2
+        exit 1
+    fi
+    local current major minor patch
+    current=$(readVersion "$pkgdir")
+    IFS='.' read -r major minor patch <<< "$current"
+    if [[ -z "$input" ]] ; then
+        if [[ "$allowmajor" == "true" ]] ; then
+            echo "$((major + 1)).0.0"
+        else
+            echo "${major}.${minor}.$((patch + 1))"
+        fi
+        return
+    fi
+    if ! echo "$input" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ; then
+        echo "nextVersion: expected version in the form X.Y.Z, got: $input" >&2
+        exit 1
+    fi
+    if [[ "$input" == "$current" || "$(printf '%s\n%s\n' "$current" "$input" | sort -V | tail -n1)" != "$input" ]] ; then
+        echo "nextVersion: $input is not greater than the current version $current of $pkgdir" >&2
+        exit 1
+    fi
+    if [[ "$allowmajor" == "false" && "$(majorFromVersion "$input")" != "$major" ]] ; then
+        echo "nextVersion: $input changes the major version of $pkgdir ($current), use the cd-major workflow" >&2
+        exit 1
+    fi
+    echo "$input"
+}
+
+function setVersion() {
+    # args
+    # $1 <version> -- X.Y.Z
+    # $2.. <pkgdir>...
+    # behaviour -- writes the version into each package's _version.py and stages the file in git
+    local version=$1
+    shift
+    local pkgdir file
+    for pkgdir in "$@" ; do
+        file=$(versionFile "$pkgdir")
+        readVersion "$pkgdir" > /dev/null
+        sed -i -E 's/^__version__ = "[^"]*"$/__version__ = "'"$version"'"/' "$file"
+        git add "$file"
+    done
+}
+
+function validateTagFree() {
+    # args
+    # $1 <tag>
+    # behaviour -- fails if the tag already exists in git
+    local tag=$1
+    if git tag -l "$tag" | grep -qx "$tag" ; then
+        echo "validateTagFree: tag $tag already exists in git" >&2
+        exit 1
+    fi
+}
+
+function nextArtifactsTag() {
+    # args
+    # $1 <base tag> -- cX.Y.Z, a core release
+    # behaviour -- echoes cX.Y.Z.(N+1) where cX.Y.Z.N is the highest existing tag of the base tag.
+    # Fails if the base tag is malformed or no cX.Y.Z.N tag exists.
+    local base=$1
+    if ! echo "$base" | grep -Eq '^c[0-9]+\.[0-9]+\.[0-9]+$' ; then
+        echo "nextArtifactsTag: expected tag in the form cX.Y.Z, got: $base" >&2
+        exit 1
+    fi
+    local highest
+    highest=$(git tag -l "${base}.*" | grep -E "^${base//./\\.}\.[0-9]+$" | sort -V | tail -n1 || true)
+    if [[ -z "$highest" ]] ; then
+        echo "nextArtifactsTag: no tag ${base}.N found -- has the core been released?" >&2
+        exit 1
+    fi
+    echo "${base}.$(( ${highest##*.} + 1 ))"
+}
+
 function patchFiabCoreDep() {
     # args
-    # $1 <major> -- integer major version, e.g. "2"
-    # behaviour -- rewrites the fiab-core dependency constraint in pyproject.toml
-    # in CWD to "fiab-core>=${major},<${major+1} # SENTINEL".
-    # MATCH requires the fiab-core dep to precede the sentinel, so only the
-    # actual dependency line is ever modified (other mentions of fiab-core without
-    # the sentinel, or with the sentinel before the dep, are not affected).
+    # $1 <pkgdir>
+    # $2 <major> -- integer major version, eg "2"
+    # behaviour -- rewrites the fiab-core dependency constraint in the package's pyproject.toml
+    # to "fiab-core>=${major},<${major+1} # SENTINEL", and stages the file in git.
+    # MATCH requires the fiab-core dep to precede the sentinel, so only the actual dependency line is ever modified.
     # Fails hard if pyproject.toml does not contain exactly one line matching MATCH.
-    local major="$1"
+    local pkgdir=$1 major=$2
     local next_major=$(( major + 1 ))
+    local pyproject="$pkgdir/pyproject.toml"
 
     local SENTINEL="auto-updateable"
     local MATCH='"fiab-core[^"]*".*'"$SENTINEL"
     local REPLACE_WITH="\"fiab-core>=${major},<${next_major}\", # ${SENTINEL} -- do not remove this comment"
 
     local count
-    count=$(grep -cE "$MATCH" pyproject.toml || true)
+    count=$(grep -cE "$MATCH" "$pyproject" || true)
     if [[ "$count" -ne 1 ]]; then
-        echo "patchFiabCoreDep: expected exactly 1 ${SENTINEL} fiab-core line in pyproject.toml, found $count" >&2
+        echo "patchFiabCoreDep: expected exactly 1 ${SENTINEL} fiab-core line in $pyproject, found $count" >&2
         exit 1
     fi
-
-    # MATCH already encodes both the fiab-core dep and the sentinel (in that order),
-    # so a single substitution is sufficient and more precise than a two-stage
-    # address+pattern approach.
-    sed -i -E "s|${MATCH}.*|${REPLACE_WITH}|" pyproject.toml
+    sed -i -E "s|${MATCH}.*|${REPLACE_WITH}|" "$pyproject"
+    git add "$pyproject"
 }
 
-function patchFallbackVersion() {
+### build and test
+
+function buildDists() {
     # args
-    # $1 <major> -- integer major version, e.g. "2"
-    # behaviour -- rewrites the setuptools_scm fallback_version in pyproject.toml
-    # in CWD to "${major}.0.0 # SENTINEL".
-    # This is separate from patchFiabCoreDep because it also applies to the
-    # fiab-core project itself (which has no fiab-core dependency line to patch).
-    # Fails hard if pyproject.toml does not contain exactly one line matching MATCH.
-    local major="$1"
+    # $1 <pkgdir>
+    # $2 <wheelhouse> -- directory where the sdist and wheel are put
+    # behaviour -- checks the lock and builds the package, without the local uv sources
+    local pkgdir=$1 wheelhouse=$2
+    uv lock --check --project "$pkgdir"
+    uv build --no-sources -o "$wheelhouse" "$pkgdir"
+}
 
-    local SENTINEL="auto-updateable"
-    local MATCH='fallback_version[[:space:]]*=[[:space:]]*"[^"]*".*'"$SENTINEL"
-    local REPLACE_WITH="fallback_version = \"${major}.0.0\" # ${SENTINEL} -- do not remove this comment"
+function exportPylock() {
+    # args
+    # $1 <pkgdir> -- the backend package
+    # $2 <out> -- path of the resulting pylock, its file name must be pylock.toml
+    # $3 true|false -- whether to include fiab-core
+    # behaviour -- exports the locked runtime dependencies of the package. With fiab-core included, the local
+    # source of fiab-core is replaced by the highest matching version from the index, the remaining pins stay
+    # those of uv.lock. Without fiab-core, the export is from the unmodified uv.lock.
+    local pkgdir=$1 out=$2 withCore=$3
+    local args=(--no-emit-project --all-extras --no-dev --project "$pkgdir" -o "$out")
+    if [[ "$withCore" == "true" ]] ; then
+        # NOTE --no-sources is exclusive with --frozen, ie, it relocks the fiab-core entry, so we restore the lock
+        local backup
+        backup=$(mktemp)
+        cp "$pkgdir/uv.lock" "$backup"
+        uv export --no-sources --refresh-package fiab-core "${args[@]}" > /dev/null || { cp "$backup" "$pkgdir/uv.lock"; rm -f "$backup"; return 1; }
+        cp "$backup" "$pkgdir/uv.lock"
+        rm -f "$backup"
+    else
+        uv export --frozen --no-emit-package fiab-core "${args[@]}" > /dev/null
+    fi
+}
 
-    local count
-    count=$(grep -cE "$MATCH" pyproject.toml || true)
-    if [[ "$count" -ne 1 ]]; then
-        echo "patchFallbackVersion: expected exactly 1 ${SENTINEL} fallback_version line in pyproject.toml, found $count" >&2
+function pylockVersion() {
+    # args
+    # $1 <pylock> -- path to a pylock.toml
+    # $2 <package name>
+    # behaviour -- echoes the version of the package in the pylock, fails if not present
+    local version
+    version=$(awk -v name="name = \"$2\"" '$0 == name { found = 1; next } found && /^version = / { gsub(/version = |"/, ""); print; exit }' "$1")
+    if [[ -z "$version" ]] ; then
+        echo "pylockVersion: package $2 not found in $1" >&2
         exit 1
     fi
+    echo "$version"
+}
 
-    sed -i -E "s|${MATCH}.*|${REPLACE_WITH}|" pyproject.toml
+function testDists() {
+    # args
+    # $1 <pkgdir> -- the package whose tests are run
+    # $2 <pylock> -- a pylock.toml to install first, or empty
+    # $3.. <install args> -- passed to `uv pip install`, eg the wheel and `--find-links <wheelhouse>`
+    # behaviour -- in a fresh venv, installs the pylock, then the install args, then the dev group of the package,
+    # and runs the `test` recipe of the package's justfile, followed by the `test-release` recipe if defined.
+    # `uv run` is pointed at the venv without syncing it, and without uv sources, so that the tests import the
+    # installed wheels, and any `uv pip` call within the tests resolves against them.
+    # Runs in a subshell, the caller's environment is unaffected.
+    local pkgdir=$1 pylock=$2
+    shift 2
+    (
+        set -euo pipefail
+        local venv
+        venv="$(mktemp -d)/venv"
+        trap 'rm -rf "$(dirname "$venv")"' EXIT
+        cd "$pkgdir"
+        unset UV_PROJECT UV_NO_PROJECT
+        uv venv "$venv"
+        export VIRTUAL_ENV="$venv"
+        export PATH="$venv/bin:$PATH"
+        if [[ -n "$pylock" ]] ; then
+            # NOTE a pylock must be installed alone, it cannot be combined with other requirements
+            uv pip install -r "$pylock"
+        fi
+        uv pip install "$@"
+        uv pip install --group dev
+        export UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 UV_NO_SOURCES=1
+        just test
+        if just --summary | tr ' ' '\n' | grep -qx test-release ; then
+            just test-release
+        fi
+    )
+}
+
+function wheelPath() {
+    # args
+    # $1 <wheelhouse>
+    # $2 <distribution name>, eg fiab-core
+    # $3 <version>
+    # behaviour -- echoes the path of the single matching wheel in the wheelhouse, fails if not exactly one
+    local wheels
+    wheels=$(ls "$1/${2//-/_}-$3-"*.whl 2>/dev/null || true)
+    if [[ -z "$wheels" || $(echo "$wheels" | wc -l) -ne 1 ]] ; then
+        echo "wheelPath: expected exactly one wheel of $2==$3 in $1" >&2
+        exit 1
+    fi
+    echo "$wheels"
+}
+
+### publish
+
+function uploadPypi() {
+    # args
+    # $1 dry|testpypi|publish
+    # $2 <wheelhouse> -- directory with the distributions
+    # env
+    # TWINE_PASSWORD_TEST, TWINE_PASSWORD_PROD
+    # behaviour -- checks the distributions, and unless dry, uploads them
+    local mode=$1 wheelhouse=$2
+    uvx twine check "$wheelhouse"/*
+    case "$mode" in
+        dry)
+            echo "dry run, not uploading: $(ls "$wheelhouse" | tr "\n" " ")" ;;
+        testpypi)
+            TWINE_PASSWORD="$TWINE_PASSWORD_TEST" uvx twine upload --disable-progress-bar --verbose --non-interactive --repository testpypi --skip-existing "$wheelhouse"/* ;;
+        publish)
+            TWINE_PASSWORD="$TWINE_PASSWORD_PROD" uvx twine upload --disable-progress-bar --verbose --non-interactive "$wheelhouse"/* ;;
+        *)
+            echo "uploadPypi: unknown mode $mode" >&2 ; exit 1 ;;
+    esac
+}
+
+function commitTagPush() {
+    # args
+    # $1 dry|testpypi|publish
+    # $2 <commit message>
+    # $3.. <tag>...
+    # behaviour -- in publish mode, commits the staged changes, tags the commit and pushes both. In other modes, only
+    # prints what would be done, as the version bump must not land for test releases
+    local mode=$1 message=$2
+    shift 2
+    if [[ "$mode" != "publish" ]] ; then
+        echo "$mode run, not committing '$message', not tagging: $*"
+        git status --short
+        return
+    fi
+    git commit -m "$message"
+    git push origin HEAD
+    local tag
+    for tag in "$@" ; do
+        git tag "$tag"
+        git push origin "$tag"
+    done
 }

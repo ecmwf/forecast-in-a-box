@@ -33,7 +33,8 @@ The regular run (no command, or 'run'):
 4. checks for presence of pylock.toml, and if missing, downloads the one of the
    release from fiab github, similarly for default config.toml
 5. checks for a venv in fiab root directory, and if missing creates it
-   and installs the fiab package and its pylock-requirements in there from pypi
+   and installs the fiab package and its pylock-requirements (which include
+   the fiab-core version the release was tested with) in there from pypi
 6. runs the fiab itself, launching a web browser window by default
 
 There are other commands available:
@@ -258,7 +259,8 @@ updateVenv() {
     # NOTE deliberately not a strict sync -- that would remove the plugins installed in the venv
     uv pip install -r "$LOCK"
     read -r -a pipExtra <<< "$FIAB_PIP_EXTRA"
-    uv pip install "${pipExtra[@]}" "forecast-in-a-box==$FIAB_VERSION"
+    # NOTE the lock pins all dependencies, so no package must be changed or added when installing the wheel itself
+    uv pip install --no-deps "${pipExtra[@]}" "forecast-in-a-box==$FIAB_VERSION"
     touch "${VENV}.timestamp"
 }
 

@@ -26,15 +26,28 @@ fiabfrontend:
     ln -s ../../../../frontend/dist src/forecastbox/static
     popd
 
-fiabwheel:
+# Builds the frontend and the backend sdist and wheel into outdir
+fiabwheel outdir=(py_root / "backend/dist"):
     #!/usr/bin/env bash
     set -euo pipefail
+    outdir=$(realpath -m "{{outdir}}")
     just fiabfrontend
 
     pushd {{py_root}}/backend
     find src/forecastbox/static/ -type f ! -name .git-commit | sed 's/.*/include &/' > MANIFEST.in
-    python -m build --installer uv .
     popd
+    source scripts/cicd/scripts.sh
+    buildDists {{py_root}}/backend "$outdir"
+
+# Rehearses the release of a component (core, plugins, backend, major) in a temporary worktree of HEAD: version bump, build and test, without upload, commit or tag. See scripts/cicd/release.sh
+release component version="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    worktree=$(mktemp -d)/fiab-release
+    git worktree add --detach "$worktree" HEAD
+    trap 'git worktree remove --force "$worktree"' EXIT
+    cd "$worktree"
+    scripts/cicd/release.sh "{{component}}" dry "{{version}}"
 
 clean:
 	find {{py_root}} -name '*.egg-info' -exec rm -fr {} +

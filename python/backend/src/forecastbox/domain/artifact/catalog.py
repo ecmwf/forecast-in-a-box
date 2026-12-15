@@ -37,12 +37,8 @@ def get_artifacts_catalog(artifact_stores_config: ArtifactStoresConfig) -> Artif
             raw = fetch_content(store_config.url, client).decode("utf-8")
         elif store_config.method == "gittag":
             core_version = importlib.metadata.version("fiab-core")
-            if core_version == "0.0.0":
-                logger.debug("fiab-core is 0.0.0, assuming development environment and picking highest tag for artifact catalog fetch")
-                tag_prefix = "c"
-            else:
-                logger.debug(f"considering fiab-core's version {core_version} for artifact catalog fetch")
-                tag_prefix = f"c{core_version}"
+            logger.debug(f"considering fiab-core's version {core_version} for artifact catalog fetch")
+            tag_prefix = f"c{core_version}"
             actual_tag = get_highest_tag(tag for tag in get_all_repo_tags(client) if tag.startswith(tag_prefix))
 
             logger.debug(f"going with tag {actual_tag} for artifact catalog fetch")

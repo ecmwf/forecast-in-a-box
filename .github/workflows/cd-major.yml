@@ -1,0 +1,51 @@
+name: CD for a major release of all components
+
+# Releases fiab-core, fiab-plugin-test, fiab-plugin-ecmwf, fiab-plugin-demo and forecast-in-a-box together, with the
+# same new major version X.0.0 (by default), updating the fiab-core constraints of the dependent packages, and pushes
+# the tags cX.Y.Z.0, pX.Y.Z and vX.Y.Z. All wheels are tested against each other before anything is uploaded. The
+# install/pylock.toml is exported only after the upload, as it pins fiab-core from pypi.
+# See scripts/cicd/release.sh for the phases, and docs/developer/cicd.md for the overview.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Explicit X.Y.Z with a new major version, by default the next major X.0.0
+        type: string
+        required: false
+      mode:
+        description: dry = build and test only, testpypi = additionally upload to testpypi, publish = upload to pypi, commit, tag and push
+        type: choice
+        options:
+          - dry
+          - testpypi
+          - publish
+        default: dry
+
+jobs:
+  release:
+    name: "Release major"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.12" # NOTE pinned for reproducible locks and exports; bump in all workflows together and re-run `uv lock --check`
+      - uses: extractions/setup-just@v3
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24 # keep in sync with frontend/.node-version
+      - run: |
+          set -euo pipefail
+          # NOTE dont use action checkout, doesnt coop with auth
+          git clone -b "${{ github.head_ref || github.ref_name }}" --single-branch "https://$GH_USER:$GH_TOKEN@github.com/ecmwf/forecast-in-a-box.git" .
+          source scripts/cicd/scripts.sh
+          gitSetupForCd
+          scripts/cicd/release.sh major "$MODE" "$VERSION"
+        env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          TWINE_PASSWORD_PROD: ${{ secrets.PYPI_API_TOKEN }}
+          TWINE_PASSWORD_TEST: ${{ secrets.PYPI_TEST_API_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_REPO_READ_TOKEN }} # says read but actually is write -- and we need that
+          GH_USER: deploy

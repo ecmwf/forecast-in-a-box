@@ -65,7 +65,6 @@ __pycache__/
 venv
 .aider*
 
-**/_version.py
 python/backend/MANIFEST.in
 
 *.grib

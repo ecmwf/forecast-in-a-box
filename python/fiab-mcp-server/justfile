@@ -1,7 +1,7 @@
 val:
     uv lock --check
     uv run ty check src/
-    uv run pytest
+    just test
 
-build:
-    echo "automated publishes not done for mcp-server"
+test:
+    uv run pytest

@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 
-requires = [ "setuptools>=80", "setuptools-scm[toml]>=6.2" ]
+requires = [ "setuptools>=80" ]
 
 [project]
 name = "fiab-mcp-server"
@@ -34,15 +34,10 @@ fiab-mcp-server = "fiab_mcp_server.__main__:main"
 [tool.ruff]
 extend = "../ruff.toml"
 
-[tool.setuptools_scm]
-version_file = "src/fiab_mcp_server/_version.py"
-write_to_template = '''# Do not change! Do not track in version control!
-__version__ = "{version}"
-'''
-local_scheme = "no-local-version"
-root = ".."
-fallback_version = "0.0.0"
-tag_regex = '^[vd](?P<version>\d+(?:\.\d+){0,2}[^\+]*)(?:\+.*)?$'
+[tool.setuptools.dynamic]
+# NOTE the version is bumped by the release scripts in scripts/cicd, see docs/developer/cicd.md
+version = { attr = "fiab_mcp_server._version.__version__" }
 
 [tool.uv]
+cache-keys = [ { file = "pyproject.toml" }, { file = "src/fiab_mcp_server/_version.py" } ]
 exclude-newer = "1 day"

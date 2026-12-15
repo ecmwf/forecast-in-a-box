@@ -5,7 +5,6 @@
 **/*.py[co]
 **/*.egg-info
 python/backend/MANIFEST.in
-**/_version.py
 
 # Node
 **/node_modules

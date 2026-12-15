@@ -5,6 +5,3 @@ val:
 
 test:
     uv run pytest
-
-build:
-    python -m build --installer uv .

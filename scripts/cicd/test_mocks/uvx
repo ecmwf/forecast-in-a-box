@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Mock for uvx. Records all calls to $MOCK_CALLS_FILE, prefixed with the TWINE_PASSWORD in effect.
+#
+# Always succeeds (exit 0).
+
+echo "uvx[${TWINE_PASSWORD:-}] $*" >> "${MOCK_CALLS_FILE:-/dev/null}"
