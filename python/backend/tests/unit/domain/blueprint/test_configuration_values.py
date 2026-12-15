@@ -3,7 +3,6 @@ from typing import Any
 from fiab_core.fable import (
     BlockConfigurationOption,
     BlockFactory,
-    BlockFactoryId,
     BlockInstance,
     ConfigurationOptionId,
 )

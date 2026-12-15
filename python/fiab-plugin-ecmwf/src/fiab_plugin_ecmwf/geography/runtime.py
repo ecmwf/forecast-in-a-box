@@ -197,7 +197,7 @@ def pad_named_box(box: LatLonBox, grid: object) -> LatLonBox:
 
 def _ensure_mir_installed() -> None:
     try:
-        import mir
+        import mir  # noqa: F401
     except ImportError as e:
         raise RuntimeError("Cannot import `mir`") from e
 

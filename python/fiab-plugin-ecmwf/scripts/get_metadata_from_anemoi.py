@@ -33,7 +33,7 @@ extra_output_keys = {"class": "ai", "type": "fc", "stream": "oper"}
 
 
 @lru_cache(maxsize=None)
-def open_checkpoint(checkpoint_path: str) -> "Checkpoint":  # ty: ignore[unresolved-reference]
+def open_checkpoint(checkpoint_path: str) -> "Checkpoint":  # ty: ignore[unresolved-reference]  # noqa: F821
     from anemoi.inference.checkpoint import Checkpoint
 
     return Checkpoint(checkpoint_path)
@@ -47,7 +47,6 @@ def get_qubes(checkpoint_path: str) -> dict[str, Any]:
     from earthkit.workflows.plugins.anemoi.utils import _expansion_qube
     from pymetkit.paramdb import ParamDB
     from qubed import Qube
-    from qubed.value_types import QEnum
 
     in_variables = metadata.select_variables(include=["prognostic", "forcing", "constant"], has_mars_requests=False)
     out_variables = metadata.select_variables(include=["diagnostic", "prognostic"], has_mars_requests=False)

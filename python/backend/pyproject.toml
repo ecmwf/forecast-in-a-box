@@ -69,6 +69,9 @@ dev = [
   "pyinstrument>=5.1.3",
 ]
 
+[tool.ruff]
+extend = "../ruff.toml"
+
 [tool.setuptools_scm]
 version_file = "src/forecastbox/_version.py"
 write_to_template = '''# Do not change! Do not track in version control!
@@ -78,16 +81,6 @@ local_scheme = "no-local-version"
 root = "../.."
 fallback_version = "7.0.0" # auto-updateable -- do not remove this comment
 tag_regex = '^[vd](?P<version>\d+(?:\.\d+){0,2}[^\+]*)(?:\+.*)?$'
-
-[tool.ruff]
-line-length = 140
-
-lint.select = ["I", "ANN"]
-# ANN401 disables usage of typing.Any -- but we kinda need that
-lint.ignore = [ "E731", "ANN401" ]
-
-[tool.ruff.lint.flake8-annotations]
-ignore-fully-untyped = false
 
 [tool.pytest.ini_options]
 log_cli = true

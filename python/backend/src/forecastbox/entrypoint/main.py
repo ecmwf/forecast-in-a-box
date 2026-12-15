@@ -23,11 +23,9 @@ import signal
 import sys
 import types
 import webbrowser
-from multiprocessing import Process, get_context
+from multiprocessing import get_context
 
 import earthkit.data as ekd
-import httpx
-from fiab_core.fable import PluginCompositeId
 
 import forecastbox.entrypoint.bootstrap.service
 from forecastbox.domain.admin import should_install_default_plugin

@@ -19,7 +19,6 @@ from fiab_core.types.definitions import (
     ClosedEnumType,
     DatetimeType,
     DateType,
-    FableType,
     FloatType,
     GeoDomainSingleType,
     GeoDomainType,

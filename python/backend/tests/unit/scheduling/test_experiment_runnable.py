@@ -12,8 +12,6 @@
 import datetime as dt
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from forecastbox.domain.experiment.scheduling.job_utils import RunnableExperiment, experiment2runnable
 from forecastbox.domain.run.db import CompilerRuntimeContext
 from forecastbox.domain.run.types import ExperimentDefinitionId

@@ -9,8 +9,6 @@
 
 """Unit tests for PaginationSpec, focusing on extract_and_shift."""
 
-import pytest
-
 from forecastbox.utility.pagination import PaginationSpec, PaginationSpecRemainder
 
 # ---------------------------------------------------------------------------

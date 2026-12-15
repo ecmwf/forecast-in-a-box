@@ -8,7 +8,7 @@ import httpx
 from cascade.low.func import assert_never
 
 from forecastbox.entrypoint.bootstrap.procs import ChildProcessGroup
-from forecastbox.utility.config import ROUTE_PREFIX, FIABConfig, _default_plugins
+from forecastbox.utility.config import ROUTE_PREFIX, FIABConfig
 
 logger = logging.getLogger(__name__)
 
@@ -161,5 +161,5 @@ def install_default_plugins(config: FIABConfig, attempts: int = 20) -> None:
                 if i == 0:
                     logger.error(f"failed to apply default plugin settings for {pluginId} in time, system too busy")
     except Exception:
-        logger.exception(f"failed to install default plugins")
+        logger.exception("failed to install default plugins")
     # TODO here we should, in a finally, touch the first run marker, instead of fiab launcher doing it. And rename the top entry function 'first_run_setup' instead of 'default_plugin_install'

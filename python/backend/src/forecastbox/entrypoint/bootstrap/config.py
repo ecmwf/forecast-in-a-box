@@ -5,7 +5,6 @@ import json
 import logging
 import logging.config
 import os
-from typing import cast
 
 import pydantic
 from cascade.executor.config import logging_config

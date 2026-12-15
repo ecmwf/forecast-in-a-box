@@ -1,6 +1,5 @@
 import importlib.metadata
 import json
-import os
 from typing import Callable, cast
 
 from cascade.low.func import Either

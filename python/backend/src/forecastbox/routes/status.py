@@ -77,7 +77,7 @@ async def get_status(request: Request) -> StatusResponse:
         status["plugins"] = status_brief()
     except Exception as e:
         logger.warning(f"Error discerning plugins status: {repr(e)}")
-        status["plugins"] = f"failure getting status"
+        status["plugins"] = "failure getting status"
 
     try:
         response = await get_async(HttpProfile.Default).get(f"{config.external.model_repository}/MANIFEST", timeout=5)

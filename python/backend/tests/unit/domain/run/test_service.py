@@ -1,7 +1,7 @@
 import datetime as dt
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from cascade.controller.report import JobId

@@ -20,9 +20,6 @@ from fiab_core.fable import (
     BlueprintTemplateEnvironment,
     BlueprintTemplateExampleInput,
     ConfigurationOptionId,
-    PluginCompositeId,
-    PluginId,
-    PluginStoreId,
 )
 from fiab_core.types import StringType
 

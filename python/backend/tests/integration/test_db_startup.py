@@ -44,7 +44,7 @@ def test_plugin_install_state_persisted(backend_client: httpx.Client) -> None:
     plugin_detail = plugins.get(plugin_key, None)
     assert plugin_detail is not None, f"Test plugin {plugin_key!r} not found in /plugin/list"
     install_data = plugin_detail.get("install_data", None)
-    assert install_data is not None, f"Test plugin has no install_data in /plugin/list"
+    assert install_data is not None, "Test plugin has no install_data in /plugin/list"
     install_errors = install_data.get("install_errors", [])
     error_severities = [e.get("severity") for e in install_errors]
     assert "error" not in error_severities and "critical" not in error_severities, (

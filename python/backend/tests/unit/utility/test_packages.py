@@ -9,7 +9,6 @@
 
 import importlib.metadata
 import json
-import subprocess
 from datetime import UTC
 from types import ModuleType
 from unittest.mock import MagicMock, patch

@@ -62,7 +62,7 @@ async def list_models_endpoint() -> list[MlModelOverview]:
     try:
         return list_models()
     except ArtifactManagerBusy:
-        raise HTTPException(status_code=503, detail=f"Corresponding internal component is busy")
+        raise HTTPException(status_code=503, detail="Corresponding internal component is busy")
 
 
 @router.post("/model_details")
@@ -71,7 +71,7 @@ async def get_model_details_endpoint(composite_id: CompositeArtifactId) -> MlMod
     try:
         detail = get_model_details(composite_id)
     except ArtifactManagerBusy:
-        raise HTTPException(status_code=503, detail=f"Corresponding internal component is busy")
+        raise HTTPException(status_code=503, detail="Corresponding internal component is busy")
     except ArtifactNotFound:
         raise HTTPException(status_code=404, detail=f"Model {composite_id} not found")
     return detail

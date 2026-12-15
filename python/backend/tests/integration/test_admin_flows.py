@@ -1,5 +1,3 @@
-import os
-
 import httpx
 
 from forecastbox.domain.admin import Release

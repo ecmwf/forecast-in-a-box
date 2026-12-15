@@ -32,7 +32,7 @@ from pyrsistent.typing import PMap
 
 from forecastbox.domain.gateway.logs import get_log_session, lens_log_dir
 from forecastbox.domain.lens.exceptions import LensManagerBusy, LensStartFailed, NoLensFound
-from forecastbox.utility.concurrency.ports import FreePortsManager, NoFreePortsException
+from forecastbox.utility.concurrency.ports import FreePortsManager
 from forecastbox.utility.concurrency.shutdown import shutdown_popen
 from forecastbox.utility.concurrency.synchronization import timed_acquire
 from forecastbox.utility.config import config
