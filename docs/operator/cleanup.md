@@ -17,10 +17,17 @@ A failure of one category is logged and does not prevent the following categorie
 | `OldExperimentRuns` | for each experiment, all terminal runs except the given number of newest ones | `old_experiment_runs.max_runs_per_experiment` (default `100`) |
 | `OrphanedExperiments` | experiment definition versions which are not the latest version of their experiment and which no run refers to | none |
 | `OrphanedBlueprints` | blueprint versions which are not the latest version of their blueprint and which no run or experiment definition refers to | none |
+| `OrphanedRunOutputs` | cached run outputs larger than 2 kB, whose run no longer exists | none |
 
 The last two categories only delete what is left behind once the runs or experiments referring to it are gone, hence an old version disappears one or more passes after its last run does.
 Runs are matched regardless of who created them.
 Environment variable form of the settings is, for example, `fiab__backend__db_cleaner__old_runs__max_run_age_days=14`.
+
+### Cached run outputs
+
+Outputs of runs of type text/plain, png and svg are cached in the jobs database, so they stay available after the gateway forgets the job.
+An output is cached all or nothing: if its size exceeds `db.cached_output_max_size_kb` (default `1024`), it is not cached at all.
+This is a setting of the top-level `db` config section, not of `backend`; the environment variable form is `fiab__db__cached_output_max_size_kb=2048`.
 
 ## Log rotation
 

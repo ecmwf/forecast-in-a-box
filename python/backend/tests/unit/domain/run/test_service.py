@@ -173,6 +173,18 @@ def test_poll_and_update_stores_large_output_in_separate_table() -> None:
     assert stored.run_large_output_id == "7"
 
 
+def test_store_output_small_png_goes_to_table_small_text_inline() -> None:
+    execution = cast(RunRecord, _make_running_execution(None))
+    png = RunOutputCharacteristic(original_block=BlockInstanceId("s"), mime_type="image/png")
+    text = RunOutputCharacteristic(original_block=BlockInstanceId("s"), mime_type="text/plain")
+    with patch("forecastbox.domain.run.service.run_db.insert_run_large_output", return_value="3") as insert_mock:
+        service._store_output(execution, png, b"\x89PNG")
+        service._store_output(execution, text, b"hi")
+    insert_mock.assert_called_once_with("run-1", 1, "user-1", b"\x89PNG")
+    assert (png.value, png.run_large_output_id) == (None, "3")
+    assert (text.value, text.run_large_output_id) == ("hi", None)
+
+
 def test_poll_and_update_does_not_store_output_above_size_limit() -> None:
     outputs = RunOutputs(
         outputs={TaskId("task-img"): RunOutputCharacteristic(original_block=BlockInstanceId("sink"), mime_type="image/png")}
@@ -196,12 +208,23 @@ def test_poll_and_update_does_not_store_output_above_size_limit() -> None:
         service.poll_and_update(cast(RunRecord, execution))
 
     insert_mock.assert_not_called()
-    assert "outputs" not in update_mock.call_args.kwargs
+    stored = RunOutputs.model_validate(update_mock.call_args.kwargs["outputs"]).outputs[TaskId("task-img")]
+    assert stored.uncacheable is True
+    assert stored.value is None and stored.run_large_output_id is None
 
-
-def test_stored_value_roundtrip() -> None:
-    assert service.decode_stored_value(service.encode_stored_value(b"\x89PNG\x00", "image/png"), "image/png") == b"\x89PNG\x00"
-    assert service.decode_stored_value(service.encode_stored_value(b"hi", "text/plain"), "text/plain") == b"hi"
+    # a further poll does not retrieve it again
+    outputs2 = RunOutputs(outputs={TaskId("task-img"): stored})
+    calls: list[object] = []
+    with (
+        patch(
+            "forecastbox.domain.run.service.client.request_response",
+            side_effect=lambda request, url: calls.append(request) or cascade_response,
+        ),
+        patch("forecastbox.domain.run.service.get_gateway_url", return_value="tcp://gw"),
+        patch("forecastbox.domain.run.service.run_db.update_run_runtime", new=MagicMock()),
+    ):
+        service.poll_and_update(cast(RunRecord, _make_running_execution(outputs2)))
+    assert len(calls) == 1
 
 
 def test_poll_and_update_skips_non_storeable_output() -> None:
@@ -488,8 +511,9 @@ def test_fetch_storeable_outputs_returns_only_fetched(caplog: pytest.LogCaptureF
         patch("forecastbox.domain.run.service.api.decoded_result", return_value=b"hello", create=True),
         caplog.at_level("WARNING"),
     ):
-        values = service._fetch_storeable_outputs(JobId("job-1"), {TaskId("ok"): "text/plain", TaskId("bad"): "text/plain"})
+        values, too_large = service._fetch_storeable_outputs(JobId("job-1"), {TaskId("ok"): "text/plain", TaskId("bad"): "text/plain"})
     assert values == {TaskId("ok"): b"hello"}
+    assert too_large == set()
     assert "Failed to fetch value for task" in caplog.text
 
 

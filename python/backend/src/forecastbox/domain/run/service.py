@@ -24,7 +24,6 @@ Authorization is enforced via ``domain.run.db`` which filters / rejects
 based on the supplied ``AuthContext``.
 """
 
-import base64
 import logging
 from functools import partial
 from typing import cast
@@ -66,20 +65,6 @@ from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.time import value_dt2str
 
 logger = logging.getLogger(__name__)
-
-
-def encode_stored_value(raw: bytes, mime_type: str) -> str:
-    """Convert output bytes into the inline `RunOutputCharacteristic.value` representation: decoded text, or base64 for binary mime types."""
-    if is_stored_as_text(mime_type):
-        return raw.decode(get_encoding(mime_type))
-    return base64.b64encode(raw).decode("ascii")
-
-
-def decode_stored_value(value: str, mime_type: str) -> bytes:
-    """Inverse of `encode_stored_value`."""
-    if is_stored_as_text(mime_type):
-        return value.encode(get_encoding(mime_type))
-    return base64.b64decode(value)
 
 
 class RunDetail(FiabBaseModel):
@@ -283,9 +268,13 @@ def _request_job_progress(job_id: JobId, detailed_report: bool) -> api.JobProgre
     return cast(api.JobProgressResponse, response)
 
 
-def _fetch_storeable_outputs(job_id: JobId, candidates: dict[TaskId, str]) -> dict[TaskId, bytes]:
-    """Fetch outputs from the gateway, keeping those that pass `is_storeable`. Failures are logged per task and omitted from the result."""
+def _fetch_storeable_outputs(job_id: JobId, candidates: dict[TaskId, str]) -> tuple[dict[TaskId, bytes], set[TaskId]]:
+    """Fetch outputs from the gateway, returning those that pass `is_storeable` and the ids of those that fail it due to size.
+
+    Failures are logged per task and omitted from both results.
+    """
     values: dict[TaskId, bytes] = {}
+    too_large: set[TaskId] = set()
     for task_id, mime_type in candidates.items():
         try:
             fetch_resp = client.request_response(
@@ -297,19 +286,26 @@ def _fetch_storeable_outputs(job_id: JobId, candidates: dict[TaskId, str]) -> di
                 logger.warning("Failed to fetch value for task %r: %s", task_id, fetch_resp.error)
                 continue
             decoded = api.decoded_result(fetch_resp, job=None)  # ty: ignore[invalid-argument-type]
-            if isinstance(decoded, bytes) and is_storeable(mime_type, len(decoded)):
+            if not isinstance(decoded, bytes):
+                continue
+            if is_storeable(mime_type, len(decoded)):
                 values[task_id] = decoded
+            else:
+                too_large.add(task_id)
         except Exception as e:
             logger.warning("Failed to fetch value for task %r: %r", task_id, e)
-    return values
+    return values, too_large
 
 
 def _store_output(execution: RunRecord, char: RunOutputCharacteristic, raw: bytes) -> None:
-    """Store output bytes either inline in the characteristic, or as a RunLargeOutput row referenced from it."""
-    if len(raw) <= INLINE_OUTPUT_MAX_BYTES:
-        char.value = encode_stored_value(raw, char.mime_type)
-    else:
-        char.run_large_output_id = run_db.insert_run_large_output(execution.run_id, execution.attempt_count, execution.created_by, raw)
+    """Store output bytes inline in the characteristic if small and textual, otherwise as a RunLargeOutput row referenced from it."""
+    if is_stored_as_text(char.mime_type) and len(raw) <= INLINE_OUTPUT_MAX_BYTES:
+        try:
+            char.value = raw.decode(get_encoding(char.mime_type))
+            return
+        except UnicodeDecodeError:
+            pass
+    char.run_large_output_id = run_db.insert_run_large_output(execution.run_id, execution.attempt_count, execution.created_by, raw)
 
 
 def poll_and_update(execution: RunRecord, detailed_report: bool = False) -> RunDetail:
@@ -444,11 +440,14 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
                 candidates: dict[TaskId, str] = {}
                 for task_id in cascade_available - already_fetched:
                     char = outputs_model.outputs.get(task_id)
-                    if char is None or not is_storeable(char.mime_type):
+                    if char is None or char.uncacheable or not is_storeable(char.mime_type, None):
                         continue
                     candidates[task_id] = char.mime_type
                 if candidates:
-                    fetched = _fetch_storeable_outputs(job_id, candidates)
+                    fetched, too_large = _fetch_storeable_outputs(job_id, candidates)
+                    for task_id in too_large:
+                        outputs_model.outputs[task_id].uncacheable = True
+                        updated_outputs = outputs_model
                     for task_id, raw in fetched.items():
                         _store_output(execution, outputs_model.outputs[task_id], raw)
                         updated_outputs = outputs_model
