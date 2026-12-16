@@ -28,7 +28,7 @@ from typing import Any
 from forecastbox.domain.blueprint.db import maintenance_delete_orphaned_blueprints
 from forecastbox.domain.experiment.db import maintenance_delete_old_experiment_runs, maintenance_delete_orphaned_experiments
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
-from forecastbox.domain.run.db import maintenance_delete_old_runs
+from forecastbox.domain.run.db import maintenance_delete_old_runs, maintenance_delete_orphaned_run_outputs
 from forecastbox.utility.auth import PASSTHROUGH_USER_ID, AuthContext
 from forecastbox.utility.concurrency.manager import StatusModel
 from forecastbox.utility.config import config
@@ -63,6 +63,7 @@ CATEGORIES: tuple[CleanupCategory, ...] = (
     ),
     CleanupCategory("OrphanedExperiments", lambda auth: maintenance_delete_orphaned_experiments(auth_context=auth)),
     CleanupCategory("OrphanedBlueprints", lambda auth: maintenance_delete_orphaned_blueprints(auth_context=auth)),
+    CleanupCategory("OrphanedRunOutputs", lambda auth: maintenance_delete_orphaned_run_outputs(auth_context=auth)),
 )
 
 

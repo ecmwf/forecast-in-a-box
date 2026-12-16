@@ -2046,11 +2046,14 @@ def test_gateway_restart_with_in_progress_job(tmpdir: Any, backend_client_user: 
 
     retry_until(poll_evicted, verify_evicted, deadline_s=30, error_msg=f"Run {run_id} never reached 'evicted from gateway'")
 
-    # The completed job's cached text output remains available, while its uncached binary output is lost.
+    # The completed job's cached text and image outputs remain available.
     restarted_simple_detail = backend_client_user.get("/run/get", params={"run_id": simple_run_id}).raise_for_status().json()
-    assert restarted_simple_detail["lost_task_ids"] == {simple_image_task_id: "Gateway Proc changed"}
+    assert restarted_simple_detail["lost_task_ids"] == {}
     assert restarted_simple_detail["outputs"]["outputs"][simple_sink_task_id]["is_available"] is True
-    assert restarted_simple_detail["outputs"]["outputs"][simple_image_task_id]["is_available"] is False
+    assert restarted_simple_detail["outputs"]["outputs"][simple_image_task_id]["is_available"] is True
+    cached_image_resp = backend_client_user.get("/run/outputContent", params={"run_id": simple_run_id, "dataset_id": simple_image_task_id})
+    assert cached_image_resp.is_success, cached_image_resp.text
+    assert cached_image_resp.headers["content-type"].startswith("image/png")
 
     # --- Step 4: verify the completed simple job's text output is still fetchable ---
     # The gateway no longer holds the result, but it must be served from the local DB cache.

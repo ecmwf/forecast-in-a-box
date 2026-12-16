@@ -111,6 +111,8 @@ class DatabaseSettings(FiabBaseModel):
     """Location of the sqlite file for user auth+info"""
     sqlite_jobdb_path: str = str(fiab_home / "job.db")
     """Location of the sqlite file for the jobs persistence layer: experiments, schedules, executions"""
+    cached_output_max_size_kb: int = 1024
+    """Run outputs of a storeable mime type are cached in the jobs database only if their whole size is at most this many kilobytes."""
 
     def validate_runtime(self) -> list[str]:
         errors = []

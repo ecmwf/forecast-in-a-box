@@ -24,9 +24,11 @@ import forecastbox.domain.maintenance.db_cleaner as gc
 import forecastbox.domain.run.db as run_db
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.exceptions import BlueprintAccessDenied
+from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.experiment.exceptions import ExperimentAccessDenied
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
 from forecastbox.domain.run.exceptions import RunAccessDenied
+from forecastbox.domain.run.types import RunId
 from forecastbox.routes.admin import trigger_cleanup_endpoint
 from forecastbox.schemata.jobs import Base
 from forecastbox.utility.auth import AuthContext, UserId
@@ -121,7 +123,7 @@ def test_failing_category_does_not_block_others(monkeypatch: pytest.MonkeyPatch)
 
 def test_real_categories_run_on_empty_db(mem_session_maker: sessionmaker[Session]) -> None:
     auth = AuthContext(user_id=UserId("u"), is_admin=True)
-    assert [c.run(auth) for c in gc.CATEGORIES] == [0, 0, 0, 0]
+    assert [c.run(auth) for c in gc.CATEGORIES] == [0, 0, 0, 0, 0]
 
 
 def test_orphaned_blueprints_deleted(mem_session_maker: sessionmaker[Session]) -> None:
@@ -132,12 +134,25 @@ def test_orphaned_blueprints_deleted(mem_session_maker: sessionmaker[Session]) -
     assert blueprint_db.maintenance_delete_orphaned_blueprints(auth_context=auth) == 0
 
 
+def test_orphaned_run_outputs_deleted(mem_session_maker: sessionmaker[Session]) -> None:
+    auth = AuthContext(user_id=UserId("u"), is_admin=True)
+    run_id, attempt, _ = run_db.upsert_run(blueprint_id=BlueprintId("bp"), blueprint_version=1, created_by=UserId("u"), status="completed")
+    kept = run_db.insert_run_large_output(run_id, attempt, UserId("u"), b"kept")
+    run_db.insert_run_large_output(run_id, attempt + 1, UserId("u"), b"orphan")
+    run_db.insert_run_large_output(RunId("gone"), 1, UserId("u"), b"orphan")
+    assert run_db.maintenance_delete_orphaned_run_outputs(auth_context=auth) == 2
+    assert run_db.maintenance_delete_orphaned_run_outputs(auth_context=auth) == 0
+    assert run_db.get_run_large_output(run_id, attempt, kept) == b"kept"
+
+
 def test_maintenance_queries_require_admin(mem_session_maker: sessionmaker[Session]) -> None:
     user = AuthContext(user_id=UserId("u"), is_admin=False)
     with pytest.raises(BlueprintAccessDenied):
         blueprint_db.maintenance_delete_orphaned_blueprints(auth_context=user)
     with pytest.raises(RunAccessDenied):
         run_db.maintenance_delete_old_runs(auth_context=user, max_age_days=1)
+    with pytest.raises(RunAccessDenied):
+        run_db.maintenance_delete_orphaned_run_outputs(auth_context=user)
     with pytest.raises(ExperimentAccessDenied):
         experiment_db.maintenance_delete_orphaned_experiments(auth_context=user)
     with pytest.raises(ExperimentAccessDenied):

@@ -86,7 +86,25 @@ class ExecutionSpecification(FiabBaseModel):
     shared: bool = Field(default=False)
 
 
-stored_output_max_length = 10 * 1024**2
+INLINE_OUTPUT_MAX_BYTES = 2048
+"""Cached outputs of at most this many bytes are stored inline in `RunOutputCharacteristic.value`."""
+
+_STORED_TEXT_MIME_PREFIXES = ("text/plain", "image/svg+xml")
+_STORED_BINARY_MIME_PREFIXES = ("image/png",)
+
+
+def is_storeable(mime_type: str, size_bytes: int = 0) -> bool:
+    """Whether an output of this mime type and total size may be cached in the database, all or nothing.
+
+    Accepts text/plain, svg and png outputs whose size is at most `config.db.cached_output_max_size_kb`.
+    """
+    mime_ok = mime_type.startswith(_STORED_TEXT_MIME_PREFIXES + _STORED_BINARY_MIME_PREFIXES)
+    return mime_ok and size_bytes <= config.db.cached_output_max_size_kb * 1024
+
+
+def is_stored_as_text(mime_type: str) -> bool:
+    """Whether the inline `value` of a cached output of this mime type is the decoded text, as opposed to base64."""
+    return mime_type.startswith(_STORED_TEXT_MIME_PREFIXES)
 
 
 class RunOutputCharacteristic(FiabBaseModel):
@@ -99,8 +117,21 @@ class RunOutputCharacteristic(FiabBaseModel):
     original_block: BlockInstanceId
     value: str | None = Field(
         default=None,
-        description=f"If the actual output value is textual (text/plain) and has already been computed, we will store it here, trimmed to {stored_output_max_length} characters",
+        description=(
+            f"If the output is storeable and at most {INLINE_OUTPUT_MAX_BYTES} bytes, it is stored here once computed: "
+            "decoded for textual mime types, base64 encoded otherwise"
+        ),
     )
+    run_large_output_id: str | None = Field(
+        default=None,
+        description=(
+            f"If the output is storeable and larger than {INLINE_OUTPUT_MAX_BYTES} bytes, it is stored in the "
+            "RunLargeOutput table once computed, and this is the id of that row"
+        ),
+    )
+
+    def is_cached(self) -> bool:
+        return self.value is not None or self.run_large_output_id is not None
 
 
 class RunOutputs(FiabBaseModel):
