@@ -369,6 +369,7 @@ def maintenance_delete_old_experiment_runs(*, auth_context: AuthContext, max_run
         raise ExperimentAccessDenied("maintenance_delete_old_experiment_runs requires an admin auth context")
     if sqlite3.sqlite_version_info < (3, 25, 0):
         raise RuntimeError(f"SQLite 3.25.0+ is required for window functions, found {sqlite3.sqlite_version}")
+    # NOTE bindparams give no extra safety or performance here, as all values are program constants; used for cleaner design
     statuses = sorted(TERMINAL_STATUSES)
     placeholders = ", ".join(f":s{i}" for i in range(len(statuses)))
     query = text(
