@@ -91,7 +91,7 @@ jobs:
     name: macos
     needs: changes
     # NOTE: Run when backend changes OR workflow_dispatch, AND only for origin2origin or fork2origin scenarios (not fork2fork)
-    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.repo.full_name == 'ecmwf/forecast-in-a-box')
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.repo.full_name == 'ecmwf/forecast-in-a-box' || github.repository == 'ecmwf/forecast-in-a-box')
     strategy:
       fail-fast: true
       matrix:
@@ -216,7 +216,7 @@ jobs:
     name: cli
     needs: changes
     # NOTE: Run when cli changes, only for origin2origin or fork2origin scenarios (not fork2fork), same as macos
-    if: needs.changes.outputs.cli == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.repo.full_name == 'ecmwf/forecast-in-a-box')
+    if: needs.changes.outputs.cli == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.repo.full_name == 'ecmwf/forecast-in-a-box' || github.repository == 'ecmwf/forecast-in-a-box')
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 20
     defaults:
