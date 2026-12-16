@@ -15,7 +15,7 @@ Shares the jobs database with the other schemata modules in this package -- see
 
 from typing import Literal
 
-from sqlalchemy import JSON, Boolean, Column, ForeignKeyConstraint, Integer, String
+from sqlalchemy import JSON, Boolean, Column, ForeignKeyConstraint, Integer, LargeBinary, String
 
 from forecastbox.schemata.jobs import Base
 from forecastbox.utility.time import UTCDateTime
@@ -67,3 +67,21 @@ class Run(Base):
             ["blueprint.blueprint_id", "blueprint.version"],
         ),
     )
+
+
+class RunLargeOutput(Base):
+    """An output blob of a Run attempt that is too large to be stored inline in `Run.outputs`.
+
+    Referenced from the `run_large_output_id` field of the corresponding entry in `Run.outputs`.
+    `run_id`, `attempt_count` and `created_by` are copied from the Run; there is no foreign key,
+    rows whose Run no longer exists are removed by the db cleaner.
+    """
+
+    __tablename__ = "run_large_output"
+
+    run_large_output_id = Column(Integer, primary_key=True, autoincrement=True)
+    run_id = Column(String(255), nullable=False, index=True)
+    attempt_count = Column(Integer, nullable=False)
+    created_at = Column(UTCDateTime, nullable=False)
+    created_by = Column(String(255), nullable=False)
+    blob = Column(LargeBinary, nullable=False)

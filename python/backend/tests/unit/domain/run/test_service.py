@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from cascade.controller.report import JobId
+from cascade.gateway import api
 from cascade.low.core import DatasetId, TaskId
 from fiab_core.fable import BlockInstanceId
 
@@ -142,9 +143,97 @@ def test_poll_and_update_fetches_textual_value_for_newly_available_task() -> Non
     assert stored.outputs[TaskId("task-text")].value == "hello world"
 
 
-def test_poll_and_update_skips_non_textual_output() -> None:
+def test_poll_and_update_stores_large_output_in_separate_table() -> None:
     outputs = RunOutputs(
-        outputs={TaskId("task-bin"): RunOutputCharacteristic(original_block=BlockInstanceId("sink"), mime_type="image/png", value=None)}
+        outputs={TaskId("task-img"): RunOutputCharacteristic(original_block=BlockInstanceId("sink"), mime_type="image/png")}
+    )
+    execution = _make_running_execution(outputs)
+    cascade_response = _make_cascade_response([TaskId("task-img")], pct="50.00")
+    blob = b"x" * 5000
+    update_mock = MagicMock()
+    insert_mock = MagicMock(return_value="7")
+
+    with (
+        patch(
+            "forecastbox.domain.run.service.client.request_response",
+            side_effect=lambda request, url: (
+                cascade_response if isinstance(request, api.JobProgressRequest) else SimpleNamespace(error=None)
+            ),
+        ),
+        patch("forecastbox.domain.run.service.get_gateway_url", return_value="tcp://gw"),
+        patch("forecastbox.domain.run.service.run_db.update_run_runtime", new=update_mock),
+        patch("forecastbox.domain.run.service.run_db.insert_run_large_output", new=insert_mock),
+        patch("forecastbox.domain.run.service.api.decoded_result", return_value=blob),
+    ):
+        service.poll_and_update(cast(RunRecord, execution))
+
+    insert_mock.assert_called_once_with("run-1", 1, "user-1", blob)
+    stored = RunOutputs.model_validate(update_mock.call_args.kwargs["outputs"]).outputs[TaskId("task-img")]
+    assert stored.value is None
+    assert stored.run_large_output_id == "7"
+
+
+def test_store_output_small_png_goes_to_table_small_text_inline() -> None:
+    execution = cast(RunRecord, _make_running_execution(None))
+    png = RunOutputCharacteristic(original_block=BlockInstanceId("s"), mime_type="image/png")
+    text = RunOutputCharacteristic(original_block=BlockInstanceId("s"), mime_type="text/plain")
+    with patch("forecastbox.domain.run.service.run_db.insert_run_large_output", return_value="3") as insert_mock:
+        service._store_output(execution, png, b"\x89PNG")
+        service._store_output(execution, text, b"hi")
+    insert_mock.assert_called_once_with("run-1", 1, "user-1", b"\x89PNG")
+    assert (png.value, png.run_large_output_id) == (None, "3")
+    assert (text.value, text.run_large_output_id) == ("hi", None)
+
+
+def test_poll_and_update_does_not_store_output_above_size_limit() -> None:
+    outputs = RunOutputs(
+        outputs={TaskId("task-img"): RunOutputCharacteristic(original_block=BlockInstanceId("sink"), mime_type="image/png")}
+    )
+    execution = _make_running_execution(outputs)
+    cascade_response = _make_cascade_response([TaskId("task-img")], pct="50.00")
+    update_mock = MagicMock()
+
+    with (
+        patch(
+            "forecastbox.domain.run.service.client.request_response",
+            side_effect=lambda request, url: (
+                cascade_response if isinstance(request, api.JobProgressRequest) else SimpleNamespace(error=None)
+            ),
+        ),
+        patch("forecastbox.domain.run.service.get_gateway_url", return_value="tcp://gw"),
+        patch("forecastbox.domain.run.service.run_db.update_run_runtime", new=update_mock),
+        patch("forecastbox.domain.run.service.run_db.insert_run_large_output") as insert_mock,
+        patch("forecastbox.domain.run.service.api.decoded_result", return_value=b"x" * (1024 * 1024 + 1)),
+    ):
+        service.poll_and_update(cast(RunRecord, execution))
+
+    insert_mock.assert_not_called()
+    stored = RunOutputs.model_validate(update_mock.call_args.kwargs["outputs"]).outputs[TaskId("task-img")]
+    assert stored.uncacheable is True
+    assert stored.value is None and stored.run_large_output_id is None
+
+    # a further poll does not retrieve it again
+    outputs2 = RunOutputs(outputs={TaskId("task-img"): stored})
+    calls: list[object] = []
+    with (
+        patch(
+            "forecastbox.domain.run.service.client.request_response",
+            side_effect=lambda request, url: calls.append(request) or cascade_response,
+        ),
+        patch("forecastbox.domain.run.service.get_gateway_url", return_value="tcp://gw"),
+        patch("forecastbox.domain.run.service.run_db.update_run_runtime", new=MagicMock()),
+    ):
+        service.poll_and_update(cast(RunRecord, _make_running_execution(outputs2)))
+    assert len(calls) == 1
+
+
+def test_poll_and_update_skips_non_storeable_output() -> None:
+    outputs = RunOutputs(
+        outputs={
+            TaskId("task-bin"): RunOutputCharacteristic(
+                original_block=BlockInstanceId("sink"), mime_type="application/octet-stream", value=None
+            )
+        }
     )
     execution = _make_running_execution(outputs)
     cascade_response = _make_cascade_response([TaskId("task-bin")], pct="50.00")
@@ -410,7 +499,7 @@ def test_submit_run_sync_marks_failed_when_submission_rejected() -> None:
     assert update.call_args.kwargs["status"] == "failed"
 
 
-def test_fetch_textual_values_returns_only_decoded(caplog: pytest.LogCaptureFixture) -> None:
+def test_fetch_storeable_outputs_returns_only_fetched(caplog: pytest.LogCaptureFixture) -> None:
     def _fake(request: object, url: str) -> object:
         if request.dataset_id.task == "bad":  # ty: ignore[missing-attribute]
             raise TimeoutError("down")
@@ -422,8 +511,9 @@ def test_fetch_textual_values_returns_only_decoded(caplog: pytest.LogCaptureFixt
         patch("forecastbox.domain.run.service.api.decoded_result", return_value=b"hello", create=True),
         caplog.at_level("WARNING"),
     ):
-        values = service._fetch_textual_values(JobId("job-1"), {TaskId("ok"): "text/plain", TaskId("bad"): "text/plain"})
-    assert values == {TaskId("ok"): "hello"}
+        values, too_large = service._fetch_storeable_outputs(JobId("job-1"), {TaskId("ok"): "text/plain", TaskId("bad"): "text/plain"})
+    assert values == {TaskId("ok"): b"hello"}
+    assert too_large == set()
     assert "Failed to fetch value for task" in caplog.text
 
 

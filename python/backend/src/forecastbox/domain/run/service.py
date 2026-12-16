@@ -32,7 +32,7 @@ from cascade.controller.report import JobId
 from cascade.gateway import api, client
 from cascade.low.core import DatasetId, TaskId
 from cascade.low.func import Either
-from fiab_core.fable import BlockInstanceId, is_textual
+from fiab_core.fable import BlockInstanceId
 from pydantic import Field
 
 import forecastbox.domain.blueprint.db as blueprint_db
@@ -43,7 +43,13 @@ from forecastbox.domain.gateway.exceptions import GatewayExited, GatewayNotStart
 from forecastbox.domain.gateway.service import get_current_gateway_id, get_gateway_url
 from forecastbox.domain.gateway.types import GatewayId
 from forecastbox.domain.run.background import execute_background
-from forecastbox.domain.run.cascade import RunOutputCharacteristic, RunOutputs, stored_output_max_length
+from forecastbox.domain.run.cascade import (
+    INLINE_OUTPUT_MAX_BYTES,
+    RunOutputCharacteristic,
+    RunOutputs,
+    is_storeable,
+    is_stored_as_text,
+)
 from forecastbox.domain.run.db import CompilerRuntimeContext, RunRecord
 from forecastbox.domain.run.detail import retrieve_compilation_detail
 from forecastbox.domain.run.exceptions import CompilationDetailCorrupted, CompilationDetailNotFound, RunConcurrencyIssue, RunNotFound
@@ -59,19 +65,6 @@ from forecastbox.utility.pydantic import FiabBaseModel
 from forecastbox.utility.time import value_dt2str
 
 logger = logging.getLogger(__name__)
-
-
-def _decode_textual_output(raw: bytes, mime_type: str) -> str:
-    """Decode raw bytes to string using the charset declared in the mime_type.
-
-    Falls back to utf-8 when no charset is specified. On decode error, stores a
-    diagnostic message instead of raising.
-    """
-    encoding = get_encoding(mime_type)
-    try:
-        return raw.decode(encoding)[:stored_output_max_length]
-    except Exception as e:
-        return f"Decoding Error: {repr(e)}"[:stored_output_max_length]
 
 
 class RunDetail(FiabBaseModel):
@@ -275,9 +268,13 @@ def _request_job_progress(job_id: JobId, detailed_report: bool) -> api.JobProgre
     return cast(api.JobProgressResponse, response)
 
 
-def _fetch_textual_values(job_id: JobId, candidates: dict[TaskId, str]) -> dict[TaskId, str]:
-    """Fetch and decode textual outputs from the gateway. Failures are logged per task and omitted from the result."""
-    values: dict[TaskId, str] = {}
+def _fetch_storeable_outputs(job_id: JobId, candidates: dict[TaskId, str]) -> tuple[dict[TaskId, bytes], set[TaskId]]:
+    """Fetch outputs from the gateway, returning those that pass `is_storeable` and the ids of those that fail it due to size.
+
+    Failures are logged per task and omitted from both results.
+    """
+    values: dict[TaskId, bytes] = {}
+    too_large: set[TaskId] = set()
     for task_id, mime_type in candidates.items():
         try:
             fetch_resp = client.request_response(
@@ -289,11 +286,26 @@ def _fetch_textual_values(job_id: JobId, candidates: dict[TaskId, str]) -> dict[
                 logger.warning("Failed to fetch value for task %r: %s", task_id, fetch_resp.error)
                 continue
             decoded = api.decoded_result(fetch_resp, job=None)  # ty: ignore[invalid-argument-type]
-            if isinstance(decoded, bytes):
-                values[task_id] = _decode_textual_output(decoded, mime_type)
+            if not isinstance(decoded, bytes):
+                continue
+            if is_storeable(mime_type, len(decoded)):
+                values[task_id] = decoded
+            else:
+                too_large.add(task_id)
         except Exception as e:
             logger.warning("Failed to fetch value for task %r: %r", task_id, e)
-    return values
+    return values, too_large
+
+
+def _store_output(execution: RunRecord, char: RunOutputCharacteristic, raw: bytes) -> None:
+    """Store output bytes inline in the characteristic if small and textual, otherwise as a RunLargeOutput row referenced from it."""
+    if is_stored_as_text(char.mime_type) and len(raw) <= INLINE_OUTPUT_MAX_BYTES:
+        try:
+            char.value = raw.decode(get_encoding(char.mime_type))
+            return
+        except UnicodeDecodeError:
+            pass
+    char.run_large_output_id = run_db.insert_run_large_output(execution.run_id, execution.attempt_count, execution.created_by, raw)
 
 
 def poll_and_update(execution: RunRecord, detailed_report: bool = False) -> RunDetail:
@@ -340,8 +352,8 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
         elif raw_outputs:
             try:
                 cached_outputs = RunOutputs.model_validate(raw_outputs)
-                available_task_ids = [tid for tid, char in cached_outputs.outputs.items() if char.value is not None]
-                lost_task_ids = {tid: "Gateway Proc changed" for tid, char in cached_outputs.outputs.items() if char.value is None}
+                available_task_ids = [tid for tid, char in cached_outputs.outputs.items() if char.is_cached()]
+                lost_task_ids = {tid: "Gateway Proc changed" for tid, char in cached_outputs.outputs.items() if not char.is_cached()}
             except Exception:
                 available_task_ids = []
         else:
@@ -350,7 +362,7 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
         if raw_outputs:
             try:
                 cached_outputs = RunOutputs.model_validate(raw_outputs)
-                available_task_ids = [tid for tid, char in cached_outputs.outputs.items() if char.value is not None]
+                available_task_ids = [tid for tid, char in cached_outputs.outputs.items() if char.is_cached()]
             except Exception:
                 available_task_ids = []
         else:
@@ -417,27 +429,30 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
             return _build(status_override="unknown", error_override=response.error)
 
         updated_outputs: RunOutputs | None = None
-        # Fetch and store values for newly available textual outputs.
+        # Fetch and store values for newly available storeable outputs.
         # We compare what cascade reports as available against what is already stored locally,
-        # and fetch any textual (text/plain) outputs that have not been fetched yet.
+        # and fetch any storeable outputs that have not been fetched yet.
         if raw_outputs is not None and job_id in response.datasets:
             try:
                 outputs_model = RunOutputs.model_validate(raw_outputs)
-                already_fetched = {tid for tid, char in outputs_model.outputs.items() if char.value is not None}
+                already_fetched = {tid for tid, char in outputs_model.outputs.items() if char.is_cached()}
                 cascade_available = {d.task for d in response.datasets[job_id]}
                 candidates: dict[TaskId, str] = {}
                 for task_id in cascade_available - already_fetched:
                     char = outputs_model.outputs.get(task_id)
-                    if char is None or not is_textual(char.mime_type):
+                    if char is None or char.uncacheable or not is_storeable(char.mime_type, None):
                         continue
                     candidates[task_id] = char.mime_type
                 if candidates:
-                    fetched = _fetch_textual_values(job_id, candidates)
-                    for task_id, value in fetched.items():
-                        outputs_model.outputs[task_id].value = value
+                    fetched, too_large = _fetch_storeable_outputs(job_id, candidates)
+                    for task_id in too_large:
+                        outputs_model.outputs[task_id].uncacheable = True
+                        updated_outputs = outputs_model
+                    for task_id, raw in fetched.items():
+                        _store_output(execution, outputs_model.outputs[task_id], raw)
                         updated_outputs = outputs_model
             except Exception as e:
-                logger.warning("Failed to process textual outputs for run %r: %r", run_id, e)
+                logger.warning("Failed to process storeable outputs for run %r: %r", run_id, e)
         if updated_outputs is not None:
             raw_outputs = updated_outputs.model_dump()
 
@@ -456,9 +471,7 @@ def _poll_and_update_once(execution: RunRecord, detailed_report: bool) -> RunDet
             completed_block_ids = None
         jobprogress = response.progresses.get(job_id)
         outputs_kwargs = {"outputs": raw_outputs} if updated_outputs is not None else {}
-        cached_available = lambda: (
-            [tid for tid, char in updated_outputs.outputs.items() if char.value is not None] if updated_outputs else []
-        )
+        cached_available = lambda: [tid for tid, char in updated_outputs.outputs.items() if char.is_cached()] if updated_outputs else []
         if jobprogress is None:
             if status == "stopping":
                 write_status("stopped", **outputs_kwargs)

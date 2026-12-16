@@ -12,7 +12,7 @@ and stops before the scheduler). Runs every `CLEANUP_INTERVAL_SECONDS` or when t
 
 The work is split into categories, each a `CleanupCategory` entry in `CATEGORIES`: a name plus a function
 that performs one DELETE through a `maintenance_*` function of the owning domain and returns the number of
-deleted rows. Categories run in sequence on the cleaner's own thread, with an admin `AuthContext` crafted
+deleted rows (for the final vacuum category, the number of freed pages). Categories run in sequence on the cleaner's own thread, with an admin `AuthContext` crafted
 here; a failure of one category is logged and does not prevent the following ones. To add a category,
 write the `maintenance_*` query in the owning domain, add its settings to `DbCleanerSettings` in the
 config if needed, and append an entry to `CATEGORIES`.
@@ -27,8 +27,9 @@ from typing import Any
 
 from forecastbox.domain.blueprint.db import maintenance_delete_orphaned_blueprints
 from forecastbox.domain.experiment.db import maintenance_delete_old_experiment_runs, maintenance_delete_orphaned_experiments
+from forecastbox.domain.maintenance.db import maintenance_incremental_vacuum
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning
-from forecastbox.domain.run.db import maintenance_delete_old_runs
+from forecastbox.domain.run.db import maintenance_delete_old_runs, maintenance_delete_orphaned_run_outputs
 from forecastbox.utility.auth import PASSTHROUGH_USER_ID, AuthContext
 from forecastbox.utility.concurrency.manager import StatusModel
 from forecastbox.utility.config import config
@@ -38,6 +39,8 @@ from forecastbox.utility.time import current_time
 logger = logging.getLogger(__name__)
 
 CLEANUP_INTERVAL_SECONDS = 3 * 60 * 60
+VACUUM_CHUNK_PAGES = 4096
+"""Upper bound on pages freed by the vacuum category in one cleaner pass, which keeps its transaction well below a second."""
 
 
 @frozendc
@@ -48,6 +51,10 @@ class CleanupCategory:
 
 def _maintenance_auth() -> AuthContext:
     return AuthContext(user_id=PASSTHROUGH_USER_ID, is_admin=True)
+
+
+def _incremental_vacuum(auth: AuthContext) -> int:
+    return maintenance_incremental_vacuum(max_pages=VACUUM_CHUNK_PAGES)
 
 
 CATEGORIES: tuple[CleanupCategory, ...] = (
@@ -63,6 +70,8 @@ CATEGORIES: tuple[CleanupCategory, ...] = (
     ),
     CleanupCategory("OrphanedExperiments", lambda auth: maintenance_delete_orphaned_experiments(auth_context=auth)),
     CleanupCategory("OrphanedBlueprints", lambda auth: maintenance_delete_orphaned_blueprints(auth_context=auth)),
+    CleanupCategory("OrphanedRunOutputs", lambda auth: maintenance_delete_orphaned_run_outputs(auth_context=auth)),
+    CleanupCategory("IncrementalVacuum", _incremental_vacuum),
 )
 
 

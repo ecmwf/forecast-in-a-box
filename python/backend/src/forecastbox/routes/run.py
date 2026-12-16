@@ -262,6 +262,12 @@ async def _retrieve_output_bytes(execution: db.RunRecord, spec: RunLookup, datas
             char = outputs_model.outputs.get(TaskId(dataset_id))
             if char is not None and char.value is not None:
                 return char.value.encode(get_encoding(char.mime_type)), char.mime_type
+            if char is not None and char.run_large_output_id is not None:
+                blob = await execution_manager.await_jobs_db(
+                    "run.output.get", partial(db.get_run_large_output, execution.run_id, execution.attempt_count, char.run_large_output_id)
+                )
+                if blob is not None:
+                    return blob, char.mime_type
         except Exception:
             pass  # fall through to cascade
 

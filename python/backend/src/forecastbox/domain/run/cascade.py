@@ -86,7 +86,27 @@ class ExecutionSpecification(FiabBaseModel):
     shared: bool = Field(default=False)
 
 
-stored_output_max_length = 10 * 1024**2
+INLINE_OUTPUT_MAX_BYTES = 2048
+"""Cached textual outputs of at most this many bytes are stored inline in `RunOutputCharacteristic.value`."""
+
+_STORED_TEXT_MIME_PREFIXES = ("text/plain", "image/svg+xml")
+_STORED_BINARY_MIME_PREFIXES = ("image/png",)
+
+
+def is_storeable(mime_type: str, size_bytes: int | None) -> bool:
+    """Whether an output of this mime type and total size may be cached in the database, all or nothing.
+
+    Accepts text/plain, svg and png outputs whose size is at most `config.db.cached_output_max_size_kb`.
+    If the size is not known yet (None), only the mime type is checked.
+    """
+    if not mime_type.startswith(_STORED_TEXT_MIME_PREFIXES + _STORED_BINARY_MIME_PREFIXES):
+        return False
+    return size_bytes is None or size_bytes <= config.db.cached_output_max_size_kb * 1024
+
+
+def is_stored_as_text(mime_type: str) -> bool:
+    """Whether a cached output of this mime type may be stored inline as text, as opposed to always in the RunLargeOutput table."""
+    return mime_type.startswith(_STORED_TEXT_MIME_PREFIXES)
 
 
 class RunOutputCharacteristic(FiabBaseModel):
@@ -99,8 +119,25 @@ class RunOutputCharacteristic(FiabBaseModel):
     original_block: BlockInstanceId
     value: str | None = Field(
         default=None,
-        description=f"If the actual output value is textual (text/plain) and has already been computed, we will store it here, trimmed to {stored_output_max_length} characters",
+        description=(
+            f"If the output is textual, storeable and at most {INLINE_OUTPUT_MAX_BYTES} bytes, it is stored here once computed, decoded"
+        ),
     )
+    run_large_output_id: str | None = Field(
+        default=None,
+        description=(
+            f"If the output is storeable and either binary or larger than {INLINE_OUTPUT_MAX_BYTES} bytes, it is stored in the "
+            "RunLargeOutput table once computed, and this is the id of that row"
+        ),
+    )
+
+    uncacheable: bool | None = Field(
+        default=None,
+        description="Set to true once the output has been retrieved and found too large to be cached, so that it is not retrieved again",
+    )
+
+    def is_cached(self) -> bool:
+        return self.value is not None or self.run_large_output_id is not None
 
 
 class RunOutputs(FiabBaseModel):

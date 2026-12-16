@@ -139,7 +139,7 @@ class QubedOutput(FiabCoreBaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-def is_textual(mime_type: str) -> bool:
+def _is_text_plain(mime_type: str) -> bool:
     # we check the starts with because of encoding, extension, etc
     return mime_type.startswith("text/plain")
 
@@ -171,9 +171,9 @@ class RawOutput(FiabCoreBaseModel):
 
     @model_validator(mode="after")
     def _check_mime_consistency(self) -> Self:
-        if self.fetchable and not is_textual(self.mime_type):
+        if self.fetchable and not _is_text_plain(self.mime_type):
             raise ValueError(f"fetchable output requires text/plain mime type, got {self.mime_type!r}")
-        if self.url_dataformat is not None and not is_textual(self.mime_type):
+        if self.url_dataformat is not None and not _is_text_plain(self.mime_type):
             raise ValueError(f"url_dataformat requires text/plain mime type, got {self.mime_type!r}")
         return self
 

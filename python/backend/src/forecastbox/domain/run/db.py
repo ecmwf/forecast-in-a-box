@@ -26,14 +26,14 @@ from typing import Any, cast
 from cascade.controller.report import JobId
 from fiab_core.fable import BlockInstanceId, ConfigurationOptionId
 from pydantic import Field
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, exists, func, select, text, update
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.gateway.types import GatewayId
 from forecastbox.domain.run.exceptions import RunAccessDenied, RunNotFound
 from forecastbox.domain.run.types import TERMINAL_STATUSES, ExperimentDefinitionId, RunId
-from forecastbox.schemata.run import Run, RunStatus
+from forecastbox.schemata.run import Run, RunLargeOutput, RunStatus
 from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry, querySingle
 from forecastbox.utility.pydantic import FiabBaseModel
@@ -215,6 +215,36 @@ def update_run_runtime(run_id: RunId, attempt_count: int, *, expected_status: Ru
     return dbRetry(function)
 
 
+def insert_run_large_output(run_id: RunId, attempt_count: int, created_by: UserId, blob: bytes) -> str:
+    """Store an output blob of a Run attempt and return its id. No actor-level auth; internal system operation."""
+    ref_time = current_time("dbref")
+
+    def function(i: int) -> str:
+        with _jobs_module.sync_session_maker() as session:
+            row = RunLargeOutput(run_id=run_id, attempt_count=attempt_count, created_at=ref_time, created_by=created_by, blob=blob)
+            session.add(row)
+            session.commit()
+            return str(row.run_large_output_id)
+
+    return dbRetry(function)
+
+
+def get_run_large_output(run_id: RunId, attempt_count: int, run_large_output_id: str) -> bytes | None:
+    """Return the blob of a large output of a Run attempt, or None if there is no such row. No actor-level auth."""
+    stmt = select(RunLargeOutput.blob).where(
+        RunLargeOutput.run_large_output_id == int(run_large_output_id),
+        RunLargeOutput.run_id == run_id,
+        RunLargeOutput.attempt_count == attempt_count,
+    )
+
+    def function(i: int) -> bytes | None:
+        with _jobs_module.sync_session_maker() as session:
+            blob = session.execute(stmt).scalar_one_or_none()
+            return bytes(blob) if blob is not None else None
+
+    return dbRetry(function)
+
+
 def list_runs(*, auth_context: AuthContext, offset: int = 0, limit: int | None = None) -> Iterable[RunRecord]:
     """Return the latest non-deleted attempt of every Run, with optional paging.
 
@@ -378,6 +408,26 @@ def maintenance_delete_old_runs(*, auth_context: AuthContext, max_age_days: int)
                     Run.created_at < threshold,
                 )
             )
+            changed = session.execute(text("SELECT changes()")).scalar_one()
+            session.commit()
+            return int(changed)
+
+    return dbRetry(function)
+
+
+def maintenance_delete_orphaned_run_outputs(*, auth_context: AuthContext) -> int:
+    """Delete RunLargeOutput rows whose (run_id, attempt_count) no longer exists in the Run table.
+
+    DO NOT USE from any other domain than maintenance. The caller must pass an admin auth context, otherwise
+    RunAccessDenied is raised. Returns the number of deleted rows.
+    """
+    if not auth_context.has_admin():
+        raise RunAccessDenied("maintenance_delete_orphaned_run_outputs requires an admin auth context")
+
+    def function(i: int) -> int:
+        with _jobs_module.sync_session_maker() as session:
+            run_ref = exists().where(Run.run_id == RunLargeOutput.run_id, Run.attempt_count == RunLargeOutput.attempt_count)
+            session.execute(delete(RunLargeOutput).where(~run_ref))
             changed = session.execute(text("SELECT changes()")).scalar_one()
             session.commit()
             return int(changed)

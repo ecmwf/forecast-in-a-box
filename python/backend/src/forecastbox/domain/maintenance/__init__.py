@@ -9,7 +9,7 @@
 
 """Periodic jobs-database maintenance: a managed long-lived thread that periodically (or on admin
 trigger) runs a sequence of cleanup categories, each deleting rows of some table according to config
-(`db_cleaner.py`).
+(`db_cleaner.py`), and finally returns freed pages of the database file to the filesystem (`db.py`).
 
 Also hosts log rotation: a managed thread deleting old entities from the log root, bounded by age and count
 (`log_rotation.py`).
