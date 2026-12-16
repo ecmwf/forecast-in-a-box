@@ -13,5 +13,5 @@ execution engine, based on a Blueprint.
 
 Depends on Artifact, Blueprint, Glyph, Plugin and Gateway domains -- all are
 used when compiling and submitting a Run.
-Depended on by Experiment domain (which spawns Runs) and Maintenance domain (log rotation).
+Depended on by Experiment domain (which spawns Runs) and Maintenance domain (log rotation, db cleaning).
 """

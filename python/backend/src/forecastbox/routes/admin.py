@@ -26,8 +26,8 @@ from forecastbox.domain.admin import Release, get_local_release, get_most_recent
 from forecastbox.domain.admin.exceptions import InvalidRelease, LocalReleaseUnavailable, ReleaseMarkerUnavailable, ReleaseUnavailable
 from forecastbox.domain.auth.db import delete_user_by_id, get_user_by_id, list_users, patch_user_by_id, update_user_by_id
 from forecastbox.domain.auth.users import UserRead, UserUpdate, get_admin_user
+from forecastbox.domain.maintenance.db_cleaner import trigger_cleanup
 from forecastbox.domain.maintenance.exceptions import CleanupNotRunning, LogRotationNotRunning
-from forecastbox.domain.maintenance.garbage_collector import trigger_cleanup
 from forecastbox.domain.maintenance.log_rotation import trigger_log_rotation
 from forecastbox.utility.concurrency.manager import TaskName, execution_manager
 from forecastbox.utility.config import (
@@ -258,7 +258,7 @@ async def get_ui_config() -> ConfigResponse:
 async def trigger_cleanup_endpoint(admin: UserRead | None = Depends(get_admin_user)) -> None:
     """Wake the periodic database maintenance thread to run now. Returns once the run is
     requested, not when it completes; observe completion in GET /status under
-    concurrency.threads.database-garbage-collector. Requires admin access."""
+    concurrency.threads.database-cleaner. Requires admin access."""
     try:
         trigger_cleanup()
     except CleanupNotRunning as e:

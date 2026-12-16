@@ -91,9 +91,7 @@ def test_threads_stop_in_descending_stage_order_and_pools_stay_usable(manager: E
     manager.register_pool(ConcurrentPools.General, max_workers=1, max_pending=4)
     manager.register_thread(ConcurrentThreads.EventDispatcher, _waiting_entrypoint(order, "stage0"), status_provider=_ready, stage=0)
     manager.register_thread(ConcurrentThreads.Scheduler, _waiting_entrypoint(order, "stage1"), status_provider=_ready, stage=1)
-    manager.register_thread(
-        ConcurrentThreads.DatabaseGarbageCollector, _waiting_entrypoint(order, "stage2"), status_provider=_ready, stage=2
-    )
+    manager.register_thread(ConcurrentThreads.DatabaseCleaner, _waiting_entrypoint(order, "stage2"), status_provider=_ready, stage=2)
     start = manager.start(timeout=2)
     assert start.started_stages == (0, 1, 2)
 

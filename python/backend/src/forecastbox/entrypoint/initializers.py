@@ -51,10 +51,10 @@ from forecastbox.domain.experiment.scheduling.runtime import (
 )
 from forecastbox.domain.gateway.service import ensure_gateway, launch_gateway, shutdown_processes
 from forecastbox.domain.lens.manager import shutdown_all_lens_instances
-from forecastbox.domain.maintenance.garbage_collector import (
-    garbage_collector_entrypoint,
-    garbage_collector_status,
-    garbage_collector_stop_request,
+from forecastbox.domain.maintenance.db_cleaner import (
+    db_cleaner_entrypoint,
+    db_cleaner_status,
+    db_cleaner_stop_request,
 )
 from forecastbox.domain.maintenance.log_rotation import (
     log_rotation_entrypoint,
@@ -145,12 +145,12 @@ def _register_scheduler(scheduler_gate: Future[None]) -> None:
     )
 
 
-def _register_garbage_collector() -> None:
+def _register_db_cleaner() -> None:
     execution_manager.register_thread(
-        ConcurrentThreads.DatabaseGarbageCollector,
-        garbage_collector_entrypoint,
-        status_provider=garbage_collector_status,
-        stop_request=garbage_collector_stop_request,
+        ConcurrentThreads.DatabaseCleaner,
+        db_cleaner_entrypoint,
+        status_provider=db_cleaner_status,
+        stop_request=db_cleaner_stop_request,
         stage=2,
     )
 
@@ -185,7 +185,7 @@ def _start_execution_runtime(scheduler_gate: Future[None]) -> None:
             stage=0,
         )
         _register_scheduler(scheduler_gate)
-        _register_garbage_collector()
+        _register_db_cleaner()
         _register_log_rotation()
         execution_manager.start(timeout=config.backend.concurrency.startup_timeout_seconds)
     except BaseException:

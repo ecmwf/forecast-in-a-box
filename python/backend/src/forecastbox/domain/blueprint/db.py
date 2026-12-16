@@ -19,7 +19,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any, cast
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import delete, exists, func, or_, select, text
 from sqlalchemy.orm import Session, aliased
 
 import forecastbox.schemata.jobs as _jobs_module
@@ -27,6 +27,8 @@ from forecastbox.domain.blueprint.exceptions import BlueprintAccessDenied, Bluep
 from forecastbox.domain.blueprint.types import ActorId, BlueprintId
 from forecastbox.domain.plugin.compatibility import get_fiabcore_version
 from forecastbox.schemata.blueprint import Blueprint, BlueprintSource
+from forecastbox.schemata.experiment import ExperimentDefinition
+from forecastbox.schemata.run import Run
 from forecastbox.utility.auth import AuthContext
 from forecastbox.utility.db import dbRetry
 from forecastbox.utility.structural import frozendc
@@ -263,36 +265,6 @@ def list_blueprints(
     return dbRetry(function)
 
 
-@frozendc
-class BlueprintStorageSummary:
-    total_rows: int
-    deleted_rows: int
-    distinct_blueprints: int
-
-
-def summarize_blueprint_storage() -> BlueprintStorageSummary:
-    """Return row counts of the blueprint table, for periodic maintenance reporting. Read-only.
-
-    Internal, non-user-facing query: no auth context is applied.
-    """
-
-    def function(i: int) -> BlueprintStorageSummary:
-        with _jobs_module.sync_session_maker() as session:
-            query = select(
-                func.count(),
-                func.sum(case((Blueprint.is_deleted.is_(True), 1), else_=0)),
-                func.count(func.distinct(Blueprint.blueprint_id)),
-            )
-            row = session.execute(query).one()
-            return BlueprintStorageSummary(
-                total_rows=row[0] or 0,
-                deleted_rows=row[1] or 0,
-                distinct_blueprints=row[2] or 0,
-            )
-
-    return dbRetry(function)
-
-
 def count_blueprints(*, auth_context: AuthContext, created_by: ActorId | None = None, source: BlueprintSource | None = None) -> int:
     """Return the total number of distinct non-deleted Blueprint ids visible to the actor.
 
@@ -460,3 +432,29 @@ def soft_delete_all_plugin_templates(*, created_by: ActorId) -> None:
         Blueprint.source == "plugin_template",
         Blueprint.created_by == created_by,
     )
+
+
+def maintenance_delete_orphaned_blueprints(*, auth_context: AuthContext) -> int:
+    """Delete Blueprint rows that are not the latest version of their entity and are referenced by no Run or ExperimentDefinition row.
+
+    DO NOT USE from any other domain than maintenance. The caller must pass an admin auth context, otherwise
+    BlueprintAccessDenied is raised. Returns the number of deleted rows.
+    """
+    if not auth_context.has_admin():
+        raise BlueprintAccessDenied("maintenance_delete_orphaned_blueprints requires an admin auth context")
+
+    def function(i: int) -> int:
+        with _jobs_module.sync_session_maker() as session:
+            other = aliased(Blueprint)
+            latest_version = select(func.max(other.version)).where(other.blueprint_id == Blueprint.blueprint_id).scalar_subquery()
+            run_ref = exists().where(Run.blueprint_id == Blueprint.blueprint_id, Run.blueprint_version == Blueprint.version)
+            experiment_ref = exists().where(
+                ExperimentDefinition.blueprint_id == Blueprint.blueprint_id,
+                ExperimentDefinition.blueprint_version == Blueprint.version,
+            )
+            session.execute(delete(Blueprint).where(Blueprint.version < latest_version, ~run_ref, ~experiment_ref))
+            changed = session.execute(text("SELECT changes()")).scalar_one()
+            session.commit()
+            return int(changed)
+
+    return dbRetry(function)
