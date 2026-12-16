@@ -25,6 +25,7 @@ on:
 jobs:
   release:
     name: "Release core"
+    if: github.repository == 'ecmwf/forecast-in-a-box'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
