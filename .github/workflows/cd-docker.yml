@@ -19,6 +19,8 @@ permissions:
   contents: read
   packages: write
 
+# TODO problem: extend the steps to run in a `container:` which the platform-builder-docker mandates, either install docker binary or pick a base with docker binary
+
 jobs:
   buildPublish:
     name: "Build and publish docker image"
@@ -27,7 +29,7 @@ jobs:
         registry: ["ghcr"] # , "eccr"] # TODO disabled eccr until we have token
         platform: ["x86", "aarch64"]
     if: github.repository == 'ecmwf/forecast-in-a-box'
-    runs-on: "${{ fromJSON('{\"x86\": [\"Linux\", \"platform-builder-docker-xl\"], \"aarch64\": \"platform-builder-ubuntu-2404-arm64-000\"}')[matrix.platform] }}"
+    runs-on: "${{ fromJSON('{\"x86\": [\"Linux\", \"platform-builder-docker\"], \"aarch64\": \"platform-builder-ubuntu-2404-arm64-000\"}')[matrix.platform] }}"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,7 +76,7 @@ jobs:
       matrix:
         registry: ["ghcr"] # , "eccr"] # TODO disabled eccr until we have token
     if: github.repository == 'ecmwf/forecast-in-a-box'
-    runs-on: [Linux, platform-builder-docker-xl] # NOTE the step is tiny but still a docker binary must be present
+    runs-on: [Linux, platform-builder-docker] # NOTE the step is tiny but still a docker binary must be present
     steps:
       - name: Log in to a Container Registry
         if: ${{ github.event_name == 'release' || inputs.push }}
