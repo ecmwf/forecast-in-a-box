@@ -51,4 +51,9 @@ def create_db_and_tables() -> None:
     having registered its ORM classes on ``Base.metadata``) by the time this is called --
     see the entrypoint's schemata discovery for how that is guaranteed.
     """
+    # NOTE auto_vacuum takes effect only for a database file that has no tables yet; on an existing database
+    # the statement is accepted and has no effect
+    with sync_engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA auto_vacuum = INCREMENTAL")
+        connection.commit()
     Base.metadata.create_all(sync_engine)
