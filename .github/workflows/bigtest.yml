@@ -8,10 +8,14 @@ on:
   # Trigger the workflow manually
   workflow_dispatch: ~
 
+permissions:
+  contents: read
+
 jobs:
   bigtest:
     name: Run the bigtest
     # runs-on: [self-hosted, macOS, "ARM64"] # err code 143 -- may have been runner being broken at the time
+    if: github.repository == 'ecmwf/forecast-in-a-box'
     runs-on: ["Linux", "platform-builder-docker-xl"]
     timeout-minutes: 120
     steps:

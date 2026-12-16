@@ -26,8 +26,11 @@ on:
 jobs:
   release:
     name: "Release backend"
+    if: github.repository == 'ecmwf/forecast-in-a-box'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: astral-sh/setup-uv@v7
         with:
@@ -48,5 +51,5 @@ jobs:
           VERSION: ${{ inputs.version }}
           TWINE_PASSWORD_PROD: ${{ secrets.PYPI_API_TOKEN }}
           TWINE_PASSWORD_TEST: ${{ secrets.PYPI_TEST_API_TOKEN }}
-          GH_TOKEN: ${{ secrets.GH_REPO_READ_TOKEN }} # says read but actually is write -- and we need that
-          GH_USER: deploy
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_USER: x-access-token

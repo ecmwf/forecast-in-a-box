@@ -15,14 +15,21 @@ on:
         required: false
         default: true
 
+permissions:
+  contents: read
+  packages: write
+
+# TODO problem: extend the steps to run in a `container:` which the platform-builder-docker mandates, either install docker binary or pick a base with docker binary
+
 jobs:
   buildPublish:
     name: "Build and publish docker image"
     strategy:
       matrix:
-        registry: ["ghcr", "eccr"]
+        registry: ["ghcr"] # , "eccr"] # TODO disabled eccr until we have token
         platform: ["x86", "aarch64"]
-    runs-on: "${{ fromJSON('{\"x86\": [\"Linux\", \"platform-builder-docker-xl\"], \"aarch64\": \"platform-builder-ubuntu-2404-arm64-000\"}')[matrix.platform] }}"
+    if: github.repository == 'ecmwf/forecast-in-a-box'
+    runs-on: "${{ fromJSON('{\"x86\": [\"Linux\", \"platform-builder-docker\"], \"aarch64\": \"platform-builder-ubuntu-2404-arm64-000\"}')[matrix.platform] }}"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,8 +41,8 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ${{ matrix.registry == 'ghcr' && 'ghcr.io' || 'eccr.ecmwf.int' }}
-          username: ${{ matrix.registry == 'ghcr' && github.actor || secrets.ECMWF_DOCKER_REGISTRY_USERNAME }}
-          password: ${{ matrix.registry == 'ghcr' && secrets.GITHUB_TOKEN || secrets.ECMWF_DOCKER_REGISTRY_ACCESS_TOKEN }}
+          username: ${{ matrix.registry == 'ghcr' && github.actor || secrets.TODO_ECCR_USERNAME }}
+          password: ${{ matrix.registry == 'ghcr' && secrets.GITHUB_TOKEN || secrets.TODO_ECCR_PASSWORD }}
 
       - name: Build single image
         working-directory: deployment/v2
@@ -67,16 +74,17 @@ jobs:
     name: "Create manifests to unify architectures"
     strategy:
       matrix:
-        registry: ["ghcr", "eccr"]
-    runs-on: [Linux, platform-builder-docker-xl] # NOTE the step is tiny but still a docker binary must be present
+        registry: ["ghcr"] # , "eccr"] # TODO disabled eccr until we have token
+    if: github.repository == 'ecmwf/forecast-in-a-box'
+    runs-on: [Linux, platform-builder-docker] # NOTE the step is tiny but still a docker binary must be present
     steps:
       - name: Log in to a Container Registry
         if: ${{ github.event_name == 'release' || inputs.push }}
         uses: docker/login-action@v3
         with:
           registry: ${{ matrix.registry == 'ghcr' && 'ghcr.io' || 'eccr.ecmwf.int' }}
-          username: ${{ matrix.registry == 'ghcr' && github.actor || secrets.ECMWF_DOCKER_REGISTRY_USERNAME }}
-          password: ${{ matrix.registry == 'ghcr' && secrets.GITHUB_TOKEN || secrets.ECMWF_DOCKER_REGISTRY_ACCESS_TOKEN }}
+          username: ${{ matrix.registry == 'ghcr' && github.actor || secrets.TODO_ECCR_USERNAME }}
+          password: ${{ matrix.registry == 'ghcr' && secrets.GITHUB_TOKEN || secrets.TODO_ECCR_PASSWORD }}
       - name: Push the manifest
         env:
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
