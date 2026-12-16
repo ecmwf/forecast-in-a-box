@@ -29,6 +29,8 @@ jobs:
     name: "Release artifacts"
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: astral-sh/setup-uv@v7
         with:
@@ -44,5 +46,5 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
           VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ secrets.GH_REPO_READ_TOKEN }} # says read but actually is write -- and we need that
-          GH_USER: deploy
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_USER: x-access-token
