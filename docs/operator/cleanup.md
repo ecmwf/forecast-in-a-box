@@ -18,7 +18,7 @@ A failure of one category is logged and does not prevent the following categorie
 | `OrphanedExperiments` | experiment definition versions which are not the latest version of their experiment and which no run refers to | none |
 | `OrphanedBlueprints` | blueprint versions which are not the latest version of their blueprint and which no run or experiment definition refers to | none |
 | `OrphanedRunOutputs` | cached run outputs larger than 2 kB, whose run no longer exists | none |
-| `IncrementalVacuum` | nothing; returns freed pages of the database file to the filesystem, in short chunks, so the file shrinks after deletions | none |
+| `IncrementalVacuum` | nothing; returns freed pages of the database file to the filesystem, up to 4096 pages (16 MB) per pass, so the file shrinks gradually after deletions | none |
 
 The last two categories only delete what is left behind once the runs or experiments referring to it are gone, hence an old version disappears one or more passes after its last run does.
 The database file is created with `auto_vacuum = INCREMENTAL`; a database file created by an older version keeps the setting it has, and `IncrementalVacuum` then does nothing.

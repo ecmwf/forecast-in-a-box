@@ -192,6 +192,10 @@ def test_incremental_vacuum_shrinks_file(tmp_path: Path, monkeypatch: pytest.Mon
         session.execute(delete(RunLargeOutput))
         session.commit()
     size_before = (tmp_path / "j.db").stat().st_size
-    assert gc._incremental_vacuum(AuthContext(user_id=UserId("u"), is_admin=True)) > 0
+    monkeypatch.setattr(gc, "VACUUM_CHUNK_PAGES", 10)
+    auth = AuthContext(user_id=UserId("u"), is_admin=True)
+    assert gc._incremental_vacuum(auth) == 10
+    monkeypatch.setattr(gc, "VACUUM_CHUNK_PAGES", 4096)
+    assert gc._incremental_vacuum(auth) > 0
     assert (tmp_path / "j.db").stat().st_size < size_before
     engine.dispose()

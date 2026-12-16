@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 CLEANUP_INTERVAL_SECONDS = 3 * 60 * 60
 VACUUM_CHUNK_PAGES = 4096
-"""Pages freed per transaction by the vacuum category, which keeps each one well below a second."""
+"""Upper bound on pages freed by the vacuum category in one cleaner pass, which keeps its transaction well below a second."""
 
 
 @frozendc
@@ -54,10 +54,7 @@ def _maintenance_auth() -> AuthContext:
 
 
 def _incremental_vacuum(auth: AuthContext) -> int:
-    total = 0
-    while freed := maintenance_incremental_vacuum(max_pages=VACUUM_CHUNK_PAGES):
-        total += freed
-    return total
+    return maintenance_incremental_vacuum(max_pages=VACUUM_CHUNK_PAGES)
 
 
 CATEGORIES: tuple[CleanupCategory, ...] = (
