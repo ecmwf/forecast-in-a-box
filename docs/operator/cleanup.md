@@ -21,11 +21,10 @@ A failure of one category is logged and does not prevent the following categorie
 The last two categories only delete what is left behind once the runs or experiments referring to it are gone, hence an old version disappears one or more passes after its last run does.
 Runs are matched regardless of who created them.
 Environment variable form of the settings is, for example, `fiab__backend__db_cleaner__old_runs__max_run_age_days=14`.
-Changes apply after the backend is restarted.
 
 ## Log rotation
 
-The backend periodically deletes old entries from the log directory: first pass 20 minutes after backend start, then every 6 hours, or on demand via `POST /api/v1/admin/triggerLogRotation` (admin only; observe in `GET /status` under `concurrency.threads.log-rotation`). The log directory is `backend.logs.directory` (default `<fiab root>/logs`, applies on restart). Two further settings under `backend.logs` apply, `null` disables a rule:
+The backend periodically deletes old entries from the log directory: first pass 20 minutes after backend start, then every 6 hours, or on demand via `POST /api/v1/admin/triggerLogRotation` (admin only; observe in `GET /status` under `concurrency.threads.log-rotation`). The log directory is `backend.logs.directory` (default `<fiab root>/logs`). Two further settings under `backend.logs` apply, `null` disables a rule:
 
 * `max_age_days` (default `7`) -- entries not modified for longer are deleted,
 * `max_entity_count` (default `1024`) -- upper bound on the number of entries, oldest are deleted first.
