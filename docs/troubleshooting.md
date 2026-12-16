@@ -55,13 +55,6 @@ The log directory contains only the following top-level entries, each named with
 
 To find the directory of a job, use `ls ~/.fiab/logs | grep <jobId>`. The `<backendId>` in a gateway or job name is that of the backend launch which started the gateway. Remote gateways log into the same layout on the remote host, under `cascade_logging_base` (default `/tmp/fiabLogs`), and are not bundled by the logs endpoint.
 
-### Log rotation
-
-The backend periodically deletes old entries from the log directory: first pass 20 minutes after backend start, then every 6 hours, or on demand via `POST /api/v1/admin/triggerLogRotation` (admin only; observe in `GET /status` under `concurrency.threads.log-rotation`). Two settings under `backend.logs` apply, `null` disables a rule:
-
-* `max_age_days` (default `7`) -- entries not modified for longer are deleted,
-* `max_entity_count` (default `1024`) -- upper bound on the number of entries, oldest are deleted first.
-
-Never deleted: the log of the current backend, the log of the currently connected local gateway, directories of unfinished jobs (including those in `unknown` status), directories of live lenses, and anything of another backend launch modified within the last hour. Foreign entries in the directory are never touched. The log file of the current backend is not size-bounded, and logs of remote gateways are not rotated.
-
 Note: A large amount of logs may be produced, which may hinder option 3. The file-based logging separates logs from controller, gateway, executors, etc. In this example we would find the stacktrace in the job directory, in the file with `host_0.worker_1` in name, though in some cases logs of the controller or other workers may be relevant as well.
+
+Keep in mind logs rotate over time -- check out [Cleanup](operator/cleanup.md#log-rotation).

@@ -15,18 +15,20 @@ a single ``sync_session_maker`` attribute to inject an in-memory database.
 """
 
 import datetime as dt
+import sqlite3
 import uuid
 from collections.abc import Iterable
 from typing import Any, cast
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, exists, func, select, text
 from sqlalchemy.orm import aliased
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.types import BlueprintId
 from forecastbox.domain.experiment.exceptions import ExperimentAccessDenied, ExperimentNotFound, ExperimentVersionConflict
-from forecastbox.domain.run.types import ExperimentDefinitionId
+from forecastbox.domain.run.types import TERMINAL_STATUSES, ExperimentDefinitionId
 from forecastbox.schemata.experiment import ExperimentDefinition, ExperimentType
+from forecastbox.schemata.run import Run
 from forecastbox.utility.auth import AuthContext, UserId
 from forecastbox.utility.db import dbRetry
 from forecastbox.utility.structural import frozendc
@@ -354,3 +356,68 @@ def soft_delete_experiment_definition(experiment_id: ExperimentDefinitionId, *, 
             session.commit()
 
     dbRetry(function)
+
+
+def maintenance_delete_old_experiment_runs(*, auth_context: AuthContext, max_runs_per_experiment: int) -> int:
+    """For each experiment, delete all terminal Run rows except the `max_runs_per_experiment` newest ones.
+
+    DO NOT USE from any other domain than maintenance. Applies to all rows regardless of created_by, hence the
+    caller must pass an admin auth context, otherwise ExperimentAccessDenied is raised. Requires SQLite 3.25.0+
+    for window functions. Returns the number of deleted rows.
+    """
+    if not auth_context.has_admin():
+        raise ExperimentAccessDenied("maintenance_delete_old_experiment_runs requires an admin auth context")
+    if sqlite3.sqlite_version_info < (3, 25, 0):
+        raise RuntimeError(f"SQLite 3.25.0+ is required for window functions, found {sqlite3.sqlite_version}")
+    # NOTE bindparams give no extra safety or performance here, as all values are program constants; used for cleaner design
+    statuses = sorted(TERMINAL_STATUSES)
+    placeholders = ", ".join(f":s{i}" for i in range(len(statuses)))
+    query = text(
+        f"""
+        WITH ranked AS (
+            SELECT rowid AS run_rowid,
+                   ROW_NUMBER() OVER (PARTITION BY experiment_id ORDER BY created_at DESC, rowid DESC) AS rn
+            FROM run
+            WHERE experiment_id IS NOT NULL AND status IN ({placeholders})
+        )
+        DELETE FROM run WHERE rowid IN (SELECT run_rowid FROM ranked WHERE rn > :keep)
+        """
+    ).bindparams(keep=max_runs_per_experiment, **{f"s{i}": status for i, status in enumerate(statuses)})
+
+    def function(i: int) -> int:
+        with _jobs_module.sync_session_maker() as session:
+            session.execute(query)
+            changed = session.execute(text("SELECT changes()")).scalar_one()
+            session.commit()
+            return int(changed)
+
+    return dbRetry(function)
+
+
+def maintenance_delete_orphaned_experiments(*, auth_context: AuthContext) -> int:
+    """Delete ExperimentDefinition rows that are not the latest version of their entity and are referenced by no Run row.
+
+    DO NOT USE from any other domain than maintenance. The caller must pass an admin auth context, otherwise
+    ExperimentAccessDenied is raised. Returns the number of deleted rows.
+    """
+    if not auth_context.has_admin():
+        raise ExperimentAccessDenied("maintenance_delete_orphaned_experiments requires an admin auth context")
+
+    def function(i: int) -> int:
+        with _jobs_module.sync_session_maker() as session:
+            other = aliased(ExperimentDefinition)
+            latest_version = (
+                select(func.max(other.version))
+                .where(other.experiment_definition_id == ExperimentDefinition.experiment_definition_id)
+                .scalar_subquery()
+            )
+            referenced = exists().where(
+                Run.experiment_id == ExperimentDefinition.experiment_definition_id,
+                Run.experiment_version == ExperimentDefinition.version,
+            )
+            session.execute(delete(ExperimentDefinition).where(ExperimentDefinition.version < latest_version, ~referenced))
+            changed = session.execute(text("SELECT changes()")).scalar_one()
+            session.commit()
+            return int(changed)
+
+    return dbRetry(function)

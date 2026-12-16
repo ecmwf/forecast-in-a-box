@@ -14,7 +14,7 @@ Used to create Runs and Experiments.
 Depends on the Glyph domain, to resolve and validate Glyphs, and remap during template ingest.
 Depends on the Artifact domain, to display Artifact-related config options.
 Depends on the Plugin domain, to determine fiab-core compatibility and retrieve plugin factories for validation.
-Depended on by Run and Experiment domains.
+Depended on by Run and Experiment domains, and by the Maintenance domain (`maintenance_*` queries).
 
 Loosely coupled by Plugin domain -- implements its template ingestion/removal hooks, which the entrypoint injects into it.
 """

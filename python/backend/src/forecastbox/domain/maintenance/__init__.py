@@ -7,16 +7,15 @@
 # granted to it by virtue of its status as an intergovernmental organisation
 # nor does it submit to any jurisdiction.
 
-"""Periodic jobs-database maintenance. Currently a proof of concept: a managed
-long-lived thread that periodically (or on admin trigger) runs a read-only
-summary query and exposes the result in its status. Real garbage collection
-(retention, deletion, cascades) is not implemented yet.
+"""Periodic jobs-database maintenance: a managed long-lived thread that periodically (or on admin
+trigger) runs a sequence of cleanup categories, each deleting rows of some table according to config
+(`db_cleaner.py`).
 
 Also hosts log rotation: a managed thread deleting old entities from the log root, bounded by age and count
 (`log_rotation.py`).
 
 Depends on:
-  - the Blueprint domain (storage summary query),
+  - the Blueprint, Experiment and Run domains (`maintenance_*` delete queries),
   - Run, Lens, and Gateway domains (log rotatation).
 Depended on by Admin domain (direct calls from `routes/admin.py`)
 

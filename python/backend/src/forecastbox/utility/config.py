@@ -50,7 +50,7 @@ class ConcurrentPools(StrEnum):
 class ConcurrentThreads(StrEnum):
     EventDispatcher = "event-dispatcher"
     Scheduler = "scheduler"
-    DatabaseGarbageCollector = "database-garbage-collector"
+    DatabaseCleaner = "database-cleaner"
     LogRotation = "log-rotation"
 
 
@@ -326,6 +326,21 @@ class LogSettings(FiabBaseModel):
         return []
 
 
+class OldRunsSettings(FiabBaseModel):
+    max_run_age_days: int = Field(default=30, ge=1)
+    """Terminal runs outside of any experiment, created longer ago than this, are deleted."""
+
+
+class OldExperimentRunsSettings(FiabBaseModel):
+    max_runs_per_experiment: int = Field(default=100, ge=0)
+    """For each experiment, terminal runs beyond this many newest ones are deleted."""
+
+
+class DbCleanerSettings(FiabBaseModel):
+    old_runs: OldRunsSettings = Field(default_factory=OldRunsSettings)
+    old_experiment_runs: OldExperimentRunsSettings = Field(default_factory=OldExperimentRunsSettings)
+
+
 class BackendSettings(FiabBaseModel):
     data_path: str = f"file://{fiab_home.absolute() / 'data_dir'}"
     """Data directory URL. Supports file:// (local) and ssh://[user@]host/path (remote) schemes."""
@@ -344,6 +359,7 @@ class BackendSettings(FiabBaseModel):
     dispatcher: DispatcherSettings = Field(default_factory=DispatcherSettings)
     lens: LensSettings = Field(default_factory=LensSettings)
     logs: LogSettings = Field(default_factory=LogSettings)
+    db_cleaner: DbCleanerSettings = Field(default_factory=DbCleanerSettings)
 
     def local_url(self) -> str:
         return f"http://localhost:{self.uvicorn_port}"

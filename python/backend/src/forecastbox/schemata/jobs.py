@@ -22,7 +22,7 @@ schemata iteration. See ``entrypoint/initializers.py::start_db_schema`` for why 
 ``create_db_and_tables`` until *all* schemata submodules have been imported: only then is
 it guaranteed that every ORM class in this package has registered its table on this
 module's ``Base.metadata``.
-# TODO for later: implement garbage collection, see the proof of concept in ``domain/maintenance``
+# Retention-based cleanup of the tables lives in `domain/maintenance/db_cleaner.py`
 """
 
 from sqlalchemy import create_engine

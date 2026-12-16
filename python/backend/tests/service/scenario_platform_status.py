@@ -17,7 +17,7 @@ from tests.runner.spec import ScenarioSpec
 SPEC = ScenarioSpec(name="platform_status", timeout_s=120, roles=frozenset({"user", "admin"}), tags=frozenset({"smoke"}))
 
 TEST_PLUGIN_KEY = "store='localTest' local='single'"
-COLLECTOR_THREAD = "database-garbage-collector"
+COLLECTOR_THREAD = "database-cleaner"
 
 
 def run(ctx: ScenarioContext) -> None:

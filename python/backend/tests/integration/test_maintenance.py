@@ -13,7 +13,7 @@ import httpx
 
 from .utils import retry_until
 
-_THREAD = "database-garbage-collector"
+_THREAD = "database-cleaner"
 
 
 def _collector(client: httpx.Client) -> dict:
@@ -40,7 +40,6 @@ def test_trigger_cleanup(backend_client_admin: httpx.Client) -> None:
 
     status = retry_until(lambda: None, _done, deadline_s=10, error_msg="cleanup did not complete")
     assert status is not None
-    assert status["last_result"]["total_rows"] >= 0
 
 
 def test_trigger_cleanup_forbidden_for_user(backend_client_user: httpx.Client) -> None:

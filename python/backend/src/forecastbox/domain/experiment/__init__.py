@@ -13,7 +13,7 @@ over time (such as when the Experiment is a regular cron-based schedule).
 
 Depends on the Blueprint domain (each Experiment has one associated Blueprint).
 Depends on the Run domain (Experiments spawn the associated Runs which then persist the association).
-Depended on no other domain.
+Depended on by the Maintenance domain (`maintenance_*` queries).
 
 Note: the relationship with Run is rather tight, and we already need to make oddities like
 ExperimentDefinitionId living in the Run domain (as Run records reference their Experiment). If they continue piling up, consider making

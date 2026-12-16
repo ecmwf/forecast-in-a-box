@@ -26,7 +26,7 @@ from typing import Any, cast
 from cascade.controller.report import JobId
 from fiab_core.fable import BlockInstanceId, ConfigurationOptionId
 from pydantic import Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, text, update
 
 import forecastbox.schemata.jobs as _jobs_module
 from forecastbox.domain.blueprint.types import BlueprintId
@@ -354,5 +354,32 @@ def list_active_cascade_job_ids() -> frozenset[JobId]:
     def function(i: int) -> frozenset[JobId]:
         with _jobs_module.sync_session_maker() as session:
             return frozenset(JobId(str(job_id)) for job_id in session.execute(stmt).scalars())
+
+    return dbRetry(function)
+
+
+def maintenance_delete_old_runs(*, auth_context: AuthContext, max_age_days: int) -> int:
+    """Delete all Run rows outside of any experiment, in a terminal status, created more than `max_age_days` ago.
+
+    DO NOT USE from any other domain than maintenance. Applies to all rows regardless of attempt_count and
+    created_by, hence the caller must pass an admin auth context, otherwise RunAccessDenied is raised.
+    Returns the number of deleted rows.
+    """
+    if not auth_context.has_admin():
+        raise RunAccessDenied("maintenance_delete_old_runs requires an admin auth context")
+    threshold = current_time("liveness") - dt.timedelta(days=max_age_days)
+
+    def function(i: int) -> int:
+        with _jobs_module.sync_session_maker() as session:
+            session.execute(
+                delete(Run).where(
+                    Run.experiment_id.is_(None),
+                    Run.status.in_(list(TERMINAL_STATUSES)),
+                    Run.created_at < threshold,
+                )
+            )
+            changed = session.execute(text("SELECT changes()")).scalar_one()
+            session.commit()
+            return int(changed)
 
     return dbRetry(function)
