@@ -210,7 +210,7 @@ def get_download_status(composite_id: CompositeArtifactId) -> ArtifactDownloadSt
     return ArtifactDownloadStatus("absent")
 
 
-def submit_artifact_download(composite_id: CompositeArtifactId, retry: bool = False) -> Either[int, str]:  # ty: ignore[invalid-type-arguments]
+def submit_artifact_download(composite_id: CompositeArtifactId, retry: bool = False) -> Either[int, str]:
     """Submit artifact download task. Returns progress (0-100) on success or ongoing download, error message on failure."""
     with timed_acquire(ArtifactManager.lock, timeout_acquire_request) as result:
         if not result:
@@ -329,7 +329,7 @@ def get_model_details(composite_id: CompositeArtifactId) -> MlModelDetail:
     )
 
 
-def delete_model(composite_id: CompositeArtifactId) -> Either[str, str]:  # ty: ignore[invalid-type-arguments]
+def delete_model(composite_id: CompositeArtifactId) -> Either[str, str]:
     """Delete a locally available model. Returns confirmation message on success, error message on failure.
     Raises ArtifactManagerBusy if lock cannot be acquired, ArtifactNotFound if model not in catalog."""
     # Lock-free reads of pyrsistent structures are safe

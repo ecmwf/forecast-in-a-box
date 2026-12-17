@@ -36,7 +36,7 @@ version = { attr = "fiab_plugin_demo._version.__version__" }
 [tool.uv]
 cache-keys = [ { file = "pyproject.toml" }, { file = "src/fiab_plugin_demo/_version.py" } ]
 exclude-newer = "1 day"
-exclude-newer-package = { fiab-core = false }
+exclude-newer-package = { fiab-core = false, earthkit-workflows = false }
 
 [tool.uv.sources]
 fiab-core = { path = "../fiab-core", editable = true }

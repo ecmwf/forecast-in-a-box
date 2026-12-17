@@ -219,7 +219,7 @@ def _sink_image_task(data: Action, idx: int) -> Action:
     return data.map(payload, node_metadata=NodeMetadata(builder=builder))
 
 
-def compiler(lookup: ActionLookup, factory_id: BlockFactoryId, instance: BlockInstance) -> Either[Action, Error]:  # ty:ignore[invalid-type-arguments] # semigroup
+def compiler(lookup: ActionLookup, factory_id: BlockFactoryId, instance: BlockInstance) -> Either[Action, Error]:
     spec = _environment_spec()
     with NodeMetadataContext(requirements=Requirements(environment=spec)):
         # with NodeMetadataContext(requirements=Requirements(environment=["-e /home/dev/src/fiab-plugin-test"])): # TODO handle the ssh:// scenario intelligently

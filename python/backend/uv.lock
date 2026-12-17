@@ -748,7 +748,7 @@ wheels = [
 
 [[package]]
 name = "earthkit-workflows"
-version = "0.20.0"
+version = "0.20.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "array-api-compat" },
@@ -765,9 +765,9 @@ dependencies = [
     { name = "qubed" },
     { name = "xarray" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0e/44/7834f637931aba5ab9d5aee4e14158953696f3d316c3adc1ead8c4bbd18c/earthkit_workflows-0.20.0.tar.gz", hash = "sha256:47f8bce344b4649e35b74966bedaf07c71b11054e6bb196c1a4a8f48ce9ef916", size = 10837077, upload-time = "2026-12-14T11:44:45.197Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/eb/81/2e36aa5ee5239c146601f14a0982d50c3be9479d01ce94908b5d11329da3/earthkit_workflows-0.20.1.tar.gz", hash = "sha256:5eeb7cf3f891c12bd0a40400c029c62debdcdca20c15876cd9d3742b31b92035", size = 10853741, upload-time = "2026-12-17T11:23:09.125Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/1d/b37db683522354fbcd9aefa4674e758735967d1101d0df18fedd5899899f/earthkit_workflows-0.20.0-py3-none-any.whl", hash = "sha256:956d5f14e85851a32afddd914638f38f193bb68f68bb8b16407db56534e67060", size = 225222, upload-time = "2026-12-14T11:44:41.832Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/e3/8a821629f702f1631de038f4e24e77a3ca0fa2f3218f8f713d6743ce65df/earthkit_workflows-0.20.1-py3-none-any.whl", hash = "sha256:fe2f814cf8d3c1fc1ba5f5a6e492e2486c237cf8885579fe71a868a156875415", size = 237300, upload-time = "2026-12-17T11:23:06.587Z" },
 ]
 
 [[package]]

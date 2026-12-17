@@ -194,7 +194,7 @@ class MapPlotSink(Sink):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:
         input_task = block.input_ids["dataset"]
         params = block.config_as_list(PARAM, str, allow_empty=False)
         groupby = block.config_as_str(GROUPBY)

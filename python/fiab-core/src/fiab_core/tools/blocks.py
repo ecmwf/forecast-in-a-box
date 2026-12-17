@@ -236,7 +236,7 @@ class QubedBlockBuilder(abc.ABC):
         self,
         inputs: ActionLookup,
         block: "BlockInstanceRich",
-    ) -> Either[Action, Error]:  # ty:ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:
         raise NotImplementedError
 
     def intersect(self, other: QubedOutput) -> bool:
