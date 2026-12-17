@@ -41,7 +41,7 @@ class ExtractedGlyphs:
     """Keys from configuration_values that contain at least one glyph reference."""
 
 
-def extract_glyphs(blockInstance: BlockInstance) -> Either[ExtractedGlyphs, list[str]]:  # ty: ignore[invalid-type-arguments]
+def extract_glyphs(blockInstance: BlockInstance) -> Either[ExtractedGlyphs, list[str]]:
     """Extract all ${...} references from the blockInstance's configuration_values.
 
     Returns an ``Either.ok`` with the set of referenced glyph names and the set of

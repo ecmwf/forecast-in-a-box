@@ -53,7 +53,7 @@ def _request_template_ingest(plugin_id: PluginCompositeId) -> str | None:
     return None
 
 
-def _load_single(plugin: PluginSettings) -> Either[Plugin, str]:  # ty: ignore[invalid-type-arguments]
+def _load_single(plugin: PluginSettings) -> Either[Plugin, str]:
     """Attempts to import the module and retrieve the `plugin` attribute, oversee the pydantic
     validation, and return the valid object
 

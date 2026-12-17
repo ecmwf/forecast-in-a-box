@@ -98,7 +98,7 @@ class ExecuteResult(FiabBaseModel):
     """Attempt number; always 1 on a fresh execution."""
 
 
-def get_characteristic_of_output(execution: RunRecord, dataset_id: DatasetId) -> Either[RunOutputCharacteristic, str]:  # ty: ignore[invalid-type-arguments]
+def get_characteristic_of_output(execution: RunRecord, dataset_id: DatasetId) -> Either[RunOutputCharacteristic, str]:
     """Return the declared characteristic for a run output task."""
     raw_outputs = execution.outputs
     if raw_outputs is None:
@@ -132,7 +132,7 @@ def submit_run_sync(
     experiment_version: int | None = None,
     compiler_runtime_context: CompilerRuntimeContext = CompilerRuntimeContext(),
     experiment_context: str | None = None,
-) -> Either[ExecuteResult, str]:  # ty: ignore[invalid-type-arguments]
+) -> Either[ExecuteResult, str]:
     """Always creates a Run linked to the given Blueprint.
 
     Inserts a Run row and enqueues compilation and cascade submission onto
@@ -197,7 +197,7 @@ async def execute(
     experiment_version: int | None = None,
     compiler_runtime_context: CompilerRuntimeContext = CompilerRuntimeContext(),
     experiment_context: str | None = None,
-) -> Either[ExecuteResult, str]:  # ty: ignore[invalid-type-arguments]
+) -> Either[ExecuteResult, str]:
     """Always creates a Run linked to the given Blueprint."""
     return await execution_manager.awaitable_submit(
         ConcurrentPools.General,
@@ -215,7 +215,7 @@ async def execute(
     )
 
 
-async def restart_run(run_id: RunId, auth_context: AuthContext) -> Either[ExecuteResult, str]:  # ty: ignore[invalid-type-arguments]
+async def restart_run(run_id: RunId, auth_context: AuthContext) -> Either[ExecuteResult, str]:
     """Create a new attempt under an existing run_id, re-running its linked Blueprint.
 
     Raises ``RunNotFound`` if the execution does not exist.

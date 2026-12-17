@@ -99,7 +99,7 @@ class EnsembleStatistics(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:  # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
@@ -162,7 +162,7 @@ class PredefinedThresholdProbability(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:  # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
@@ -226,7 +226,7 @@ class CustomThresholdProbability(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:  # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
@@ -302,7 +302,7 @@ class DerivedParameters(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:  # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(
@@ -408,7 +408,7 @@ class Quantiles(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # ty: ignore[invalid-type-arguments] # semigroup
+    ) -> Either[Action, Error]:  # semigroup
         input_task = block.input_ids["dataset"]
         input_task_action = inputs[input_task]
         output_qube = self.validate(

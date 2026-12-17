@@ -253,7 +253,7 @@ def _resolve_target_distribution_name(pip_source: str, module_name: str, python:
     return next(iter(candidates))
 
 
-def install_plugin_compatibly(pip_source: str, version: Version | None, module_name: str) -> Either[dict[str, str], str]:  # ty: ignore[invalid-type-arguments]
+def install_plugin_compatibly(pip_source: str, version: Version | None, module_name: str) -> Either[dict[str, str], str]:
     """Install or update a plugin, freezing and preserving every other currently-installed
     distribution (as an exact pin or as its existing editable/local source) so that ``uv`` cannot
     upgrade or downgrade anything else while resolving the requested plugin requirement.

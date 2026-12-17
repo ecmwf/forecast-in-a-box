@@ -38,7 +38,7 @@ class FableTrait(ABC):
         return self.serialize_main()
 
     @abstractmethod
-    def validate(self, value: Any) -> Either[None, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+    def validate(self, value: Any) -> Either[None, str]:  # semigroup
         """Validate an already converted value against this trait.
 
         Returns Either.ok(None) if the value satisfies the trait, or Either.error(message)
@@ -61,7 +61,7 @@ class Positive(FableTrait):
     def serialize_main(self) -> str:
         return "positive"
 
-    def validate(self, value: Any) -> Either[None, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+    def validate(self, value: Any) -> Either[None, str]:  # semigroup
         if value > _zero_like(value):
             return Either.ok(None)
         return Either.error(f"{value!r} is not positive")
@@ -73,7 +73,7 @@ class NonNegative(FableTrait):
     def serialize_main(self) -> str:
         return "nonNegative"
 
-    def validate(self, value: Any) -> Either[None, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+    def validate(self, value: Any) -> Either[None, str]:  # semigroup
         if value >= _zero_like(value):
             return Either.ok(None)
         return Either.error(f"{value!r} is not non-negative")
@@ -88,7 +88,7 @@ class Finite(FableTrait):
     def serialize_main(self) -> str:
         return "finite"
 
-    def validate(self, value: Any) -> Either[None, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+    def validate(self, value: Any) -> Either[None, str]:  # semigroup
         try:
             finite = math.isfinite(value)
         except OverflowError:
@@ -138,7 +138,7 @@ class DivisibleBy(FableTrait):
     def serialize_main(self) -> str:
         return f"divisibleBy({self.raw})"
 
-    def validate(self, value: Any) -> Either[None, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+    def validate(self, value: Any) -> Either[None, str]:  # semigroup
         divisor = self.duration if isinstance(value, timedelta) else self.numeric
         if divisor is None:
             return Either.error(f"{value!r} cannot be checked against divisibleBy({self.raw})")

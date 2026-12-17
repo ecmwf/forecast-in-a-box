@@ -192,7 +192,7 @@ def test_sink_image_idx_shifts_value() -> None:
     assert sink_image(42, idx=1) != sink_image(42)
 
 
-def _compile_sink_image(images: object) -> Either[Action, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+def _compile_sink_image(images: object) -> Either[Action, str]:  # semigroup
     source = compiler({}, BlockFactoryId("source_42"), BlockInstance(configuration_values={}, input_ids={})).t
     assert source is not None
     instance = BlockInstance(
@@ -248,7 +248,7 @@ def test_sink_filetree_depth_zero(tmp_path: pathlib.Path) -> None:
     assert (root / "file").read_text() == "x"
 
 
-def _compile_sink_filetree(path_root: object, depth: object) -> Either[Action, str]:  # ty:ignore[invalid-type-arguments] # semigroup
+def _compile_sink_filetree(path_root: object, depth: object) -> Either[Action, str]:  # semigroup
     source = compiler({}, BlockFactoryId("source_42"), BlockInstance(configuration_values={}, input_ids={})).t
     assert source is not None
     instance = BlockInstance(

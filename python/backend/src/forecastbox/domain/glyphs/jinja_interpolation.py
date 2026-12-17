@@ -203,7 +203,7 @@ def _collect_glyph_names(node: nodes.Node, glyphs: set[str]) -> None:
         _collect_glyph_names(child, glyphs)
 
 
-def extract_glyph_names(raw: str) -> Either[set[str], str]:  # ty: ignore[invalid-type-arguments]
+def extract_glyph_names(raw: str) -> Either[set[str], str]:
     """Extract variable names from ``${...}`` expressions in ``raw`` using the Jinja2 AST.
 
     Returns ``Either.ok(names)`` on success and ``Either.error(message)`` if the template
