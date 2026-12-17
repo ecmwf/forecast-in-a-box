@@ -76,7 +76,7 @@ class QubedPluginBuilder:
         inputs: ActionLookup,
         factory_id: BlockFactoryId,
         block: BlockInstance,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
         """Given a cascade builder of ActionLookup, a factory id from this Plugin, and a block instance corresponding to it, either update the builder with corresponding tasks or provide error"""
         with NodeMetadataContext(requirements=Requirements(environment=self.base_environment)):
             factory = self.block_builders[factory_id]

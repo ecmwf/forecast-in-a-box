@@ -42,7 +42,7 @@ class _DemoTransform(Transform):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
         return Either.ok(inputs[block.input_ids["dataset"]])
 
     def intersect(self, other: QubedOutput) -> bool:
@@ -65,7 +65,7 @@ class _DemoProduct(Product):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
         return Either.ok(inputs[block.input_ids["dataset"]])
 
     def intersect(self, other: QubedOutput) -> bool:
@@ -87,7 +87,7 @@ class _DemoSink(Sink):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
         return Either.ok(inputs[block.input_ids["dataset"]])
 
     def intersect(self, other: QubedOutput) -> bool:

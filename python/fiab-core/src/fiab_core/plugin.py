@@ -57,7 +57,7 @@ Validator = Callable[[BlockFactoryId, BlockInstance, dict[str, BlockInstanceOutp
 Expander = Callable[[BlockInstanceOutput], list[BlockExpansion]]
 """Given a block instance output (including from other plugin), provide which block factories from this plugin can expand it"""
 
-Compiler = Callable[[ActionLookup, BlockFactoryId, BlockInstance], Either[Action, Error]]  # semigroup
+Compiler = Callable[[ActionLookup, BlockFactoryId, BlockInstance], Either[Action, Error]]
 """Given a cascade builder, represented as lookup of fluent actions, a factory id from this Plugin, and a block instance corresponding to it, either return the fluent action resulting from this block or an error"""
 
 

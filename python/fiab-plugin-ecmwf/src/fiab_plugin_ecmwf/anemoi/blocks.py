@@ -338,7 +338,7 @@ class AnemoiSource(Source, AnemoiBaseBlock):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
 
         input_source = block.config_as_str(INPUT_SOURCE)
         builder = AnemoiBuilder(block.config_as_artifactid(CHECKPOINT))
@@ -406,7 +406,7 @@ class AnemoiInputSource(Source, AnemoiBaseBlock):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
 
         builder = AnemoiBuilder(block.config_as_artifactid(CHECKPOINT))
 
@@ -475,7 +475,7 @@ class AnemoiTransform(Transform, AnemoiBaseBlock):
         self,
         inputs: ActionLookup,
         block: BlockInstanceRich,
-    ) -> Either[Action, Error]:  # semigroup
+    ) -> Either[Action, Error]:
         input_task = block.input_ids["initial conditions"]
 
         builder = AnemoiBuilder(block.config_as_artifactid(CHECKPOINT))
