@@ -5,15 +5,20 @@ Proposed edits to [backend-expandExtensions.md](./backend-expandExtensions.md), 
 ## Motivation / scope
 - Mark "replace an existing arrow with a transform block" as out of scope for this spec (it stays in the motivation as a later goal). Constraints are emitted only for unassigned keys in this phase.
 - State that the frontend changes are deliberately small (mocks, schemas, minimal wiring). Regressions that would need larger frontend work are accepted and tracked separately.
+Response: ok, include the name of the frontend file in this note
 - State explicitly that this first implementation causes regressions (listed below), which are fixed by follow-ups in the plugins and the frontend.
+Response: ok, include the name of the frontend/plugin files in this note
 
 ## Hard vs soft semantics (new subsection under Details, used by Task 2.5)
 - Hard error: some information that is *already given* is fundamentally wrong (bad type, a value breaching a restriction, an incompatible input). No amount of extra config, glyphs or inputs can make the block valid.
 - Soft issue: some information is missing, and everything that *is* given is possibly correct. Only the plugin decides whether a missing input/config is a soft issue, because inputs/configs may be optional, exclusive or conditional.
+Response: "is possibly correct" -> "is possibly correct, meaning it can in theory be extended to a compilable block"
 - A soft result that cannot derive its output uses `NoOutput`. That makes the block not expandable to the right yet. There is no separate "output unknown" state, because "soft issues present" already carries that information.
 - A soft result that cannot derive its restrictions uses the default (empty) restrictions. A hard error carries no restrictions and no constraints.
 - Propagation: hard invalidity propagates to all descendants, as today. They are not validated, and they cannot accept further inputs. For a soft-issue block: if it yields a real output, its children are validated normally. If it yields `NoOutput`, its children are not validated, and each child gets a soft issue saying the upstream block is incomplete (this applies transitively). *This rule is my proposal, see the unsure list.*
+Response: I like your suggestion, include it. However, put to the future concerns file a note that "children that have NoOutput as a block should get a soft issue as before but additionally should themselves be validated, with no value in place of that input. However, we need to take care of not propagating output constraints for these inputs, ie, it requires backend understanding assignments to input in greater detail" -- ie, this couples nicely together with the "replace arrow with transform" effort
 - Any soft issue (plugin-reported or backend-reported) makes compilation fail. Soft issues never block saving. Hard errors keep blocking saving for now (a rule that may be lifted later).
+Response: makes compilation fail -> compilation fail *early*. The "rule may be lifted later" should go to future concerns, does not need to be in the spec
 
 ## Task 1 (fiab-core classes)
 - `BlockOutputConstraint` becomes a closed union `QubedOutputConstraint | RawOutputConstraint` (mirroring `BlockInstanceOutput`) instead of an abstract base class. Plugins do not subclass it. `satisfied` is implemented in core only.
