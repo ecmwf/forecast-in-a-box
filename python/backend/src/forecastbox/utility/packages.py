@@ -257,7 +257,7 @@ def _build_source_distribution_map(python: str) -> dict[str, str]:
     because the target environment is not necessarily the one this process is running in (e.g. the
     backend inspecting its own venv is the common case, but tooling/tests may point this at a
     different interpreter entirely). The subprocess script only uses the standard library so it
-    works even when the target environment has neither ``packaging`` nor ``orjson`` installed.
+    works even when the target environment has neither ``packaging`` nor ``earthkit-workflows`` installed.
     """
     script = (
         "import importlib.metadata, json\n"

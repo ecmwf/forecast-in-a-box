@@ -1,8 +1,8 @@
 from unittest.mock import MagicMock, patch
 
 import httpx
-import orjson
 import pytest
+from cascade.low.serde import json_dumps
 from fiab_core.fable import PluginId, PluginStoreId
 
 from forecastbox.domain.plugin.store import PluginStore, PluginStoreEntry, StoresManager, fetch_store, get_plugins_detail
@@ -28,7 +28,7 @@ def test_fetch() -> None:
     mock_request = httpx.Request("GET", "https://example.com")
     mock_response = httpx.Response(
         status_code=200,
-        content=orjson.dumps(fake_store.model_dump()),
+        content=json_dumps(fake_store.model_dump()),
         request=mock_request,
     )
 

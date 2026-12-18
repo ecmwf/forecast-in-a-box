@@ -17,8 +17,8 @@ import threading
 from functools import partial
 
 import httpx
-import orjson
 from cascade.low.func import assert_never
+from cascade.low.serde import json_loads
 from fiab_core.fable import PluginCompositeId, PluginId
 from packaging.version import Version
 from pydantic import Field
@@ -82,7 +82,7 @@ def fetch_store(client: httpx.Client, plugin_store_config: PluginStoreConfig) ->
     match plugin_store_config.method:
         case "file":
             raw = fetch_content(url, client)
-            as_json = orjson.loads(raw)
+            as_json = json_loads(raw)
             return PluginStore(**as_json)
         case "localSingle":
             fname = url.rsplit("/", 1)[1]
