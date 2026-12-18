@@ -54,18 +54,20 @@ Hints for whoever writes the detailed implementation plan of [the spec](./backen
   Share the per-block backend checks between validate and compile instead of duplicating them. Keep compile's existing check for missing configuration.
 - A soft-issue rejection shows up as a failed run, not as a rejected submission. This is acceptable for now.
 - The create and update routes keep gating only on hard block errors and global errors.
-- Template ingest currently rejects a template with any block error. Decide whether it should also reject soft issues.
-  - Templates are validated with their example values, so a soft issue there means the template is incomplete even with those examples.
-  - Recommendation: do not reject (consistent with "soft issues never block saving"), but log a warning.
+- Template ingest rejects a template with any soft issue, in addition to hard errors. Templates are validated with their example values overlaid, so a soft issue there means the template is incomplete even with its examples. This differs from the create/update routes, where soft issues do not block saving.
 
 ## Plugins (minimal pass within this spec)
-- In all plugins:
-  - empty constraints;
-  - an `InputExpander` that returns `[]`;
-  - `InputKey` wrapping;
-  - `target_key` on right-expansions.
-- Test plugin `product_join`: emit two right-expansions, one for key `a` and one for key `b`.
-- Optional: let the test plugin emit a real constraint (e.g. a raw constraint on `product_join`'s free keys). Otherwise no existing scenario exercises the code paths for `possible_connections` and `possible_inputs`.
+- In all plugins: `InputKey` wrapping, and `target_key` on right-expansions.
+- In all plugins other than the test plugin: empty constraints, and an `InputExpander` that returns `[]`.
+
+## Test plugin (real constraints within this spec)
+The test plugin exists only for testing, so it can be changed freely to make the new features easy to express and to exercise. Unlike the other plugins, it should get real (if simplistic) implementations within this spec. Otherwise the integration tests do not exercise `possible_connections` and `possible_inputs` at all.
+- `product_join`: emit two right-expansions, one for key `a` and one for key `b`.
+- Emit real constraints for free keys, e.g. a raw constraint on the free keys of `product_join` and the sinks.
+  - If raw constraints on mime type alone are too coarse for its current outputs, change its outputs (e.g. distinct mime types per output kind). It is not bound by any real-world semantics.
+- Implement a real `InputExpander`: return its sources whose output satisfies the given constraint.
+- Report a missing input or a missing configuration as a soft issue instead of a hard error, so that the soft path is exercised as well.
+- The existing integration scenarios then cover the new response fields without new scenarios being added. Assertions on the exact response contents may need mechanical updates.
 
 ## Frontend (minimal pass within this spec)
 - Add the new fields to the zod schemas and mocks. The schemas strip unknown fields, so the new backend fields alone don't break anything.

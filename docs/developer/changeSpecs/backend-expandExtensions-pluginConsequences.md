@@ -2,7 +2,7 @@
 
 Follow-up work on the plugins after [the spec](./backend-expandExtensions-spec.md) has been implemented and merged into a branch, to be done before a release from that branch. The spec leaves the plugins in a minimal state: every plugin emits empty constraints, every `InputExpander` returns nothing, and missing configuration or inputs are still reported as hard errors. That causes regressions (mainly lost configuration restrictions) and leaves the new left-expansion features without content.
 
-Items are ordered by priority within each section: regressions first, then cheap wins. The focus is `fiab-plugin-ecmwf`. The demo and test plugins are mentioned only where relevant.
+Items are ordered by priority within each section: regressions first, then cheap wins. The focus is `fiab-plugin-ecmwf`. The demo plugin is mentioned only where relevant. The test plugin is considered ready: it already gets real constraints and a real `InputExpander` within the spec, because it exists only for testing and can be changed mechanically.
 
 ## A. qubed / fiab-core `satisfied`
 The spec ships a placeholder sub-qube check. Qubed set operations depend on axis order (a required qube with the axes in a different order than the output never matches), give inconsistent results when the output has axes that the required qube lacks, and raise on dtype mismatches. The items below make `satisfied` usable for real constraints without waiting for changes in qubed itself.
@@ -45,7 +45,7 @@ These blocks set restrictions and then read config that may be missing. With B i
   - **remaining regression:** lead time not divisible by the model step, and members requested for a non-ensemble model, are genuine hard errors (a given value breaches a restriction). Their restrictions are dropped, so the error messages must state the allowed values themselves.
 - `AnemoiTransform`: today the lead time is read before the input is checked, so a missing lead time is a hard error. Reorder: read the checkpoint, set restrictions, emit the constraint (see D), then require the input, then read the lead time.
 - `OperationalForecastSource`: has no restrictions. A missing base time becomes soft via B. No regression.
-- Templates: input keys need `InputKey`. Re-check that ingest still passes; templates are validated with their example values, so they should not produce soft issues.
+- Templates: input keys need `InputKey`. Template ingestion fails on any soft issue, so re-check that every template still ingests once missing options/inputs become soft. With their example values overlaid they should produce no soft issues; if one does, the template is genuinely incomplete and needs fixing.
 - Perf suite: re-baseline after B, because the soft path and the computation of constraints add some work to validation.
 
 ## D. ecmwf plugin: easy wins (new functionality)
@@ -63,4 +63,4 @@ Constraints feed `possible_connections` (wiring existing blocks into a free inpu
 
 ## E. demo / test plugins
 - demo: B applies automatically, since it goes through tools. Add trivial constraints where obvious. Low priority.
-- test: `product_join` already emits right-expansions for both `a` and `b` as part of the spec. Optionally add raw constraints on its free keys, so that the existing integration scenarios exercise `possible_connections` and `possible_inputs`.
+- test: basically ready, nothing to review. It received real constraints, a real `InputExpander` and soft issues within the spec. Further changes needed for testing are mechanical.
