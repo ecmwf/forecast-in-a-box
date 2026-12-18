@@ -9,11 +9,9 @@
 
 """Aliases for environmental dependencies"""
 
-# NOTE caveat: do *not* use earthkit-workflows or orjson or cloudpickle
+# NOTE caveat: do *not* use earthkit-workflows or msgspec or cloudpickle
 # here; basically everything that cascade imports during start -- those cannot be
-# modified at runtime (until we rewrite cascade from python to rust).
-# NOTE caveat: do *not* use earthkit-data[something], there is some behaviour oddity
-# either on pip or on our side, which makes it do nothing
+# modified at runtime at the moment.
 
 mars_dependencies = ["ecmwf-api-client>=1.6.5"]  # effective for earthkit-data[mars]
 opendata_dependencies = ["ecmwf-opendata>=0.3.35"]  # effective for earthkit-data[opendata]
