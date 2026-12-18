@@ -1,6 +1,6 @@
 # Partial Validation and Robustness
 
-Follow up to the partial validity described in [expand extensions](./backend-expandExtensions.md).
+Follow up to the partial validity described in [expand extensions](./backend-expandExtensions-spec.md).
 **Incomplete**.
 
 Validation and blueprint persistence should accept incomplete blueprints when the only issue is missing configuration values or

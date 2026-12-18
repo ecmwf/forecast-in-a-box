@@ -1,44 +1,46 @@
 # Expand Extensions: Future Concerns
 
-Deferred items that remain after the spec, the amendments, the plugin follow-ups and the frontend follow-ups have all been implemented and released. Draft for review.
+Deferred items that affect the system as a whole rather than one component. Assumes all of the following have been implemented, merged and released:
+- [the spec](./backend-expandExtensions-spec.md);
+- [plugin consequences](./backend-expandExtensions-pluginConsequences.md);
+- [frontend regressions and suggestions](./backend-expandExtensions-frontendRegressionsAndSuggestions.md).
 
 ## Constraint expressiveness and `satisfied`
-- Qubed semantics beyond the MVP:
-  - point-set (ragged) containment vs the axis projection used now;
-  - constraints on cardinality (e.g. more than one ensemble member);
+After the plugin follow-ups, qubed `satisfied` uses per-axis projection with dtype normalisation, wildcards meaning "axis present", and empty meaning "anything". That covers the cheap cases, but not everything that blocks check today in `intersect` or in validation.
+
+- Qubed semantics beyond that:
+  - point-set (ragged) containment, e.g. pressure-level vs surface params, where levels exist only for some params;
+  - cardinality conditions (e.g. more than one ensemble member);
   - structural predicates (e.g. homogeneous step shape);
-  - constraints on `QubedOutput.datatype` / `metadata`.
+  - conditions on `QubedOutput.datatype` / `metadata`.
   
-  Possibly via improvements upstream in qubed, or via flags on `QubedOutputConstraint` (e.g. `allow_axisorder_permute`, `allow_dtype_conversion`), or handled implicitly inside `satisfied`.
-- `RawOutputConstraint` beyond mime type: `type_fqn`, `fetchable`, `url_dataformat`.
-- A smarter `QubedOutput` -> `RawOutput` conversion (map `datatype` to a mime type instead of octet-stream). This should become an explicit contract that validators accepting raw input must also accept the converted qubed outputs.
-- Symmetry between expansion directions: once `satisfied` is expressive enough, require that "output O expands into factory F" agrees with "O satisfies the constraint of an empty F instance". Enforce it via a conformance test over the shipped plugins, or derive `intersect` from the constraint in tools. Today the two are allowed to disagree.
-- Serialising constraints to the frontend for client-side matching (only if the round-trip latency becomes a problem). A closed union makes this straightforward.
+  Possible routes: improvements upstream in qubed, flags on `QubedOutputConstraint` (e.g. `allow_axisorder_permute`, `allow_dtype_conversion`), or handling inside `satisfied` without flags.
+- `RawOutputConstraint` beyond mime type: `type_fqn`, `fetchable`, `url_dataformat`. These are what raw consumers actually distinguish on (e.g. a zarr consumer vs a gribdir consumer).
+- A smarter conversion from qubed to raw output: map `datatype` to a mime type instead of falling back to octet-stream. Validators that accept raw inputs must then accept converted qubed outputs too; this should become an explicit contract.
+- Symmetry between the two expansion directions: "output O expands into factory F" should agree with "O satisfies the constraint of an empty F instance". Today the two may disagree. Once `satisfied` is expressive enough, symmetry can be required, either through a conformance test over the shipped plugins or by deriving `intersect` from the constraint in tools.
+- Serialising constraints to the frontend for client-side matching. Only worth it if the round-trip latency becomes a problem. The closed union makes it straightforward.
 
 ## Graph-editing features
-- "Replace an existing arrow with a transform block":
+- **"Replace an existing arrow with a transform block":**
   - plugins emit constraints for assigned keys too;
-  - the backend derives the existing assignments itself;
-  - the backend combines the right-expansion from the source with the left-constraint of the target.
-- Multiple outputs per block: `BlockExpansionInput` and `BlockInterconnection` have no source-side key today.
-- Expressing optional, conditional and exclusive inputs/configs in the catalogue (`BlockFactory.inputs` is a flat list). Today only the plugin knows, through soft issues. Compile's hard "all declared config present" check contradicts plugin-defined optional configs, and has to be reconciled.
-Response: I don't think this is wise, it is impossible to do on type level in any non-trivial manner. Remove
-- Reporting several soft issues per block (currently the first trouble wins).
-Response: this is a plugin-concern, not a global concern. If the plugin code raises, we cannot continue in validation. Nothing prevents the plugin from collecting issues as they appear, only raising/returning when it runs out of things to validate.
+  - the backend tracks input assignments in more detail and derives existing assignments itself;
+  - the backend combines the right-expansion from the source with the target's constraint for that key.
+- **Validating children of incomplete blocks.** Today a child of a soft-issue block that yields `NoOutput` gets an "upstream incomplete" soft issue and is not validated. Better: still give it that soft issue, but also validate it with no value for that input. Then the child's constraints for its other inputs, its restrictions and its further issues become available. The catch: the backend must not offer suggestions for the input that is wired to the incomplete parent, because that input is assigned, just not yet resolvable. This needs the same detailed understanding of input assignments as the previous item, so the two belong together.
+- **Multiple outputs per block:** `BlockExpansionInput` and `BlockInterconnection` have no key on the source side.
 
 ## Validity lifecycle (overlaps with partialValidity)
-- Missing-glyph options as soft issues, without passing the value to the validator.
-- Re-validating stored blueprints on retrieval, because global glyph changes or plugin updates can change their validity.
-Response: do we even store the validation result of blueprints? I think we currently don't -- expand this point to actually start storing that, but consider the invalidation correctly: a soft issue can disappear due to a glyph appearing, a plugin version changing, etc... The stored validation state, if stored at all, should always be treated as a hint, never authoritatively, because even today a valid saved blueprint can become invalid for the exact same reasons.
-- Lifting the "hard errors block saving" rule.
+- Options that reference missing glyphs become soft issues, and their values are not passed to the validator.
+- Storing validation results:
+  - today blueprints are validated on save, but the result is not stored;
+  - storing it (hard errors, soft issues, perhaps restrictions) would enable listings with an "incomplete" or "invalid" state, and save validation round trips;
+  - the stored state can only ever be a hint, never authoritative. A soft issue can disappear and a valid blueprint can become invalid without the blueprint changing: a glyph gets defined or removed, a plugin version changes, a checkpoint or artifact appears or disappears. This is already true today, independently of storing anything;
+  - consumers that need certainty (compile, run submission) must always re-validate;
+  - if invalidation is attempted at all, it has to key on everything the result depends on (glyph state, plugin versions, artifacts). Otherwise the stored result should just carry a timestamp and the UI should offer a re-validate action.
+- Lifting the rule that hard errors block saving.
 - Checking soft issues at run submission instead of failing in background compilation.
-- Removing the redundant validator re-run inside compile (compile should return the output itself).
+- Removing the redundant re-run of the validator inside compile; compile should return the block output itself.
 
 ## Performance
-- Cost of `validate_expand` per edit: every block is validated on every `/expand`. Incremental validation (only the changed subgraph and its descendants) or memoisation of validator results keyed by (factory, config, input outputs).
-- `InputExpander` cost (e.g. scanning checkpoint metadata): caching and batching across the unassigned keys of one request. Requires constraints and `Qube` to be cheaply hashable and comparable.
-- Response size: `possible_connections` is O(B^2) and `possible_inputs` is O(free keys x factories), sent on every edit and dumped into LLM context by the MCP server. Possibly an opt-in or a lazy per-block endpoint.
-
-## Ecosystem
-- Third-party plugins: currently out of scope. Once they exist, contract changes of this size need a deprecation path (field defaults, adapters) instead of lockstep releases.
-Response: keep in mind that every plugin must be constrained to exactly one major version of fiab-core (as are the in-repo plugins already). Changes of this size bump the major version of fiab-core, and third party plugins become uninstallable instead of silently/loudly crashing. There is never assumed any deprecation path when it comes to major version changes. Remove
+- Cost of `validate_expand` per edit: every block is validated on every `/expand`. Options: incremental validation (only the changed subgraph and its descendants), or memoising validator results keyed by factory, configuration and input outputs.
+- Cost of `InputExpander` (e.g. scanning checkpoint metadata): caching, and batching across all free keys of one request. Both need constraints and qubes to be cheaply hashable and comparable.
+- Response size: `possible_connections` is O(B^2) and `possible_inputs` is O(free keys x factories). Both are sent on every edit, and the MCP server forwards the whole response into LLM context. Possible remedies: an opt-in, or a lazy per-block endpoint.
