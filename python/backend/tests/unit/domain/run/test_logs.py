@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import orjson
 import pytest
 from cascade.controller.report import JobId
+from cascade.low.serde import json_dumps, json_loads
 
 from forecastbox.domain.gateway.logs import BackendId, LogSession, LogSessionNotInitialized, scan_log_root
 from forecastbox.domain.gateway.types import GatewayId
@@ -144,7 +144,7 @@ def test_build_logs_archive_contents(tmp_path: Path) -> None:
         f"lens-abc-{B1}.stdout.txt",
         f"lens-abc-{B2}.stdout.txt",
     }
-    manifest = orjson.loads(zf.read("logs_selection.json"))
+    manifest = json_loads(zf.read("logs_selection.json"))
     assert manifest["errors"] == []
     assert {f["archive_name"] for f in manifest["files"]} == names - {"db_entity.json", "gw_state.json", "logs_selection.json"}
 
@@ -162,7 +162,7 @@ def test_build_logs_archive_file_vanishing_is_reported(tmp_path: Path) -> None:
     with patch.object(logs, "get_log_session", return_value=session), patch.object(logs, "select_log_files", select_then_delete):
         data = logs.build_logs_archive(JobId("j1"), GatewayId(f"localhost:{G1}"), b"{}", {})
     zf = zipfile.ZipFile(io.BytesIO(data))
-    manifest = orjson.loads(zf.read("logs_selection.json"))
+    manifest = json_loads(zf.read("logs_selection.json"))
     assert [e["archive_name"] for e in manifest["errors"]] == [f"backend-{B1}.logs.txt"]
     assert "job_j1.controller.controller.logs.txt" in zf.namelist()
 
@@ -188,7 +188,7 @@ async def test_get_run_logs_archive_pools(monkeypatch: pytest.MonkeyPatch) -> No
     with patch.object(logs, "asdict", return_value={"a": 1}):
         assert await logs.get_run_logs_archive(run) == b"zip"  # ty: ignore[invalid-argument-type]
     assert calls == [(ConcurrentPools.General, "run.logs.gateway-state"), (ConcurrentPools.Io, "run.logs.build-archive")]
-    logs.build_logs_archive.assert_called_once_with("j1", "localhost:20260515T100001Z", orjson.dumps({"a": 1}), {"x": 1})  # ty: ignore[missing-attribute]
+    logs.build_logs_archive.assert_called_once_with("j1", "localhost:20260515T100001Z", json_dumps({"a": 1}), {"x": 1})  # ty: ignore[missing-attribute]
 
 
 def test_build_output_archive_directory(tmp_path: Path) -> None:

@@ -25,9 +25,9 @@ import zipfile
 from dataclasses import asdict
 from functools import partial
 
-import orjson
 from cascade.controller.report import JobId
 from cascade.gateway import api, client
+from cascade.low.serde import json_dumps
 
 from forecastbox.domain.gateway.logs import LogEntity, LogEntityKind, LogSession, entity_files, get_log_session, scan_log_root
 from forecastbox.domain.gateway.service import get_gateway_url
@@ -131,7 +131,7 @@ def build_logs_archive(cascade_job_id: JobId, cascade_gateway_id: GatewayId | No
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "a", zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("db_entity.json", db_entity_ser)
-            zf.writestr("gw_state.json", orjson.dumps(gw_state))
+            zf.writestr("gw_state.json", json_dumps(gw_state))
             try:
                 session = get_log_session()
                 selection = select_log_files(scan_log_root(session.root), cascade_job_id, cascade_gateway_id, session)
@@ -148,7 +148,7 @@ def build_logs_archive(cascade_job_id: JobId, cascade_gateway_id: GatewayId | No
                     except Exception as e:
                         errors.append({"archive_name": arcname, "source_path": str(source), "error": repr(e)})
                 manifest = {**selection.manifest, "files": added, "errors": errors}
-                zf.writestr("logs_selection.json", orjson.dumps(manifest, option=orjson.OPT_INDENT_2))
+                zf.writestr("logs_selection.json", json_dumps(manifest))
         return buffer.getvalue()
     except Exception as e:
         logger.exception("building zip")
@@ -160,7 +160,7 @@ async def get_run_logs_archive(run: RunRecord) -> bytes:
     cascade_job_id = run.cascade_job_id
     if cascade_job_id is None:
         raise RunNotSubmitted("run has no cascade_job_id")
-    db_entity_ser = orjson.dumps(asdict(run))
+    db_entity_ser = json_dumps(asdict(run))
     gw_state = await execution_manager.awaitable_submit(
         ConcurrentPools.General,
         TaskName("run.logs.gateway-state"),
