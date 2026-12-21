@@ -1246,7 +1246,7 @@ describe('RunDetailPage Integration', () => {
       const screen = await openLogs('job-submitted-004')
 
       await expect
-        .element(screen.getByText(/no longer on this server/))
+        .element(screen.getByText(/log files are not on this server/))
         .toBeVisible()
       await expect
         .element(screen.getByLabelText('Log file'))
