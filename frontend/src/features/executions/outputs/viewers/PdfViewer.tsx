@@ -52,7 +52,12 @@ export default function PdfViewer({
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   // Shared cache — the grid thumbnail for this same output reuses this blob.
-  const { data, error } = useJobResultBlob(item.jobId, item.taskId)
+  const { data, error } = useJobResultBlob(
+    item.jobId,
+    item.taskId,
+    true,
+    item.attempt,
+  )
   const blob = data?.blob
 
   useEffect(() => {

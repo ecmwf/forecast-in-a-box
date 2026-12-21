@@ -451,6 +451,7 @@ export function RunDetailPage() {
                   />
                   <OutputsPanel
                     jobId={jobId}
+                    attempt={jobData.attempt_count}
                     status={jobData.status}
                     outputs={jobData.outputs}
                     lostTaskIds={jobData.lost_task_ids}

@@ -194,7 +194,7 @@ export function StoredOutputsCard({
   // Same queries as the rows: one request per sink, shared through the cache.
   const dirQueries = useQueries({
     queries: rows.map((row) => ({
-      ...storedDirQueryOptions(jobId, row.taskId),
+      ...storedDirQueryOptions(jobId, row.taskId, attempt),
       enabled: row.isAvailable,
     })),
   })
@@ -253,6 +253,7 @@ export function StoredOutputsCard({
           <StoredOutputRowItem
             key={row.blockId}
             jobId={jobId}
+            attempt={attempt}
             row={row}
             complete={isSinkComplete(
               { written: row.written, total: row.count },
@@ -290,6 +291,7 @@ export function StoredOutputsCard({
 
 function StoredOutputRowItem({
   jobId,
+  attempt,
   row,
   complete,
   owner,
@@ -300,6 +302,8 @@ function StoredOutputRowItem({
   comparing,
 }: {
   jobId: string
+  /** Attempt whose outputs the row reads. */
+  attempt: number
   row: StoredOutputRow
   /** Sink finished writing; a lens scans its folder once. */
   complete: boolean
@@ -328,7 +332,7 @@ function StoredOutputRowItem({
   const wmsUnavailable = useSkinnyWmsAvailable() === false
   const startMutation = useStartSkinnyWms()
   const stopMutation = useStopLens()
-  const dirQuery = useStoredDirPath(jobId, row.taskId, row.isAvailable)
+  const dirQuery = useStoredDirPath(jobId, row.taskId, row.isAvailable, attempt)
   const dirPath = dirQuery.data
   // A lens this row just started, else any live lens on its folder.
   const [startedId, setStartedId] = useState<string | null>(null)
@@ -624,6 +628,7 @@ function StoredOutputRowItem({
           <OutputZipButton
             jobId={jobId}
             taskId={row.taskId}
+            attempt={attempt}
             ready={complete}
             sharedFolder={sharedFolder}
           />

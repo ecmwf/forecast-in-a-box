@@ -72,6 +72,7 @@ export function useResolvedMimes(
             item.jobId,
             item.taskId,
             headBytes,
+            item.attempt,
           )
           effective = runSniffers(item.mimeType, head) ?? item.mimeType
         } catch (err) {

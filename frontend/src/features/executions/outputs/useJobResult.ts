@@ -30,14 +30,22 @@ interface JobResult {
 
 export const jobResultKeys = {
   all: ['job-result'] as const,
-  blob: (jobId: string, taskId: string) =>
-    [...jobResultKeys.all, 'blob', jobId, taskId] as const,
-  head: (jobId: string, taskId: string, byteCount: number) =>
-    [...jobResultKeys.all, 'head', jobId, taskId, byteCount] as const,
+  blob: (jobId: string, taskId: string, attempt?: number) =>
+    [...jobResultKeys.all, 'blob', jobId, taskId, attempt ?? 'latest'] as const,
+  head: (jobId: string, taskId: string, byteCount: number, attempt?: number) =>
+    [
+      ...jobResultKeys.all,
+      'head',
+      jobId,
+      taskId,
+      byteCount,
+      attempt ?? 'latest',
+    ] as const,
 }
 
-// Output blobs are immutable once produced — a task id is written exactly
-// once. Keep them fresh for the session so a re-mounted viewer or thumbnail
+// Output blobs are immutable once produced: an attempt writes a task id
+// exactly once, and a restart reuses the id, so the attempt is part of the key.
+// Keep them fresh for the session so a re-mounted viewer or thumbnail
 // reuses the cached payload instead of re-downloading.
 const BLOB_STALE_TIME = Infinity
 const BLOB_GC_TIME = 30 * 60 * 1000
@@ -54,10 +62,11 @@ export function useJobResultBlob(
   jobId: string,
   taskId: string,
   enabled = true,
+  attempt?: number,
 ) {
   return useQuery<JobResult>({
-    queryKey: jobResultKeys.blob(jobId, taskId),
-    queryFn: () => getJobResult(jobId, taskId),
+    queryKey: jobResultKeys.blob(jobId, taskId, attempt),
+    queryFn: () => getJobResult(jobId, taskId, attempt),
     enabled,
     staleTime: BLOB_STALE_TIME,
     gcTime: BLOB_GC_TIME,
@@ -75,10 +84,11 @@ export function fetchJobResultBlob(
   queryClient: QueryClient,
   jobId: string,
   taskId: string,
+  attempt?: number,
 ): Promise<JobResult> {
   return queryClient.fetchQuery<JobResult>({
-    queryKey: jobResultKeys.blob(jobId, taskId),
-    queryFn: () => getJobResult(jobId, taskId),
+    queryKey: jobResultKeys.blob(jobId, taskId, attempt),
+    queryFn: () => getJobResult(jobId, taskId, attempt),
     staleTime: BLOB_STALE_TIME,
     gcTime: BLOB_GC_TIME,
     retry: BLOB_RETRY,
@@ -90,10 +100,11 @@ export function prefetchJobResultBlob(
   queryClient: QueryClient,
   jobId: string,
   taskId: string,
+  attempt?: number,
 ): Promise<void> {
   return queryClient.prefetchQuery<JobResult>({
-    queryKey: jobResultKeys.blob(jobId, taskId),
-    queryFn: () => getJobResult(jobId, taskId),
+    queryKey: jobResultKeys.blob(jobId, taskId, attempt),
+    queryFn: () => getJobResult(jobId, taskId, attempt),
     staleTime: BLOB_STALE_TIME,
     gcTime: BLOB_GC_TIME,
     retry: BLOB_RETRY,
@@ -110,10 +121,11 @@ export function fetchJobResultHead(
   jobId: string,
   taskId: string,
   byteCount: number,
+  attempt?: number,
 ): Promise<Uint8Array> {
   return queryClient.fetchQuery<Uint8Array>({
-    queryKey: jobResultKeys.head(jobId, taskId, byteCount),
-    queryFn: () => getJobResultHead(jobId, taskId, byteCount),
+    queryKey: jobResultKeys.head(jobId, taskId, byteCount, attempt),
+    queryFn: () => getJobResultHead(jobId, taskId, byteCount, attempt),
     staleTime: BLOB_STALE_TIME,
     gcTime: BLOB_GC_TIME,
     retry: BLOB_RETRY,

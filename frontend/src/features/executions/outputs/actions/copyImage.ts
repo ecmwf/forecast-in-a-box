@@ -22,9 +22,12 @@ const log = createLogger('OutputAction.copyImage')
 function runCopyImage(item: OutputItem, ctx: ActionContext): Promise<void> {
   // No await before the copy call — the item must be built inside the
   // gesture (Safari). Shared cache reuses an already-loaded blob.
-  const blob = fetchJobResultBlob(queryClient, item.jobId, item.taskId).then(
-    (result) => result.blob,
-  )
+  const blob = fetchJobResultBlob(
+    queryClient,
+    item.jobId,
+    item.taskId,
+    item.attempt,
+  ).then((result) => result.blob)
   // SVG: copy source as text. ClipboardItem(`image/svg+xml`) is rejected by
   // most browsers (Chrome restricts clipboard MIMEs to a small allowlist),
   // and SVG-as-text is what users actually want for editors and notebooks.

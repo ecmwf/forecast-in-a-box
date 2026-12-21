@@ -39,6 +39,7 @@ async function runDownload(
       queryClient,
       item.jobId,
       item.taskId,
+      item.attempt,
     )
     downloadBlob(blob, outputFileName(item, ctx.resolvedAdapter.extension))
   } catch (err) {

@@ -94,6 +94,8 @@ const GRID_CLASS = 'grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3'
 
 interface OutputsViewProps {
   jobId: string
+  /** Attempt the outputs belong to. */
+  attempt: number
   status: JobStatus
   outputs: RunOutputs | null
   /** Reasons for outputs that are no longer retrievable. */
@@ -114,6 +116,7 @@ interface OutputsViewProps {
 
 export function OutputsView({
   jobId,
+  attempt,
   status,
   outputs,
   lostTaskIds = {},
@@ -168,6 +171,7 @@ export function OutputsView({
         return {
           jobId,
           taskId,
+          attempt,
           mimeType: meta.mime_type,
           fetchable: meta.fetchable,
           originalBlock: meta.original_block,
@@ -195,7 +199,7 @@ export function OutputsView({
       return a.taskId < b.taskId ? -1 : 1
     })
     return list
-  }, [jobId, outputs, lostTaskIds, blockNames, settingsOf, dimFormat])
+  }, [jobId, attempt, outputs, lostTaskIds, blockNames, settingsOf, dimFormat])
 
   /** GRIB markers aren't grid cards, but still count toward the header tally
    * and block count. */
@@ -802,7 +806,12 @@ function ActiveViewerHost({
     const after = dimNeighbor(viewable, playNext, fastKey, 1, true)
     for (const frame of [playNext, after]) {
       if (frame) {
-        void prefetchJobResultBlob(queryClient, frame.jobId, frame.taskId)
+        void prefetchJobResultBlob(
+          queryClient,
+          frame.jobId,
+          frame.taskId,
+          frame.attempt,
+        )
       }
     }
     const timer = window.setTimeout(() => stepTo(playNext), PLAY_INTERVAL_MS)
