@@ -10,31 +10,29 @@
 
 import { useQueries } from '@tanstack/react-query'
 import type { JobExecutionDetail } from '@/api/types/job.types'
-import { jobKeys } from '@/api/hooks/useJobs'
-import { getJobStatus } from '@/api/endpoints/job'
+import { jobAttemptQueryOptions } from '@/api/hooks/useJobs'
 
-/** A run's attempts, all or the `latest` few; `enabled` gates fetching. */
+/** A run's attempts, all or the `latest` few; `enabled` gates fetching.
+ * An attempt that cannot be read (e.g. deleted) is left out once it settles. */
 export function useRunAttempts(
   runId: string,
   attemptCount: number,
   enabled: boolean,
   latest?: number,
-): Array<JobExecutionDetail> {
+): { attempts: Array<JobExecutionDetail>; isPending: boolean } {
   const first = latest ? Math.max(1, attemptCount - latest + 1) : 1
   const numbers = enabled
     ? Array.from(
-        { length: attemptCount - first + 1 },
+        { length: Math.max(0, attemptCount - first + 1) },
         (_, index) => first + index,
       )
     : []
 
   return useQueries({
-    queries: numbers.map((attempt) => ({
-      queryKey: [...jobKeys.status(runId), 'attempt', attempt],
-      queryFn: () => getJobStatus(runId, attempt),
-      staleTime: 30_000,
-    })),
-    combine: (results) =>
-      results.flatMap((result) => (result.data ? [result.data] : [])),
+    queries: numbers.map((attempt) => jobAttemptQueryOptions(runId, attempt)),
+    combine: (results) => ({
+      attempts: results.flatMap((result) => (result.data ? [result.data] : [])),
+      isPending: results.some((result) => result.isPending),
+    }),
   })
 }

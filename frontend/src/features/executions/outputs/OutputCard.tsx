@@ -149,6 +149,7 @@ export function OutputCard({ item, adapter, onOpenViewer }: OutputCardProps) {
           <OutputZipButton
             jobId={item.jobId}
             taskId={item.taskId}
+            attempt={item.attempt}
             ready
             compact
           />

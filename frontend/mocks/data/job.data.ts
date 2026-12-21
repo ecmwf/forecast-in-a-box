@@ -320,8 +320,32 @@ export function setMockGribDir(
   gribDirOverrides[taskId ? `${runId}~${taskId}` : runId] = dir
 }
 
+/** Earlier attempts a test stored, keyed `run:attempt`. */
+let earlierAttempts: Record<string, JobExecutionDetail> = {}
+
+/** Store an earlier attempt of a run; without one it reads as a failed copy. */
+export function injectMockAttempt(detail: JobExecutionDetail): void {
+  earlierAttempts[`${detail.run_id}:${detail.attempt_count}`] = detail
+}
+
+/** An attempt below the run's latest, as stored or as a failed copy of the latest. */
+export function getEarlierAttempt(
+  latest: JobExecutionDetail,
+  attempt: number,
+): JobExecutionDetail {
+  const key = `${latest.run_id}:${attempt}`
+  if (key in earlierAttempts) return earlierAttempts[key]
+  return {
+    ...latest,
+    attempt_count: attempt,
+    status: 'failed',
+    error: `Mock failure of attempt ${attempt}`,
+  }
+}
+
 export function resetJobsState(): void {
   executionsState = {}
+  earlierAttempts = {}
   gribDirOverrides = {}
   executionIdCounter = 200
   for (const exec of seedExecutions) {
@@ -636,6 +660,7 @@ export function mockBlobForOutput(
   output: RunOutputMetadata,
   runId?: string,
   taskId?: string,
+  attempt = 1,
 ): Blob {
   // Seeds may carry the pre-#904 mime.
   const { mime_type: mimeType, url_dataformat } =
@@ -645,7 +670,9 @@ export function mockBlobForOutput(
     const taskKey = `${run}~${taskId}`
     const key = taskKey in gribDirOverrides ? taskKey : run
     const dir =
-      key in gribDirOverrides ? gribDirOverrides[key] : `/data/output/${run}_1`
+      key in gribDirOverrides
+        ? gribDirOverrides[key]
+        : `/data/output/${run}_${attempt}`
     return new Blob([dir], { type: 'text/plain' })
   }
   switch (mimeType) {

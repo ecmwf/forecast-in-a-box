@@ -49,6 +49,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { H1, P } from '@/components/base/typography'
+import { LockedButton } from '@/components/common/LockedButton'
 import { cn } from '@/lib/utils'
 
 interface RunStatusHeaderProps {
@@ -75,6 +76,8 @@ interface RunStatusHeaderProps {
   plannedBlockCount?: number | null
   /** Shown after the run id, e.g. the attempt history. */
   idLineExtra?: ReactNode
+  /** Why Stop, Restart and Delete are off, e.g. an earlier attempt is on screen. */
+  lockedReason?: string
 }
 
 function formatElapsed(ms: number): string {
@@ -115,12 +118,23 @@ function useElapsedTime(createdAt: string | null, isTerminal: boolean) {
 function RestartDialog({
   onRestart,
   isRestartPending,
+  lockedReason,
 }: {
   onRestart: () => void
   isRestartPending: boolean
+  lockedReason?: string
 }) {
   const { t } = useTranslation('executions')
   const [open, setOpen] = useState(false)
+
+  if (lockedReason) {
+    return (
+      <LockedButton variant="outline" size="sm" reason={lockedReason}>
+        <RotateCcw className="mr-1.5 h-4 w-4" />
+        {t('actions.restart')}
+      </LockedButton>
+    )
+  }
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -158,12 +172,23 @@ function RestartDialog({
 function StopDialog({
   onStop,
   isStopPending,
+  lockedReason,
 }: {
   onStop: () => void
   isStopPending: boolean
+  lockedReason?: string
 }) {
   const { t } = useTranslation('executions')
   const [open, setOpen] = useState(false)
+
+  if (lockedReason) {
+    return (
+      <LockedButton variant="outline" size="sm" reason={lockedReason}>
+        <CircleStop className="mr-1.5 h-4 w-4" />
+        {t('actions.stop')}
+      </LockedButton>
+    )
+  }
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -218,6 +243,7 @@ export function RunStatusHeader({
   completedBlockCount,
   plannedBlockCount,
   idLineExtra,
+  lockedReason,
 }: RunStatusHeaderProps) {
   const { t } = useTranslation(['executions', 'journal'])
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -309,7 +335,11 @@ export function RunStatusHeader({
           )}
 
           {isStoppableStatus(status) && (
-            <StopDialog onStop={onStop} isStopPending={isStopPending} />
+            <StopDialog
+              onStop={onStop}
+              isStopPending={isStopPending}
+              lockedReason={lockedReason}
+            />
           )}
 
           {status === 'stopping' && (
@@ -323,6 +353,7 @@ export function RunStatusHeader({
             <RestartDialog
               onRestart={onRestart}
               isRestartPending={isRestartPending}
+              lockedReason={lockedReason}
             />
           )}
 
@@ -370,7 +401,7 @@ export function RunStatusHeader({
               {terminal && (
                 <DropdownMenuItem
                   variant="destructive"
-                  disabled={isDeletePending}
+                  disabled={isDeletePending || lockedReason !== undefined}
                   onClick={() => setDeleteOpen(true)}
                 >
                   <Trash2 className="mr-2 h-4 w-4" />

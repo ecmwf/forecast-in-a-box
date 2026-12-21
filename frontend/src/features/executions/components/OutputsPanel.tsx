@@ -15,6 +15,8 @@ import { OutputsView } from '@/features/executions/outputs/OutputsView'
 
 interface OutputsPanelProps {
   jobId: string
+  /** Attempt the outputs belong to. */
+  attempt: number
   status: JobStatus
   outputs: RunOutputs | null
   /** Reasons for outputs that are no longer retrievable. */
@@ -35,6 +37,7 @@ interface OutputsPanelProps {
 
 export function OutputsPanel({
   jobId,
+  attempt,
   status,
   outputs,
   lostTaskIds,
@@ -46,11 +49,12 @@ export function OutputsPanel({
   onViewLogs,
 }: OutputsPanelProps) {
   return (
-    // Remount per job so sniffed-mime and open-viewer state never leak across
-    // executions — task ids are only unique within a single job.
+    // Remount per attempt so sniffed-mime and open-viewer state never leak:
+    // task ids are only unique within one attempt of one job.
     <OutputsView
-      key={jobId}
+      key={`${jobId}:${attempt}`}
       jobId={jobId}
+      attempt={attempt}
       status={status}
       outputs={outputs}
       lostTaskIds={lostTaskIds}

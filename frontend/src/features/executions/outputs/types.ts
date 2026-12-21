@@ -27,6 +27,8 @@ export type LabelResolver = (t: ExecutionsT) => string
 export interface OutputItem {
   jobId: string
   taskId: string
+  /** Attempt that produced the output; absent reads the latest. */
+  attempt?: number
   /** Authoritative MIME from RunOutputMetadata. */
   mimeType: string
   /** Payload is a path the backend can zip. */

@@ -35,6 +35,8 @@ import { P } from '@/components/base/typography'
 interface OutputZipButtonProps {
   jobId: string
   taskId: string
+  /** Attempt that wrote the output; absent reads the latest. */
+  attempt?: number
   /** False while the run still writes. */
   ready: boolean
   /** Folder also holds other runs' files. */
@@ -46,13 +48,14 @@ interface OutputZipButtonProps {
 export function OutputZipButton({
   jobId,
   taskId,
+  attempt,
   ready,
   sharedFolder = false,
   compact = false,
 }: OutputZipButtonProps) {
   const { t } = useTranslation('executions')
   const signedIn = useAuthType() === 'authenticated'
-  const url = buildOutputZipUrl(jobId, taskId)
+  const url = buildOutputZipUrl(jobId, taskId, attempt)
 
   const download = () => {
     downloadUrl(url)

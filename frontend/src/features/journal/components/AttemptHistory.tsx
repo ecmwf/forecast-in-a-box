@@ -30,7 +30,7 @@ export function AttemptHistory({
 }) {
   const { t } = useTranslation('journal')
   const [open, setOpen] = useState(false)
-  const attempts = useRunAttempts(runId, attemptCount, open)
+  const { attempts } = useRunAttempts(runId, attemptCount, open)
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>

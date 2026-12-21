@@ -91,14 +91,29 @@ export async function getCompilationDetail(
   })
 }
 
+/** Query of one output; without `attemptCount` the backend reads the latest attempt. */
+function outputParams(
+  runId: string,
+  datasetId: string,
+  attemptCount?: number,
+): Record<string, string | number> {
+  const params: Record<string, string | number> = {
+    run_id: runId,
+    dataset_id: datasetId,
+  }
+  if (attemptCount != null) params.attempt_count = attemptCount
+  return params
+}
+
 export async function getJobResult(
   runId: string,
   datasetId: string,
+  attemptCount?: number,
 ): Promise<{ blob: Blob }> {
-  const url = buildUrl(API_ENDPOINTS.job.outputContent, {
-    run_id: runId,
-    dataset_id: datasetId,
-  })
+  const url = buildUrl(
+    API_ENDPOINTS.job.outputContent,
+    outputParams(runId, datasetId, attemptCount),
+  )
 
   const response = await fetch(url, {
     credentials: 'include',
@@ -128,11 +143,12 @@ export async function getJobResultHead(
   runId: string,
   datasetId: string,
   byteCount: number,
+  attemptCount?: number,
 ): Promise<Uint8Array> {
-  const url = buildUrl(API_ENDPOINTS.job.outputContent, {
-    run_id: runId,
-    dataset_id: datasetId,
-  })
+  const url = buildUrl(
+    API_ENDPOINTS.job.outputContent,
+    outputParams(runId, datasetId, attemptCount),
+  )
 
   const response = await fetch(url, {
     credentials: 'include',
@@ -152,21 +168,28 @@ export async function getJobResultHead(
 }
 
 /** Absolute zip URL of a fetchable output. */
-export function buildOutputZipUrl(runId: string, datasetId: string): string {
-  const url = buildUrl(API_ENDPOINTS.job.outputZipped, {
-    run_id: runId,
-    dataset_id: datasetId,
-  })
+export function buildOutputZipUrl(
+  runId: string,
+  datasetId: string,
+  attemptCount?: number,
+): string {
+  const url = buildUrl(
+    API_ENDPOINTS.job.outputZipped,
+    outputParams(runId, datasetId, attemptCount),
+  )
   return new URL(url, window.location.href).href
 }
 
 export async function downloadJobLogs(
   runId: string,
-  { signal }: { signal?: AbortSignal } = {},
+  {
+    signal,
+    attemptCount,
+  }: { signal?: AbortSignal; attemptCount?: number } = {},
 ): Promise<Blob> {
-  const url = buildUrl(API_ENDPOINTS.job.logs, {
-    run_id: runId,
-  })
+  const params: Record<string, string | number> = { run_id: runId }
+  if (attemptCount != null) params.attempt_count = attemptCount
+  const url = buildUrl(API_ENDPOINTS.job.logs, params)
 
   const response = await fetch(url, {
     credentials: 'include',

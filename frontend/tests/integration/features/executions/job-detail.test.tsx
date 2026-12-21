@@ -34,6 +34,7 @@ import {
 } from '@tanstack/react-router'
 import {
   getExecution,
+  injectMockAttempt,
   injectMockExecution,
   mixedAvailabilityExecution,
   opaqueMimeExecution,
@@ -41,6 +42,7 @@ import {
   resolvedConfigExecution,
   splitPlotExecution,
 } from '@tests/../mocks/data/job.data'
+import { resetLensState } from '@tests/../mocks/data/lens.data'
 import { worker } from '@tests/test-extend'
 import type { AuthContextValue } from '@/features/auth/AuthContext'
 import { API_ENDPOINTS } from '@/api/endpoints'
@@ -297,6 +299,235 @@ describe('RunDetailPage Integration', () => {
         .toBeVisible()
       info.mockRestore()
       error.mockRestore()
+    })
+  })
+
+  describe('attempts', () => {
+    const twoAttempts = () =>
+      injectMockExecution({
+        ...getExecution('job-completed-001')!,
+        attempt_count: 2,
+      })
+
+    it('shows an earlier attempt from the address and locks the actions', async () => {
+      twoAttempts()
+      const screen = await renderDetailPage('job-completed-001', '?attempt=1')
+      await expect
+        .element(screen.getByRole('button', { name: 'Viewing attempt 1 of 2' }))
+        .toBeVisible()
+      await expect
+        .element(screen.getByText('Failed', { exact: true }))
+        .toBeVisible()
+      await expect
+        .element(screen.getByRole('button', { name: 'Restart', exact: true }))
+        .toHaveAttribute('aria-disabled', 'true')
+      // The failed attempt's banner offers no restart either.
+      expect(
+        screen.getByRole('button', { name: 'Restart run' }).query(),
+      ).toBeNull()
+    })
+
+    it('switches between attempts and keeps the choice in the address', async () => {
+      twoAttempts()
+      const screen = await renderDetailPage('job-completed-001')
+      await expect
+        .element(screen.getByText('Completed', { exact: true }))
+        .toBeVisible()
+
+      await screen.getByRole('button', { name: 'Show attempt 1' }).click()
+      await expect
+        .element(screen.getByText('Failed', { exact: true }))
+        .toBeVisible()
+      expect(screen.router.state.location.search).toMatchObject({ attempt: 1 })
+
+      await screen.getByRole('button', { name: 'Back to latest' }).click()
+      await expect
+        .element(screen.getByText('Completed', { exact: true }))
+        .toBeVisible()
+      expect(screen.router.state.location.search).not.toHaveProperty('attempt')
+      await expect
+        .element(screen.getByRole('button', { name: 'Restart', exact: true }))
+        .toBeEnabled()
+    })
+
+    it('reads the outputs of the attempt on screen', async () => {
+      twoAttempts()
+      const asked: Array<string | null> = []
+      const record = ({ request }: { request: Request }) => {
+        const url = new URL(request.url)
+        if (url.pathname.endsWith('/outputContent')) {
+          asked.push(url.searchParams.get('attempt_count'))
+        }
+      }
+      worker.events.on('request:start', record)
+      try {
+        const screen = await renderDetailPage('job-completed-001', '?attempt=1')
+        await expect
+          .element(
+            screen.getByRole('button', { name: 'Viewing attempt 1 of 2' }),
+          )
+          .toBeVisible()
+        await expect.poll(() => asked.length).toBeGreaterThan(0)
+        expect(new Set(asked)).toEqual(new Set(['1']))
+      } finally {
+        worker.events.removeListener('request:start', record)
+      }
+    })
+    /** Requests to `path`, as the attempt each one named. */
+    function recordAttempts(path: string) {
+      const asked: Array<string | null> = []
+      const record = ({ request }: { request: Request }) => {
+        const url = new URL(request.url)
+        if (!url.pathname.endsWith(path)) return
+        if (request.method === 'GET') {
+          asked.push(url.searchParams.get('attempt_count'))
+        } else {
+          void request
+            .clone()
+            .json()
+            .then((body: { attempt_count: number }) =>
+              asked.push(String(body.attempt_count)),
+            )
+        }
+      }
+      worker.events.on('request:start', record)
+      return {
+        asked,
+        stop: () => worker.events.removeListener('request:start', record),
+      }
+    }
+
+    it('cannot stop the latest attempt from an earlier one that still runs', async () => {
+      const run = getExecution('job-running-002')!
+      injectMockExecution({ ...run, attempt_count: 2 })
+      injectMockAttempt({ ...run, attempt_count: 1 })
+      const stops = recordAttempts('/run/stop')
+      try {
+        const screen = await renderDetailPage('job-running-002', '?attempt=1')
+        const stop = screen.getByRole('button', { name: 'Stop', exact: true })
+        await expect.element(stop).toHaveAttribute('aria-disabled', 'true')
+        ;(stop.element() as HTMLElement).click()
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        expect(screen.getByRole('alertdialog').query()).toBeNull()
+        expect(stops.asked).toEqual([])
+      } finally {
+        stops.stop()
+      }
+    })
+
+    it('drops a started map server from the row when the attempt changes', async () => {
+      resetLensState()
+      twoAttempts()
+      const screen = await renderDetailPage('job-completed-001')
+      await expect
+        .element(screen.getByText('job-completed-001_2'))
+        .toBeVisible()
+      await screen.getByRole('button', { name: /start wms server/i }).click()
+      await expect
+        .element(screen.getByRole('button', { name: /stop wms server/i }))
+        .toBeVisible()
+
+      await screen.getByRole('button', { name: 'Show attempt 1' }).click()
+      await expect
+        .element(screen.getByText('job-completed-001_1'))
+        .toBeVisible()
+      await expect
+        .element(screen.getByRole('button', { name: /start wms server/i }))
+        .toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /stop wms server/i }).query(),
+      ).toBeNull()
+      // The map reads the latest attempt, so its link is off here.
+      await expect
+        .element(screen.getByRole('button', { name: 'Visualise' }))
+        .toHaveAttribute('aria-disabled', 'true')
+      resetLensState()
+    })
+
+    it('keeps a log request with the attempt it was made on', async () => {
+      twoAttempts()
+      const logs = recordAttempts('/run/logs')
+      try {
+        const screen = await renderDetailPage('job-completed-001', '?attempt=1')
+        await screen.getByRole('button', { name: 'Show in logs' }).click()
+        await expect.poll(() => logs.asked).toEqual(['1'])
+
+        await screen.getByRole('tab', { name: 'Outputs' }).click()
+        await screen.getByRole('button', { name: 'Back to latest' }).click()
+        await expect
+          .element(screen.getByText('Completed', { exact: true }))
+          .toBeVisible()
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        expect(logs.asked).toEqual(['1'])
+
+        // Coming back does not replay the request either.
+        await screen.getByRole('button', { name: 'Show attempt 1' }).click()
+        await expect
+          .element(screen.getByText('Failed', { exact: true }))
+          .toBeVisible()
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        expect(logs.asked).toEqual(['1'])
+      } finally {
+        logs.stop()
+      }
+    })
+
+    it('does not ask for the latest attempt a second time', async () => {
+      const run = getExecution('job-running-002')!
+      injectMockExecution({ ...run, attempt_count: 2 })
+      const status = recordAttempts('/run/get')
+      try {
+        const screen = await renderDetailPage('job-running-002')
+        await expect
+          .element(screen.getByRole('button', { name: 'Show attempt 1' }))
+          .toBeVisible()
+        expect(status.asked).not.toContain('2')
+      } finally {
+        status.stop()
+      }
+    })
+
+    const failAttemptOne = (status: number) =>
+      worker.use(
+        http.get(API_ENDPOINTS.job.get, ({ request }) => {
+          const attempt = new URL(request.url).searchParams.get('attempt_count')
+          if (attempt !== '1') return undefined
+          return HttpResponse.json({ detail: 'mock' }, { status })
+        }),
+      )
+
+    it('falls back to the latest attempt when the earlier one is gone (404)', async () => {
+      twoAttempts()
+      failAttemptOne(404)
+      const screen = await renderDetailPage('job-completed-001', '?attempt=1')
+      await expect
+        .element(screen.getByText('Completed', { exact: true }))
+        .toBeVisible()
+      expect(screen.router.state.location.search).not.toHaveProperty('attempt')
+    })
+
+    it('keeps the selected attempt and offers a retry on another failure (503)', async () => {
+      twoAttempts()
+      failAttemptOne(503)
+      const screen = await renderDetailPage('job-completed-001', '?attempt=1')
+      await expect
+        .element(screen.getByText(/Attempt 1 could not be loaded/), {
+          timeout: 15_000,
+        })
+        .toBeVisible()
+      expect(screen.router.state.location.search).toMatchObject({ attempt: 1 })
+      await expect
+        .element(screen.getByRole('button', { name: 'Retry' }))
+        .toBeVisible()
+    })
+
+    it('says that compilation is kept per run on an earlier attempt', async () => {
+      twoAttempts()
+      const screen = await renderDetailPage('job-completed-001', '?attempt=1')
+      await screen.getByRole('tab', { name: 'Compilation' }).click()
+      await expect
+        .element(screen.getByText(/Compilation is stored once per run/))
+        .toBeVisible()
     })
   })
 
@@ -1246,7 +1477,7 @@ describe('RunDetailPage Integration', () => {
       const screen = await openLogs('job-submitted-004')
 
       await expect
-        .element(screen.getByText(/no longer on this server/))
+        .element(screen.getByText(/log files are not on this server/))
         .toBeVisible()
       await expect
         .element(screen.getByLabelText('Log file'))

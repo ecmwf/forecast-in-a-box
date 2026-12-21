@@ -102,7 +102,12 @@ export default function ImageViewer({
         : (adapter.mimeTypes[0] ?? 'image/png')
 
   // Shared cache — the grid thumbnail for this same output reuses this blob.
-  const { data, error } = useJobResultBlob(item.jobId, item.taskId)
+  const { data, error } = useJobResultBlob(
+    item.jobId,
+    item.taskId,
+    true,
+    item.attempt,
+  )
   const blob = data?.blob
 
   // Swap images only once the next one is decoded.

@@ -17,7 +17,8 @@ import reactHooks from 'eslint-plugin-react-hooks'
 export default [
   { ignores: ['dist', '*.config.js', 'public', 'development_guidelines'] },
   ...pluginQuery.configs['flat/recommended'],
-  ...tanstackConfig,
+  // Preset 0.5 marks `@/` imports internal; dropping that setting keeps our import order.
+  ...tanstackConfig.map(({ settings: _settings, ...config }) => config),
   {
     rules: {
       'no-restricted-imports': ['error', { patterns: ['@radix-ui/*'] }],

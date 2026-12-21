@@ -19,6 +19,7 @@ import {
   deleteExecution,
   getAllExecutions,
   getCompilationDetailFixture,
+  getEarlierAttempt,
   getExecution,
   mockBlobForOutput,
   restartExecution,
@@ -168,12 +169,17 @@ export const jobHandlers = [
     }
 
     const exec = getExecution(executionId)
+    const attempt = Number(url.searchParams.get('attempt_count') ?? 0)
 
-    if (!exec) {
+    if (!exec || attempt > exec.attempt_count) {
       return HttpResponse.json(
         { detail: 'Execution not found' },
         { status: 404 },
       )
+    }
+
+    if (attempt > 0 && attempt < exec.attempt_count) {
+      return HttpResponse.json(toWireDetail(getEarlierAttempt(exec, attempt)))
     }
 
     return HttpResponse.json(toWireDetail(exec))
@@ -242,7 +248,13 @@ export const jobHandlers = [
       )
     }
 
-    const exec = getExecution(executionId)
+    const latest = getExecution(executionId)
+    const attempt = Number(url.searchParams.get('attempt_count') ?? 0)
+    // An earlier attempt answers with its own outputs.
+    const exec =
+      latest && attempt > 0 && attempt < latest.attempt_count
+        ? getEarlierAttempt(latest, attempt)
+        : latest
 
     if (!exec) {
       return HttpResponse.json(
@@ -279,7 +291,12 @@ export const jobHandlers = [
       )
     }
 
-    const blob = mockBlobForOutput(stored, executionId, datasetId)
+    const blob = mockBlobForOutput(
+      stored,
+      executionId,
+      datasetId,
+      exec.attempt_count,
+    )
     return new HttpResponse(blob, {
       headers: {
         'Content-Type': stored.mime_type.split(';')[0].trim(),
@@ -301,7 +318,13 @@ export const jobHandlers = [
       )
     }
 
-    const exec = getExecution(executionId)
+    const latest = getExecution(executionId)
+    const attempt = Number(url.searchParams.get('attempt_count') ?? 0)
+    // An earlier attempt answers with the archive of its own record.
+    const exec =
+      latest && attempt > 0 && attempt < latest.attempt_count
+        ? getEarlierAttempt(latest, attempt)
+        : latest
 
     if (!exec) {
       return HttpResponse.json(

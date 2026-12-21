@@ -37,6 +37,7 @@ export function PdfThumbnail({ item }: ThumbnailProps) {
     item.jobId,
     item.taskId,
     shouldRender && item.isAvailable,
+    item.attempt,
   )
   const blob = data?.blob
 

@@ -40,9 +40,12 @@ const log = createLogger('RunErrorBanner')
 interface RunErrorBannerProps {
   error: string
   jobId: string
+  /** Attempt that failed. */
+  attempt: number
   /** Opens the Logs tab at the failure. */
   onShowInLogs: () => void
-  onRestart: () => void
+  /** Absent for an earlier attempt, which cannot be restarted. */
+  onRestart?: () => void
   onEditConfig: () => void
   canEditConfig: boolean
 }
@@ -54,6 +57,7 @@ const COLLAPSE_CHARS = 600
 export function RunErrorBanner({
   error,
   jobId,
+  attempt,
   onShowInLogs,
   onRestart,
   onEditConfig,
@@ -79,7 +83,7 @@ export function RunErrorBanner({
 
   const handleDownloadLogs = async () => {
     try {
-      const blob = await downloadJobLogs(jobId)
+      const blob = await downloadJobLogs(jobId, { attemptCount: attempt })
       downloadBlob(blob, `job-${jobId}-logs.zip`)
     } catch (err) {
       log.error('Failed to download logs', { jobId, error: err })
@@ -145,10 +149,12 @@ export function RunErrorBanner({
             <Download className="mr-1.5 h-4 w-4" />
             {t('actions.downloadLogs')}
           </Button>
-          <Button variant="outline" size="sm" onClick={onRestart}>
-            <RotateCcw className="mr-1.5 h-4 w-4" />
-            {t('actions.restartJob')}
-          </Button>
+          {onRestart && (
+            <Button variant="outline" size="sm" onClick={onRestart}>
+              <RotateCcw className="mr-1.5 h-4 w-4" />
+              {t('actions.restartJob')}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

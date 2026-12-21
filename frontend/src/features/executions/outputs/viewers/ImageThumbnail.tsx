@@ -33,6 +33,7 @@ export function ImageThumbnail({ item, adapter }: ThumbnailProps) {
     item.jobId,
     item.taskId,
     inView && item.isAvailable,
+    item.attempt,
   )
   const blob = data?.blob
 

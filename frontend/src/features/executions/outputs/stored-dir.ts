@@ -54,11 +54,26 @@ export function isSinkComplete(
   return progress.written === progress.total || isTerminalStatus(status)
 }
 
-export function storedDirQueryOptions(jobId: string, taskId: string) {
+export function storedDirQueryOptions(
+  jobId: string,
+  taskId: string,
+  attempt?: number,
+) {
   return queryOptions({
-    queryKey: ['job-result', 'stored-dir', jobId, taskId] as const,
+    queryKey: [
+      'job-result',
+      'stored-dir',
+      jobId,
+      taskId,
+      attempt ?? 'latest',
+    ] as const,
     queryFn: async () => {
-      const head = await getJobResultHead(jobId, taskId, DIR_PAYLOAD_BYTES)
+      const head = await getJobResultHead(
+        jobId,
+        taskId,
+        DIR_PAYLOAD_BYTES,
+        attempt,
+      )
       return new TextDecoder().decode(head).trim()
     },
     staleTime: Infinity,
@@ -70,6 +85,10 @@ export function useStoredDirPath(
   jobId: string,
   taskId: string,
   enabled: boolean,
+  attempt?: number,
 ) {
-  return useQuery({ ...storedDirQueryOptions(jobId, taskId), enabled })
+  return useQuery({
+    ...storedDirQueryOptions(jobId, taskId, attempt),
+    enabled,
+  })
 }

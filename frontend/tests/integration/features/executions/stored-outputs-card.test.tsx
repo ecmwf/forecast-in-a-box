@@ -89,7 +89,10 @@ async function renderCard(
   outputs: RunOutputs | null,
   runName?: string,
   status: JobStatus = 'completed',
-  { inRunPage = false }: { inRunPage?: boolean } = {},
+  {
+    inRunPage = false,
+    earlierAttempt = false,
+  }: { inRunPage?: boolean; earlierAttempt?: boolean } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -111,6 +114,7 @@ async function renderCard(
           jobId="job-completed-001"
           status={status}
           attempt={1}
+          earlierAttempt={earlierAttempt}
           outputs={current}
           runName={runName}
         />
@@ -565,6 +569,26 @@ describe('StoredOutputsCard compare', () => {
 
   beforeEach(seedMoreSinks)
 
+  it('keeps the map links off for an earlier attempt, with the reason', async () => {
+    const { screen, router } = await renderCard(
+      twoSinks,
+      undefined,
+      'completed',
+      { earlierAttempt: true },
+    )
+    await expect
+      .element(
+        screen.getByText(
+          'The map reads the latest attempt only. Go back to the latest attempt to compare.',
+        ),
+      )
+      .toBeVisible()
+    await expect.element(compareButton(screen)).toBeDisabled()
+    const visualise = screen.getByRole('button', { name: 'Visualise' }).first()
+    await expect.element(visualise).toHaveAttribute('aria-disabled', 'true')
+    ;(visualise.element() as HTMLElement).click()
+    expect(router.state.location.pathname).toBe('/')
+  })
   it('offers no comparison for a single GRIB output', async () => {
     const { screen } = await renderCard(outputsWithMarkers)
     await expect.element(screen.getByText('job-completed-001_1')).toBeVisible()
