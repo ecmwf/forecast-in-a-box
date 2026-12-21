@@ -19,6 +19,8 @@ import { RunDetailPage } from '@/features/executions/components/RunDetailPage'
  * - `groupBy` controls how the Outputs grid is sectioned; `dim:<key>` groups
  *   by a coordinate or setting. Missing = flat. */
 const searchSchema = z.object({
+  /** Attempt on screen; absent shows the latest. */
+  attempt: z.coerce.number().int().min(1).optional().catch(undefined),
   mimes: z.string().optional(),
   dims: z.string().optional(),
   groupBy: z

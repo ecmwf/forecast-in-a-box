@@ -182,11 +182,14 @@ export function buildOutputZipUrl(
 
 export async function downloadJobLogs(
   runId: string,
-  { signal }: { signal?: AbortSignal } = {},
+  {
+    signal,
+    attemptCount,
+  }: { signal?: AbortSignal; attemptCount?: number } = {},
 ): Promise<Blob> {
-  const url = buildUrl(API_ENDPOINTS.job.logs, {
-    run_id: runId,
-  })
+  const params: Record<string, string | number> = { run_id: runId }
+  if (attemptCount != null) params.attempt_count = attemptCount
+  const url = buildUrl(API_ENDPOINTS.job.logs, params)
 
   const response = await fetch(url, {
     credentials: 'include',

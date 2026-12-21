@@ -31,7 +31,7 @@ import {
   Share2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { RunCanvas } from './RunCanvas'
 import { CompilationForceGraph } from './CompilationForceGraph'
 import { CompilationPanel } from './CompilationPanel'
@@ -58,6 +58,7 @@ import { ApiClientError } from '@/api/client'
 import { useBlockCatalogue, useFableRetrieve } from '@/api/hooks/useFable'
 import {
   useDeleteJob,
+  useJobAttempt,
   useJobStatus,
   useRestartJob,
   useStopJob,
@@ -117,13 +118,13 @@ function SplitOrStack({
 }
 
 export function RunDetailPage() {
-  const { t } = useTranslation('executions')
+  const { t } = useTranslation(['executions', 'common'])
   const { jobId } = useParams({ from: '/_authenticated/execute/$jobId' })
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('outputs')
-  // The page outlives a switch to another run; the request names its run.
+  // The page outlives a switch of run or attempt; the request names both.
   const [logFocus, setLogFocus] = useState<
-    (LogFocus & { jobId: string }) | null
+    (LogFocus & { jobId: string; attempt: number }) | null
   >(null)
   const tabsRef = useRef<HTMLDivElement>(null)
   const [metadataOpen, setMetadataOpen] = useState(false)
@@ -137,7 +138,44 @@ export function RunDetailPage() {
   const deleteMutation = useDeleteJob()
   const stopMutation = useStopJob()
 
-  const jobData = statusQuery.data
+  const { attempt: attemptParam } = useSearch({
+    from: '/_authenticated/execute/$jobId',
+  })
+  const latest = statusQuery.data
+  // An earlier attempt on screen; the latest stays the polled query.
+  const pastAttempt =
+    latest && attemptParam !== undefined && attemptParam < latest.attempt_count
+      ? attemptParam
+      : null
+  const pastQuery = useJobAttempt(jobId, pastAttempt)
+  const jobData = pastAttempt === null ? latest : pastQuery.data
+
+  const selectAttempt = (attempt: number) => {
+    void navigate({
+      to: '/execute/$jobId',
+      params: { jobId },
+      search: (prev) => ({
+        ...prev,
+        attempt: attempt === latest?.attempt_count ? undefined : attempt,
+      }),
+    })
+  }
+
+  // Only a 404 means the attempt is gone: say so and show the latest.
+  const pastError = pastAttempt !== null ? pastQuery.error : null
+  const pastGone =
+    pastError instanceof ApiClientError && pastError.status === 404
+  useEffect(() => {
+    if (pastAttempt === null || !pastGone) return
+    log.warn('Attempt no longer available', { jobId, pastAttempt })
+    showToast.error(t('attempts.unavailable', { number: pastAttempt }))
+    void navigate({
+      to: '/execute/$jobId',
+      params: { jobId },
+      search: (prev) => ({ ...prev, attempt: undefined }),
+      replace: true,
+    })
+  }, [pastAttempt, pastGone, jobId, navigate, t])
   const { data: fableData } = useFableRetrieve(jobData?.blueprint_id)
   // Builder as run; name and metadata from latest.
   const { data: runBlueprint } = useFableRetrieve(
@@ -187,9 +225,20 @@ export function RunDetailPage() {
     window.scrollTo(0, 0)
   }, [jobId])
 
+  // A log request ends with the visit to its attempt.
+  if (
+    logFocus &&
+    jobData &&
+    (logFocus.jobId !== jobId || logFocus.attempt !== jobData.attempt_count)
+  ) {
+    setLogFocus(null)
+  }
+
+  // Stop, Restart and Delete act on the latest attempt only.
   const handleRestart = () => {
+    if (pastAttempt !== null) return
     restartMutation.mutate(
-      { runId: jobId, attemptCount: jobData!.attempt_count },
+      { runId: jobId, attemptCount: latest!.attempt_count },
       {
         onSuccess: () => {
           useActivityStore.getState().addTask({
@@ -199,7 +248,7 @@ export function RunDetailPage() {
               fableData?.display_name ??
               t('activity.jobFallbackLabel', { id: jobId.slice(0, 8) }),
             description: t('activity.restarting', {
-              attempt: jobData!.attempt_count + 1,
+              attempt: latest!.attempt_count + 1,
             }),
             status: 'active',
             startedAt: Date.now(),
@@ -216,12 +265,14 @@ export function RunDetailPage() {
   }
 
   const handleStop = () => {
-    stopMutation.mutate({ runId: jobId, attemptCount: jobData!.attempt_count })
+    if (pastAttempt !== null) return
+    stopMutation.mutate({ runId: jobId, attemptCount: latest!.attempt_count })
   }
 
   const handleDelete = () => {
+    if (pastAttempt !== null) return
     deleteMutation.mutate(
-      { runId: jobId, attemptCount: jobData!.attempt_count },
+      { runId: jobId, attemptCount: latest!.attempt_count },
       {
         onSuccess: () => {
           showToast.success(t('actions.deleteJob'))
@@ -237,7 +288,13 @@ export function RunDetailPage() {
 
   // The logs tab takes a fresh snapshot for it.
   const handleShowInLogs = (message: string) => {
-    setLogFocus({ jobId, message, at: Date.now() })
+    if (!jobData) return
+    setLogFocus({
+      jobId,
+      attempt: jobData.attempt_count,
+      message,
+      at: Date.now(),
+    })
     setActiveTab('logs')
     const tabs = tabsRef.current
     if (tabs && tabs.getBoundingClientRect().top > window.innerHeight / 2) {
@@ -253,7 +310,7 @@ export function RunDetailPage() {
     })
   }
 
-  if (statusQuery.isLoading) {
+  if (statusQuery.isLoading || (pastAttempt !== null && pastQuery.isLoading)) {
     // min-h-screen (not the loaded state's smaller min) so the spinner area
     // fills the viewport and the navy footer stays below the fold during the
     // submit → detail-page transition.
@@ -293,9 +350,40 @@ export function RunDetailPage() {
     )
   }
 
-  if (!jobData) return null
+  // Any other failure keeps the selected attempt and offers a retry.
+  if (pastAttempt !== null && pastError && !pastGone && !pastQuery.data) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 px-4 py-8 text-center">
+        <P className="text-muted-foreground">
+          {t('attempts.loadFailed', { number: pastAttempt })}{' '}
+          {pastError.message}
+        </P>
+        <div className="flex justify-center gap-2">
+          <Button variant="outline" onClick={() => void pastQuery.refetch()}>
+            {t('common:retry')}
+          </Button>
+          {latest && (
+            <Button
+              variant="outline"
+              onClick={() => selectAttempt(latest.attempt_count)}
+            >
+              {t('attempts.backToLatest')}
+            </Button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  if (!jobData || !latest) return null
 
   const jobName = fableData?.display_name ?? t('detail.untitledJob')
+  // The backend keeps one compilation per run, not per attempt.
+  const runLevelNote = pastAttempt !== null && (
+    <P className="mb-2 text-sm text-muted-foreground">
+      {t('attempts.runLevelNote', { number: pastAttempt })}
+    </P>
+  )
   const canEditConfig = !!jobData.blueprint_id
 
   return (
@@ -328,8 +416,13 @@ export function RunDetailPage() {
         idLineExtra={
           <RunAttemptTimeline
             jobId={jobId}
-            attemptCount={jobData.attempt_count}
+            latest={latest}
+            viewed={jobData.attempt_count}
+            onSelect={selectAttempt}
           />
+        }
+        lockedReason={
+          pastAttempt !== null ? t('attempts.lockedActions') : undefined
         }
       />
 
@@ -341,8 +434,9 @@ export function RunDetailPage() {
         <RunErrorBanner
           error={jobData.error}
           jobId={jobId}
+          attempt={jobData.attempt_count}
           onShowInLogs={() => handleShowInLogs(jobData.error ?? '')}
-          onRestart={handleRestart}
+          onRestart={pastAttempt === null ? handleRestart : undefined}
           onEditConfig={handleEditConfig}
           canEditConfig={canEditConfig}
         />
@@ -437,10 +531,11 @@ export function RunDetailPage() {
                     'space-y-4 min-[1280px]:pr-2',
                   )}
                 >
-                  {/* Keyed: picked sides and started lenses belong to one run. */}
+                  {/* Keyed: picked sides and started lenses belong to one attempt. */}
                   <StoredOutputsCard
-                    key={jobId}
+                    key={`${jobId}:${jobData.attempt_count}`}
                     jobId={jobId}
+                    earlierAttempt={pastAttempt !== null}
                     status={jobData.status}
                     attempt={jobData.attempt_count}
                     outputs={jobData.outputs}
@@ -470,15 +565,17 @@ export function RunDetailPage() {
                   className={WIDE_TAB_CONTENT}
                 >
                   <LogsPanel
-                    key={jobId}
+                    key={`${jobId}:${jobData.attempt_count}`}
                     jobId={jobId}
+                    attempt={jobData.attempt_count}
                     status={jobData.status}
                     createdAt={jobData.created_at}
                     updatedAt={jobData.updated_at}
-                    focus={logFocus?.jobId === jobId ? logFocus : null}
+                    focus={logFocus}
                   />
                 </TabsContent>
                 <TabsContent value="compilation" className={WIDE_TAB_CONTENT}>
+                  {runLevelNote}
                   <CompilationPanel
                     jobId={jobId}
                     status={jobData.status}
@@ -488,6 +585,7 @@ export function RunDetailPage() {
                   />
                 </TabsContent>
                 <TabsContent value="graph" className={WIDE_TAB_CONTENT}>
+                  {runLevelNote}
                   <CompilationForceGraph
                     jobId={jobId}
                     status={jobData.status}

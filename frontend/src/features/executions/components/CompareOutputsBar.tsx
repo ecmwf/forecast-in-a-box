@@ -224,8 +224,60 @@ function SidePicker({
   )
 }
 
+/** The line under the title: why the pair can or cannot be compared. */
+function CompareStatus({
+  state,
+  earlierAttempt,
+  wmsUnavailable,
+}: {
+  state: ComparePairState
+  earlierAttempt: boolean
+  wmsUnavailable: boolean
+}) {
+  const { t } = useTranslation('executions')
+  if (earlierAttempt) {
+    return (
+      <P className="text-sm text-muted-foreground">
+        {t('storedOutputs.compare.earlierAttempt')}
+      </P>
+    )
+  }
+  if (wmsUnavailable) {
+    return (
+      <P className="truncate text-sm text-muted-foreground">
+        {t('storedOutputs.compare.noServer')}
+      </P>
+    )
+  }
+  if (state !== 'sharedFolder') {
+    return (
+      <P className="truncate text-sm text-muted-foreground">
+        {t(STATUS_KEY[state])}
+      </P>
+    )
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <div className="flex w-fit max-w-full items-center gap-1.5 text-sm text-muted-foreground" />
+        }
+      >
+        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span className="truncate">{t(STATUS_KEY.sharedFolder)}</span>
+      </TooltipTrigger>
+      <TooltipContent>
+        <P className="max-w-xs text-sm text-inherit">
+          {t('storedOutputs.compare.sharedFolderHint')}
+        </P>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function CompareOutputsBar({
   jobId,
+  earlierAttempt = false,
   runName,
   a,
   b,
@@ -234,6 +286,8 @@ export function CompareOutputsBar({
   onPick,
 }: {
   jobId: string
+  /** Not the latest attempt: the map reads the latest, so Compare is off. */
+  earlierAttempt?: boolean
   runName?: string
   a: ComparableOutput
   b: ComparableOutput
@@ -249,7 +303,7 @@ export function CompareOutputsBar({
   // false only when the backend reports SkinnyWMS as not installed.
   const wmsUnavailable = useSkinnyWmsAvailable() === false
   // A blocked pair stays grey even when both outputs are written.
-  const usable = pairUsable(state) && !wmsUnavailable
+  const usable = pairUsable(state) && !wmsUnavailable && !earlierAttempt
 
   // The graph shows the sides while the row is in use.
   const [hovered, setHovered] = useState(false)
@@ -316,29 +370,11 @@ export function CompareOutputsBar({
         <P className="text-sm font-medium">
           {t('storedOutputs.compare.title')}
         </P>
-        {state === 'sharedFolder' && !wmsUnavailable ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <div className="flex w-fit max-w-full items-center gap-1.5 text-sm text-muted-foreground" />
-              }
-            >
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span className="truncate">{t(STATUS_KEY.sharedFolder)}</span>
-            </TooltipTrigger>
-            <TooltipContent>
-              <P className="max-w-xs text-sm text-inherit">
-                {t('storedOutputs.compare.sharedFolderHint')}
-              </P>
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          <P className="truncate text-sm text-muted-foreground">
-            {wmsUnavailable
-              ? t('storedOutputs.compare.noServer')
-              : t(STATUS_KEY[state])}
-          </P>
-        )}
+        <CompareStatus
+          state={state}
+          earlierAttempt={earlierAttempt}
+          wmsUnavailable={wmsUnavailable}
+        />
       </div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         {side('a')}
@@ -358,7 +394,7 @@ export function CompareOutputsBar({
           <TooltipContent>{t('storedOutputs.compare.swap')}</TooltipContent>
         </Tooltip>
         {side('b')}
-        {state === 'ready' && !wmsUnavailable ? (
+        {state === 'ready' && !wmsUnavailable && !earlierAttempt ? (
           // A link, so the map can open in a new tab.
           <Button
             size="sm"

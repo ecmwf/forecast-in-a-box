@@ -106,7 +106,7 @@ export interface PreviousSnapshot {
 }
 
 /** A run's logs as one snapshot, fetched only on `load`; the worker lives as long as the caller. */
-export function useLogSnapshot(runId: string) {
+export function useLogSnapshot(runId: string, attempt?: number) {
   const clientRef = useRef<LogWorkerClient | null>(null)
   const [snapshot, setSnapshot] = useState<LogSnapshot | null>(null)
   const [previous, setPrevious] = useState<PreviousSnapshot | null>(null)
@@ -148,6 +148,7 @@ export function useLogSnapshot(runId: string) {
       try {
         const blob = await downloadJobLogs(runId, {
           signal: lifeRef.current?.signal,
+          attemptCount: attempt,
         })
         const fetchedAt = Date.now()
         const summary = await call({
@@ -178,7 +179,7 @@ export function useLogSnapshot(runId: string) {
     const next = queueRef.current.then(run, run)
     queueRef.current = next
     return next
-  }, [runId, call])
+  }, [runId, attempt, call])
 
   return { snapshot, previous, isLoading, error, load, call }
 }

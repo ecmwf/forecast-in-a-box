@@ -104,6 +104,8 @@ export interface LogFocus {
 
 interface LogsPanelProps {
   jobId: string
+  /** Attempt whose logs are read. */
+  attempt: number
   status: JobStatus
   /** Bounds of the "During run" filter. */
   createdAt: string
@@ -142,13 +144,14 @@ interface Pane {
 
 export function LogsPanel({
   jobId,
+  attempt,
   status,
   createdAt,
   updatedAt,
   focus,
 }: LogsPanelProps) {
   const { t } = useTranslation('executions')
-  const logs = useLogSnapshot(jobId)
+  const logs = useLogSnapshot(jobId, attempt)
   const { snapshot, previous, call, load: loadSnapshot } = logs
   const [selected, setSelected] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelFilter>(ALL_LEVELS)
@@ -301,6 +304,7 @@ export function LogsPanel({
     return (
       <LogsLanding
         jobId={jobId}
+        attempt={attempt}
         isLoading={logs.isLoading}
         error={logs.error}
         onView={() => void loadSnapshot()}
@@ -829,11 +833,13 @@ function SnapshotStrip({
 /** Before any log is fetched: view here, or download. */
 function LogsLanding({
   jobId,
+  attempt,
   isLoading,
   error,
   onView,
 }: {
   jobId: string
+  attempt: number
   isLoading: boolean
   error: Error | null
   onView: () => void
@@ -842,7 +848,7 @@ function LogsLanding({
   const [downloading, setDownloading] = useState(false)
   const download = () => {
     setDownloading(true)
-    downloadJobLogs(jobId)
+    downloadJobLogs(jobId, { attemptCount: attempt })
       .then((blob) => downloadBlob(blob, `logs-${jobId}.zip`))
       .catch(() => showToast.error(t('logs.downloadFailed')))
       .finally(() => setDownloading(false))

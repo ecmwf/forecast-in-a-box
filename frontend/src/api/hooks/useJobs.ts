@@ -12,7 +12,12 @@
  * Job API Hooks
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import i18n from 'i18next'
 import type { FableBuilderV1 } from '@/api/types/fable.types'
 import type {
@@ -64,6 +69,29 @@ export function useJobStatus(jobId: string | undefined) {
     // Busy while the gateway stops a run; the next poll catches up.
     meta: { expectedErrorStatuses: [503] },
     structuralSharing: shareRunDetail,
+  })
+}
+
+/** One attempt of a run: polled while active; a 404 (deleted attempt) is final. */
+export function jobAttemptQueryOptions(jobId: string, attempt: number) {
+  return queryOptions({
+    queryKey: [...jobKeys.status(jobId), 'attempt', attempt] as const,
+    queryFn: () => getJobStatus(jobId, attempt),
+    staleTime: 30_000,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status && !isTerminalStatus(status) ? 3000 : false
+    },
+    retry: (count, error) =>
+      !(error instanceof ApiClientError && error.status === 404) && count < 2,
+  })
+}
+
+/** One earlier attempt of a run; `null` fetches nothing. */
+export function useJobAttempt(jobId: string, attempt: number | null) {
+  return useQuery({
+    ...jobAttemptQueryOptions(jobId, attempt ?? 0),
+    enabled: attempt !== null,
   })
 }
 

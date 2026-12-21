@@ -68,6 +68,7 @@ import {
 } from '@/features/executions/outputs/stored-dir'
 import { isGribDirOutput } from '@/features/executions/outputs/grib'
 import { OutputZipButton } from '@/features/executions/outputs/OutputZipButton'
+import { LockedButton } from '@/components/common/LockedButton'
 import { SkinnyWmsIssueNote } from '@/features/executions/outputs/SkinnyWmsIssueNote'
 import { useExecutionHoverStore } from '@/features/executions/stores/executionHoverStore'
 import { SLOT_B_OFF, entryRef } from '@/features/visualise/entry-ref'
@@ -103,6 +104,8 @@ interface StoredOutputsCardProps {
   /** Run status and attempt: lens actions wait until a sink is complete. */
   status: JobStatus
   attempt: number
+  /** Not the latest attempt: the map reads the latest, so map links are off. */
+  earlierAttempt?: boolean
   outputs: RunOutputs | null
   /** Reasons for outputs that are no longer retrievable. */
   lostTaskIds?: LostTaskIds
@@ -135,6 +138,7 @@ export function StoredOutputsCard({
   jobId,
   status,
   attempt,
+  earlierAttempt = false,
   outputs,
   lostTaskIds = {},
   fable,
@@ -254,6 +258,7 @@ export function StoredOutputsCard({
             key={row.blockId}
             jobId={jobId}
             attempt={attempt}
+            earlierAttempt={earlierAttempt}
             row={row}
             complete={isSinkComplete(
               { written: row.written, total: row.count },
@@ -277,6 +282,7 @@ export function StoredOutputsCard({
       {pair && (
         <CompareOutputsBar
           jobId={jobId}
+          earlierAttempt={earlierAttempt}
           runName={runName}
           a={pair.a}
           b={pair.b}
@@ -292,6 +298,7 @@ export function StoredOutputsCard({
 function StoredOutputRowItem({
   jobId,
   attempt,
+  earlierAttempt,
   row,
   complete,
   owner,
@@ -304,6 +311,7 @@ function StoredOutputRowItem({
   jobId: string
   /** Attempt whose outputs the row reads. */
   attempt: number
+  earlierAttempt: boolean
   row: StoredOutputRow
   /** Sink finished writing; a lens scans its folder once. */
   complete: boolean
@@ -554,18 +562,29 @@ function StoredOutputRowItem({
         )}
       </div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-        {row.isAvailable && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={visualise}
-            disabled={!complete || wmsUnavailable}
-            className="gap-1.5"
-          >
-            <Earth className="h-3.5 w-3.5" />
-            {t('storedOutputs.visualise')}
-          </Button>
-        )}
+        {row.isAvailable &&
+          (earlierAttempt ? (
+            <LockedButton
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              reason={t('attempts.mapLocked')}
+            >
+              <Earth className="h-3.5 w-3.5" />
+              {t('storedOutputs.visualise')}
+            </LockedButton>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={visualise}
+              disabled={!complete || wmsUnavailable}
+              className="gap-1.5"
+            >
+              <Earth className="h-3.5 w-3.5" />
+              {t('storedOutputs.visualise')}
+            </Button>
+          ))}
         {!row.isAvailable ? null : running ? (
           <>
             <Button
