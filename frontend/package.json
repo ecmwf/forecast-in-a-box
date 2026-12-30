@@ -86,7 +86,7 @@
     "axe-core": "^4.14.1",
     "eslint-plugin-license-header": "^0.9.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "i18next-cli": "^1.98.0",
+    "i18next-cli": "^1.100.1",
     "msw": "^3.0.11",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
